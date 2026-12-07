@@ -43,6 +43,7 @@ final class Vision implements AutoCloseable {
   @AutoLog
   public static class CameraInputs {
     public boolean connected;
+    public long heartbeatNanos;
     public long[] timestamps = {};
     public double[][] packets = {};
     public boolean[] secondary = {};
@@ -140,7 +141,7 @@ final class Vision implements AutoCloseable {
     DoubleArrayPublisher orientation;
     DoublePublisher pipeline, imu;
     final List<Set<Long>> seen = List.of(new HashSet<>(), new HashSet<>());
-    final boolean simulated;
+    final boolean simulated, virtual;
     final Random noise = new Random(7768);
     double next;
 
@@ -162,6 +163,7 @@ final class Vision implements AutoCloseable {
 
     Camera(RobotConfig.Camera config, boolean replay, boolean sim) {
       this.config = config;
+      virtual = sim;
       simulated = sim && !replay;
       if (replay || sim) return;
       var table = NetworkTableInstance.getDefault().getTable(config.name());
@@ -181,6 +183,7 @@ final class Vision implements AutoCloseable {
 
     void simulate(double now, Pose2d truth) {
       in.connected = true;
+      in.heartbeatNanos = Math.round(now * 1e9);
       in.timestamps = new long[0];
       in.packets = new double[0][];
       in.secondary = new boolean[0];
@@ -237,7 +240,8 @@ final class Vision implements AutoCloseable {
       }
       var a = poses.readQueue();
       var b = orb == null ? new TimestampedDoubleArray[0] : orb.readQueue();
-      long last = Math.max(heartbeat.getLastChange(), poses.getLastChange());
+      in.heartbeatNanos = heartbeat.getLastChange();
+      long last = Math.max(in.heartbeatNanos, poses.getLastChange());
       in.connected = last > 0 && now - last * 1e-9 < .5;
       int n = a.length + b.length;
       in.timestamps = new long[n];
@@ -254,11 +258,25 @@ final class Vision implements AutoCloseable {
 
     private final PoseWatch watch = new PoseWatch();
 
+    double began = Double.NaN;
     boolean connectedBefore;
 
     void collect(double now, boolean disabled, Queue<Frame> pending) {
       String key = "Vision/" + config.name();
       Logger.processInputs(key, in);
+      if (Double.isNaN(began)) began = now;
+      boolean device = !virtual && config.mount().length == 0;
+      Logger.recordOutput(key + "/MountSource", device ? "device" : "config");
+      Notices.show(
+          "MountSource-" + config.name(),
+          config.name() + " uses device mount. Verify after moving.",
+          device,
+          org.wpilib.util.Alert.Level.LOW);
+      Notices.warning(
+          "Heartbeat-" + config.name(),
+          config.name() + " missing heartbeat for 2 s",
+          now - began >= 2
+              && (in.heartbeatNanos <= 0 || now - Robot.seconds(in.heartbeatNanos) >= 2));
       if (in.connected != connectedBefore) {
         seen.forEach(Set::clear);
         recent.remove(key);

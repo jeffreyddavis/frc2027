@@ -9,7 +9,6 @@ import org.littletonrobotics.junction.wpilog.*;
 import org.wpilib.command3.*;
 import org.wpilib.driverstation.*;
 import org.wpilib.hardware.hal.RobotMode;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.opmode.OpMode;
 
 public final class Robot extends LoggedOpModeRobot {
@@ -45,7 +44,8 @@ public final class Robot extends LoggedOpModeRobot {
   }
 
   private Runnable pendingStart;
-  private boolean wasReset;
+  private PosePanel panel;
+  private String selectedName = "";
   private String failure = "";
 
   public Robot() {
@@ -110,22 +110,29 @@ public final class Robot extends LoggedOpModeRobot {
             isReal() ? new RecoveringDrive(() -> config.drive(false)) : config.drive(replay));
     motor = new ExampleMotor(config, replay);
     vision = new Vision(config, replay);
-    addOpMode(RobotMode.TELEOPERATED, "Drive", () -> mode(null, this::manual, true));
-    addOpMode(RobotMode.AUTONOMOUS, "00 Hold", () -> mode(null, drive::idle, false));
+    panel = new PosePanel(replay);
+    addOpMode(RobotMode.TELEOPERATED, "Drive", () -> mode("Drive", null, this::manual, true));
+    addOpMode(RobotMode.AUTONOMOUS, "00 Hold", () -> mode("00 Hold", null, drive::idle, false));
     var source = AutoSource.open(drive, this::red);
     for (var auto : source.autos())
-      addOpMode(RobotMode.AUTONOMOUS, auto.name(), () -> mode(auto, auto::command, false));
+      addOpMode(
+          RobotMode.AUTONOMOUS, auto.name(), () -> mode(auto.name(), auto, auto::command, false));
     if (config.testAuto())
       addOpMode(
           RobotMode.AUTONOMOUS,
           AutoSource.RELATIVE,
-          () -> mode(null, () -> Checkout.follow(drive), false));
+          () -> mode(AutoSource.RELATIVE, null, () -> Checkout.follow(drive), false));
     if (config.testAuto())
-      addOpMode(RobotMode.AUTONOMOUS, Align.DEMO, () -> mode(null, () -> Align.demo(drive), false));
+      addOpMode(
+          RobotMode.AUTONOMOUS,
+          Align.DEMO,
+          () -> mode(Align.DEMO, null, () -> Align.demo(drive), false));
     publishOpModes();
   }
 
-  private OpMode mode(AutoSource.Auto auto, Supplier<Command> factory, boolean teleop) {
+  private OpMode mode(
+      String name, AutoSource.Auto auto, Supplier<Command> factory, boolean teleop) {
+    selectedName = name;
     selected = auto;
     return new OpMode() {
       private Command command;
@@ -150,6 +157,7 @@ public final class Robot extends LoggedOpModeRobot {
       }
 
       public void close() {
+        selectedName = "";
         selected = null;
       }
 
@@ -208,9 +216,14 @@ public final class Robot extends LoggedOpModeRobot {
         pendingStart = null;
         begin.run();
       }
-      if (driver.reset && !wasReset)
-        drive.resetHeading(driver.red ? Rotation2d.PI : Rotation2d.ZERO);
-      wasReset = driver.reset;
+      panel.read();
+      panel.act(
+          drive,
+          RobotState.isDisabled(),
+          driver.reset,
+          driver.red,
+          selectedName,
+          selected == null ? null : selected.start(driver.red));
       vision.update(drive, now, !enabled);
       Logger.recordOutput("Pose/SelectedAuto", selected == null ? "" : selected.name());
       drive.seed.report(
@@ -245,6 +258,7 @@ public final class Robot extends LoggedOpModeRobot {
   @Override
   public void close() {
     stop();
+    if (panel != null) panel.close();
     if (vision != null) vision.close();
     if (motor != null) motor.close();
     if (drive != null) drive.close();

@@ -60,6 +60,7 @@ final class Drive implements Mechanism, AutoCloseable {
 
   Drive(RobotConfig c, DriveIO io) {
     config = c;
+    if (c.hasStart()) seed.manual();
     this.io = io;
     k = c.kinematics();
     locations = k.getModules();
@@ -295,9 +296,10 @@ final class Drive implements Mechanism, AutoCloseable {
     residual = new double[] {offset.getX(), offset.getY(), offset.getRotation().getDegrees()};
     var error = new Vision.Measurement(t, offset, m.xy(), m.theta());
     if (disabled && trusted && absolute) {
-      boolean initial = seed.state != PoseSeeder.State.VISION;
+      boolean manual = seed.state == PoseSeeder.State.MANUAL;
+      boolean initial = !manual && seed.state != PoseSeeder.State.VISION;
       boolean near = PoseSeeder.agree(offset, new Pose2d(), c.reseedMetres(), c.reseedDegrees());
-      if (!initial && near) seed.fresh = true;
+      if (!initial && !manual && near) seed.fresh = true;
       var mean = seed.rescue(error, true, c);
       boolean still = Arrays.stream(inputs.measured).allMatch(w -> Math.abs(w.velocity) < .05);
       boolean refine =
@@ -313,7 +315,11 @@ final class Drive implements Mechanism, AutoCloseable {
         correct(mean, t, true);
         return initial ? Reason.SEED : Reason.RESEED_DISABLED;
       }
-      if (initial || !near || refine) return Reason.CHECKING_RELOCATION;
+      if (manual && mean != null) {
+        seed.vision(t);
+        seed.fresh = true;
+      }
+      if (initial || !near || refine || manual && mean == null) return Reason.CHECKING_RELOCATION;
     } else if (!disabled && absolute && trusted && outlier) {
       if (Math.toDegrees(spinAt(t)) > c.reseedMaxDegPerSec()) return Reason.INNOVATION;
       var mean = seed.rescue(error, false, c);

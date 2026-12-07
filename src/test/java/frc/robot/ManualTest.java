@@ -1,0 +1,80 @@
+package frc.robot;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.*;
+import org.littletonrobotics.junction.LogTable;
+import org.wpilib.math.geometry.*;
+
+class ManualTest {
+  @BeforeAll
+  static void init() {
+    assertTrue(org.wpilib.hardware.hal.HAL.initialize());
+  }
+
+  @Test
+  void bothProfiles() throws Exception {
+    for (String id : new String[] {"TEST", "COMPETITION"}) {
+      String text =
+          RobotTest.profile(id)
+              .replaceFirst("cameras=", "cameras=x")
+              .replaceFirst("quest=off", "quest=on");
+      var c =
+          RobotConfig.parse(
+              text
+                  + "\n"
+                  + "camera.x=3,1,2,3,4,5,6\n"
+                  + "linear.x=.1\n"
+                  + "angular.x=.2\n"
+                  + "mt2.x=true\n"
+                  + "switchModes.x=true\n"
+                  + "enabledPipeline.x=2\n"
+                  + "disabledPipeline.x=3\n"
+                  + "questMount=1,2,3,4,5,6",
+              RobotTest.ID);
+      assertTrue(c.quest() && c.cameras().getFirst().mt2());
+      assertEquals(2, c.cameras().getFirst().enabledPipeline());
+    }
+  }
+
+  @Test
+  void loggedActionsAndFallback() throws Exception {
+    var c = RobotConfig.parse(RobotConfig.SIM + "\nposePreset.Side=2,4,90\nstartPose=1,1,0", null);
+    var start =
+        new AutoSource.Auto("Example", new Pose2d(2, 2, Rotation2d.ZERO), () -> null).start(true);
+    try (var d = new Drive(c, new MigrationTest.Fake());
+        var panel = new PosePanel(true)) {
+      assertEquals(PoseSeeder.State.MANUAL, d.seed.state);
+      d.seed.autoStart(d, start);
+      assertEquals(1, d.pose().getX());
+      d.seed.autoStart(d, start);
+      assertEquals(start, d.pose());
+      d.read(1);
+      panel.act(d, true, true, false, "Example", start);
+      panel.act(d, true, false, false, "Example", start);
+      assertEquals(0, d.heading().getDegrees(), 1e-8);
+      assertEquals(start.getTranslation(), d.pose().getTranslation());
+      assertEquals(PoseSeeder.State.AUTO_FALLBACK, d.seed.state);
+      panel.act(d, true, true, true, "Example", start);
+      d.read(3);
+      panel.act(d, true, true, true, "Example", start);
+      assertEquals(start, d.pose());
+      assertEquals(PoseSeeder.State.MANUAL, d.seed.state);
+      panel.act(d, true, false, true, "Example", start);
+      var input = new PoseInputsAutoLogged();
+      for (int i = 0; i < 3; i++) {
+        input.apply = i == 0;
+        input.manual = new double[] {3, 5, 90};
+        input.preset = i == 1 ? "Side" : "";
+        input.setStart = i == 2;
+        var table = new LogTable(i);
+        input.toLog(table);
+        panel.in.fromLog(table);
+        panel.act(d, true, false, true, "Example", start);
+        assertEquals(i == 0 ? 3 : i == 1 ? 2 : start.getX(), d.pose().getX(), 1e-9);
+      }
+      MigrationTest.seed(d, 4, 5);
+      assertEquals(PoseSeeder.State.VISION, d.seed.state);
+    }
+  }
+}

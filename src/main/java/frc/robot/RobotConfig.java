@@ -14,6 +14,8 @@ record RobotConfig(
     Integer motor,
     List<Camera> cameras,
     boolean testAuto,
+    boolean hasStart,
+    Map<String, Pose2d> presets,
     Pose2d startPose,
     Limits limits,
     Placement placement,
@@ -118,17 +120,15 @@ record RobotConfig(
                 pipeline(p, "disabledPipeline." + name),
                 pipeline(p, "enabledPipeline." + name)));
       }
-    Pose2d start = new Pose2d();
-    if (p.containsKey("startPose")) {
-      double[] xyz =
-          Arrays.stream(take(p, "startPose").split(",", -1))
-              .mapToDouble(Double::parseDouble)
-              .toArray();
-      require(
-          xyz.length == 3 && Arrays.stream(xyz).allMatch(Double::isFinite),
-          "Expected startPose=x,y,yawDegrees");
-      start = new Pose2d(xyz[0], xyz[1], Rotation2d.fromDegrees(xyz[2]));
-    }
+    boolean hasStart = p.containsKey("startPose");
+    Pose2d start = hasStart ? pose(take(p, "startPose")) : new Pose2d();
+    Map<String, Pose2d> presets = new TreeMap<>();
+    for (String key : p.stringPropertyNames())
+      if (key.startsWith("posePreset.")) {
+        String name = key.substring(11);
+        require(!name.isBlank(), "Empty preset");
+        presets.put(name, pose(take(p, key)));
+      }
     Limits limits =
         new Limits(
             positive(p, "speedFraction", 1),
@@ -181,6 +181,8 @@ record RobotConfig(
         motor,
         List.copyOf(cameras),
         Boolean.parseBoolean(auto),
+        hasStart,
+        Map.copyOf(presets),
         start,
         limits,
         guard,
@@ -195,6 +197,17 @@ record RobotConfig(
         refineM,
         refineD,
         mount);
+  }
+
+  static Pose2d pose(String text) {
+    return pose(Arrays.stream(text.split(",", -1)).mapToDouble(Double::parseDouble).toArray());
+  }
+
+  static Pose2d pose(double[] xyz) {
+    require(
+        xyz.length == 3 && Arrays.stream(xyz).allMatch(Double::isFinite),
+        "Expected x,y,yawDegrees");
+    return new Pose2d(xyz[0], xyz[1], Rotation2d.fromDegrees(xyz[2]));
   }
 
   private static int pipeline(Properties p, String key) {

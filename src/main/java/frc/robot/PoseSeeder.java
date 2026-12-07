@@ -8,8 +8,20 @@ import org.wpilib.util.Alert;
 final class PoseSeeder {
   enum State {
     UNSEEDED,
+    MANUAL,
     VISION,
     AUTO_FALLBACK
+  }
+
+  boolean manualFresh;
+
+  void manual() {
+    state = State.MANUAL;
+    manualFresh = true;
+    fresh = false;
+    lastFix = Double.NEGATIVE_INFINITY;
+    clear();
+    teleopUnseeded = false;
   }
 
   boolean fresh;
@@ -69,6 +81,7 @@ final class PoseSeeder {
   void vision(double time) {
     lastFix = time;
     state = State.VISION;
+    manualFresh = false;
     clear();
     teleopUnseeded = false;
   }
@@ -92,7 +105,8 @@ final class PoseSeeder {
   }
 
   boolean autoStart(Drive drive, Pose2d start) {
-    boolean useVision = fresh;
+    boolean keep = fresh || manualFresh;
+    manualFresh = false;
     clearFreshVision();
     limited = false;
     held = false;
@@ -100,7 +114,7 @@ final class PoseSeeder {
     Logger.recordOutput(
         "Pose/DistanceAtAutoStart",
         drive.pose().getTranslation().getDistance(start.getTranslation()));
-    if (!useVision) {
+    if (!keep) {
       drive.resetPose(start);
       state = State.AUTO_FALLBACK;
       clear();
@@ -119,6 +133,7 @@ final class PoseSeeder {
   }
 
   void teleop() {
+    manualFresh = false;
     clearFreshVision();
     teleopUnseeded = state == State.UNSEEDED;
   }
@@ -158,6 +173,10 @@ final class PoseSeeder {
               drive.heading().minus(start.getRotation()).getDegrees()
             });
     Notices.show("Seed", "Pose " + state + " / cameras " + cameras, disabled, Alert.Level.LOW);
-    Notices.warning("Unseeded", "Teleop started without a field pose", teleopUnseeded);
+    Notices.show(
+        "Unseeded",
+        "Teleop started without a field pose",
+        teleopUnseeded,
+        drive.config.hasCameras() ? Alert.Level.MEDIUM : Alert.Level.LOW);
   }
 }

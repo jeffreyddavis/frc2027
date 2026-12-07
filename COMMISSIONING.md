@@ -76,3 +76,24 @@ traffic and immediate zero REV steering on stale absolute angle, then the
 0.5 s stop and recovery debounce. Verify Quest epoch acknowledgement after
 each push. Without it, translation agreement within 0.10 m or questResetWait
 (default 0.25 s of capture time) releases the guard. Test with the app version in use.
+
+## Move cameras and Quest between robots
+
+Disable both robots. Back up their private properties separately. Preserve each
+controller identity, buses and drive calibration. Remove names and all associated
+camera options from the donor, set cameras empty and quest off. On the receiver
+list the names and copy their tuned linear, angular, factor, MT2 and pipeline
+settings. Measure each robot-to-camera transform on the receiver, especially
+COMPETITION. Replace all six placeholders. A device mount stays on the camera
+and may be wrong after a move. Measure questMount separately and enable quest.
+Restart both. Check MountSource, heartbeat, tag agreement and Quest reset alignment
+against a known blue pose. TEST defense needs no auto or sensors. Leave speedFraction
+at one for normal driving.
+
+While disabled, tap 8 to set alliance heading on release. Hold for two seconds
+to use the selected alliance start. Hold with 00 Hold leaves pose unchanged.
+Under /Tunables/Pose, pulse SetToAutoStart or write Manual [x m,y m,deg] in blue
+coordinates and pulse ApplyManual. Writing a configured name to Preset applies it
+immediately. Actions clear after polling and are ignored while enabled. MANUAL,
+including explicit boot startPose, lasts through this enable for fallback selection.
+Trusted vision can supersede it. A later auto without fresh placement uses its start.
