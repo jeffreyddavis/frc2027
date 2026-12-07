@@ -100,11 +100,18 @@ final class Paths implements AutoSource {
     // The replacement controller sets fieldSpeeds to zero. This hook sees only feedback.
     // GraphFollower generates the wheel setpoint and torque feedforward afterwards.
     GraphController.guard =
-        (target, v) -> {
+        (target, v, waypoint) -> {
           var bounded = drive.seed.correction(drive, target, v);
           return drive
               .feedback
-              .apply(drive.config, drive.now, bounded.toFieldRelative(drive.heading()))
+              .apply(
+                  drive.config,
+                  drive.now,
+                  bounded.toFieldRelative(drive.heading()),
+                  0,
+                  0,
+                  waypoint.maxAngularAccelerationRadPerSecSq(),
+                  GraphController.PERIOD_SECONDS)
               .toRobotRelative(drive.heading());
         };
     GraphController.logTarget = drive::track;

@@ -13,6 +13,44 @@ import org.wpilib.math.kinematics.*;
 
 class PlannerTest {
   @Test
+  void waypointAllowsFull720DegreesPerSecondSquared() throws Exception {
+    AutoBuilder.resetForTesting();
+    try (var d = new Drive(RobotTest.sim(), new MigrationTest.Fake())) {
+      Paths.configure(d, () -> false);
+      var w =
+          new GraphWaypoint(
+              new Translation2d(),
+              Rotation2d.fromDegrees(90),
+              null,
+              Rotation2d.ZERO,
+              false,
+              3,
+              10,
+              Math.toRadians(720),
+              List.of());
+      var graph =
+          new GraphController(
+              List.of(new GraphController.Target(w, 0)),
+              .02,
+              .02,
+              new Pose2d(),
+              new ChassisVelocities(),
+              true);
+      for (int i = 1; i <= 5; i++) {
+        d.read(.02 * i);
+        var v = graph.calculate(d.pose(), new ChassisVelocities());
+        assertEquals(i * .02 * Math.toRadians(720), v.omega, 1e-8);
+        assertFalse(d.feedback.limited);
+      }
+      var stop =
+          graph.calculate(new Pose2d(0, 0, Rotation2d.fromDegrees(90)), new ChassisVelocities());
+      assertEquals(0, stop.omega, 1e-9);
+    } finally {
+      AutoBuilder.resetForTesting();
+    }
+  }
+
+  @Test
   void emptyAutos(@org.junit.jupiter.api.io.TempDir Path dir) {
     assertTrue(Paths.discover(dir).isEmpty());
   }
@@ -51,7 +89,8 @@ class PlannerTest {
       assertTrue(d.seed.autoStart(d, new Pose2d()));
       var v = graph.calculate(d.pose(), new ChassisVelocities());
       assertEquals(.06, Math.hypot(v.vx, v.vy), 1e-8);
-      assertEquals(.12, Math.abs(v.omega), 1e-8);
+      assertEquals(Math.PI / 2, Math.abs(v.omega), 1e-8);
+      assertTrue(d.feedback.limited);
       for (int i = 1; i <= 25; i++) {
         d.read(i * .02);
         v = graph.calculate(d.pose(), new ChassisVelocities());

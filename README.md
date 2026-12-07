@@ -170,7 +170,7 @@ from odometry-only success.
 The pinned GraphFollower reads `drive.measured()` at initialization and seeds its
 previous chassis and module setpoint from that velocity. This remains unchanged.
 The replacement graph controller uses a moving lookahead with zero trajectory
-velocity at its feedback hook. The placement cap and shared field-axis correction
+velocity at its feedback hook. The entire graph velocity is feedback, so these are also path limits. The pinned GraphWaypoint exposes angular acceleration. The guard allows the larger of that value and the configured angular rate, including the GUI default of 720°/s². It exposes no translation acceleration. Raise correctionAcceleration explicitly for faster paths. Auto/CorrectionLimited reports clipping by the shared limiter. Braking toward zero passes immediately. Wheel feasibility limits still apply. The placement cap and shared field-axis correction
 limiter run there, before the fork generates wheel setpoints and torque feedforward.
 Checkout limits its P correction separately from its triangular profile and keeps
 the total speed cap. Reductions toward zero pass immediately. Align uses the same

@@ -23,7 +23,12 @@ public class GraphController {
     }
   }
 
-  public static BiFunction<Pose2d, ChassisVelocities, ChassisVelocities> guard = (p, v) -> v;
+  @FunctionalInterface
+  public interface Guard {
+    ChassisVelocities apply(Pose2d target, ChassisVelocities velocity, GraphWaypoint waypoint);
+  }
+
+  public static Guard guard = (p, v, w) -> v;
   public static Consumer<Pose2d> logTarget = p -> {};
   private final PPHolonomicDriveController feedback =
       new PPHolonomicDriveController(new PIDConstants(5, 0, 0), new PIDConstants(5, 0, 0));
@@ -122,10 +127,13 @@ public class GraphController {
     double limit = w.maxAngularVelocityRadPerSec(),
         step = w.maxAngularAccelerationRadPerSecSq() * PERIOD_SECONDS;
     double goal = Math.clamp(v.omega, -limit, limit);
-    omega = w.unprofiled() ? goal : Math.clamp(goal, omega - step, omega + step);
+    // Shed speed immediately, including the braking portion of a reversal.
+    double retained =
+        Math.copySign(Math.clamp(Math.copySign(1, goal) * omega, 0, Math.abs(goal)), goal);
+    omega = w.unprofiled() ? goal : Math.clamp(goal, retained - step, retained + step);
     var bounded =
         guard.apply(
-            new Pose2d(nearest, yaw), new ChassisVelocities(v.vx * scale, v.vy * scale, omega));
+            new Pose2d(nearest, yaw), new ChassisVelocities(v.vx * scale, v.vy * scale, omega), w);
     omega = bounded.omega;
     return bounded;
   }

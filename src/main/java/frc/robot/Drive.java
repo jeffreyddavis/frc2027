@@ -129,6 +129,7 @@ final class Drive implements Mechanism, AutoCloseable {
 
   void read(double now) {
     this.now = now;
+    feedback.limited = false;
     io.read(inputs, now);
     Logger.processInputs("Drive", inputs);
     protectSteering(now);
@@ -470,6 +471,7 @@ final class Drive implements Mechanism, AutoCloseable {
     }
     Logger.recordOutput("Drive/FeedforwardVolts", volts);
     Logger.recordOutput("Drive/Targets", targets);
+    Logger.recordOutput("Auto/CorrectionLimited", feedback.limited);
     Logger.recordOutput("Drive/Limited", limited);
   }
 
