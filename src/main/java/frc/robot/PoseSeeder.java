@@ -59,10 +59,30 @@ final class PoseSeeder {
     teleopUnseeded = false;
   }
 
-  void autoStart(Drive drive, Pose2d start) {
+  boolean limited, held;
+
+  boolean outside(Drive d, Pose2d target) {
+    var c = d.config.placement();
+    return !agree(d.pose(), target, c.metres(), c.degrees());
+  }
+
+  org.wpilib.math.kinematics.ChassisVelocities correction(
+      Drive d, Pose2d target, org.wpilib.math.kinematics.ChassisVelocities v) {
+    if (target != null && !outside(d, target)) limited = false;
+    Logger.recordOutput("Pose/CorrectionLimited", limited);
+    if (!limited) return v;
+    var c = d.config.placement();
+    double scale = 1 / Math.max(1, Math.hypot(v.vx, v.vy) / c.speed());
+    return new org.wpilib.math.kinematics.ChassisVelocities(
+        v.vx * scale, v.vy * scale, Math.clamp(v.omega, -c.omega(), c.omega()));
+  }
+
+  boolean autoStart(Drive drive, Pose2d start) {
     boolean useVision = fresh;
     enabled();
-    if (start == null) return;
+    limited = false;
+    held = false;
+    if (start == null) return true;
     Logger.recordOutput(
         "Pose/DistanceAtAutoStart",
         drive.pose().getTranslation().getDistance(start.getTranslation()));
@@ -71,6 +91,17 @@ final class PoseSeeder {
       state = State.AUTO_FALLBACK;
       clear();
     }
+    // With no absolute fix the selected start is our only placement estimate.
+    boolean bad = outside(drive, start);
+    held = bad && drive.config.placement().hold();
+    limited = bad && !held;
+    Logger.recordOutput("Pose/StartOutsideTolerance", bad);
+    Logger.recordOutput("Pose/AutoHeld", held);
+    Notices.warning(
+        "AutoStart",
+        held ? "Placement error, holding" : "Placement error, limiting correction",
+        bad);
+    return !held;
   }
 
   void teleop() {
@@ -79,7 +110,20 @@ final class PoseSeeder {
   }
 
   void report(Drive drive, double now, int cameras, Pose2d start, boolean disabled) {
-    if (disabled) teleopUnseeded = false;
+    if (disabled) {
+      teleopUnseeded = false;
+      Notices.warning("AutoStart", "Check starting position", false);
+    }
+    Logger.recordOutput(
+        "Pose/DistanceToAutoStart",
+        start == null ? -1 : drive.pose().getTranslation().getDistance(start.getTranslation()));
+    Logger.recordOutput(
+        "Pose/HeadingErrorDegrees",
+        start == null ? 0 : drive.heading().minus(start.getRotation()).getDegrees());
+    Notices.warning(
+        "Placement",
+        "Check selected auto placement and heading",
+        disabled && start != null && outside(drive, start));
     Logger.recordOutput("Pose/FreshVision", fresh);
     Logger.recordOutput("Pose/SeedState", state.name());
     Logger.recordOutput(

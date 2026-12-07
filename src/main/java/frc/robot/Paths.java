@@ -61,6 +61,8 @@ final class Paths {
     // Example after adding a mechanism: NamedCommands.registerCommand("Acquire", intake.acquire());
   }
 
+  private static Pose2d target;
+
   static void configure(Drive drive, BooleanSupplier red) {
     registerNamedCommands();
     double resistance = motor(drive.config).R;
@@ -72,7 +74,9 @@ final class Paths {
         (v, ff) -> {
           Logger.recordOutput("Auto/TorqueCurrent", ff.torqueCurrentsAmps());
           // Only add torque voltage. Existing velocity loops already supply back EMF.
-          drive.path(v, Arrays.stream(ff.torqueCurrentsAmps()).map(i -> i * resistance).toArray());
+          drive.path(
+              drive.seed.correction(drive, target, v),
+              Arrays.stream(ff.torqueCurrentsAmps()).map(i -> i * resistance).toArray());
         },
         new PPHolonomicDriveController(new PIDConstants(5, 0, 0), new PIDConstants(5, 0, 0)),
         model(drive.config),
@@ -81,7 +85,10 @@ final class Paths {
     PathPlannerLogging.setLogActivePathCallback(
         path -> Logger.recordOutput("Auto/Trajectory", path.toArray(Pose2d[]::new)));
     PathPlannerLogging.setLogTargetPoseCallback(
-        pose -> Logger.recordOutput("Auto/TargetPose", pose));
+        pose -> {
+          target = pose;
+          Logger.recordOutput("Auto/TargetPose", pose);
+        });
   }
 
   static Path root() {

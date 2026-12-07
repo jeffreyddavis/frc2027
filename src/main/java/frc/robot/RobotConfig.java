@@ -16,9 +16,12 @@ record RobotConfig(
     boolean testAuto,
     Pose2d startPose,
     Limits limits,
+    Placement placement,
     boolean simVision,
     boolean quest,
     Transform3d questMount) {
+  record Placement(boolean hold, double metres, double degrees, double speed, double omega) {}
+
   record Limits(double fraction, double acceleration, double braking, double angularAcceleration) {}
 
   enum Id {
@@ -138,6 +141,15 @@ record RobotConfig(
             q[1],
             q[2],
             new Rotation3d(Math.toRadians(q[3]), Math.toRadians(q[4]), Math.toRadians(q[5])));
+    String mode = p.containsKey("autoStartMode") ? take(p, "autoStartMode") : "run";
+    require(Set.of("run", "hold").contains(mode), "autoStartMode must be run or hold");
+    var guard =
+        new Placement(
+            mode.equals("hold"),
+            positive(p, "autoStartMetres", .5),
+            positive(p, "autoStartDegrees", 15),
+            positive(p, "autoCorrectionMps", 1),
+            Math.toRadians(positive(p, "autoCorrectionDegPerSec", 90)));
     require(p.isEmpty(), "Unexpected settings " + p.keySet());
     return new RobotConfig(
         id,
@@ -148,6 +160,7 @@ record RobotConfig(
         Boolean.parseBoolean(auto),
         start,
         limits,
+        guard,
         simulated,
         quest.equals("on"),
         mount);

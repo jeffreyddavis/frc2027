@@ -116,9 +116,10 @@ public final class Robot extends LoggedOpModeRobot {
       private Command command;
 
       public void start() {
+        boolean run = true;
         if (teleop) drive.seed.teleop();
-        else drive.seed.autoStart(drive, auto == null ? null : auto.start(red()));
-        command = factory.get();
+        else run = drive.seed.autoStart(drive, auto == null ? null : auto.start(red()));
+        command = run ? factory.get() : drive.idle();
         scheduler.schedule(command);
       }
 

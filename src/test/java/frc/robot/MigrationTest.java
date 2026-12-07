@@ -164,6 +164,32 @@ class MigrationTest {
   }
 
   @Test
+  void holdRejectsMisplacedVisionStart() throws Exception {
+    try (var d =
+        new Drive(RobotConfig.parse(RobotConfig.SIM + "\nautoStartMode=hold", null), new Fake())) {
+      d.read(1);
+      d.addVision(fix(1, 5), true, true, true);
+      assertFalse(d.seed.autoStart(d, new Pose2d()));
+      assertTrue(d.seed.held);
+      assertEquals(5, d.pose().getX());
+    }
+  }
+
+  @Test
+  void runBoundsCorrectionUntilNearTarget() throws Exception {
+    try (var d = new Drive(RobotTest.sim(), new Fake())) {
+      d.read(1);
+      d.addVision(fix(1, 5), true, true, true);
+      assertTrue(d.seed.autoStart(d, new Pose2d()));
+      var v = new ChassisVelocities(3, 4, -4);
+      var bounded = d.seed.correction(d, new Pose2d(), v);
+      assertEquals(1, Math.hypot(bounded.vx, bounded.vy), 1e-9);
+      assertEquals(-Math.PI / 2, bounded.omega, 1e-9);
+      assertSame(v, d.seed.correction(d, d.pose(), v));
+    }
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();
