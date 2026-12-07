@@ -1,5 +1,6 @@
 package frc.robot;
 
+import frc.robot.field.FieldGeometry;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.Supplier;
@@ -15,7 +16,8 @@ public final class Robot extends LoggedOpModeRobot {
   @AutoLog
   public static class SetupInputs {
     public String properties = "";
-    public double length = FieldSize.PRACTICE.length(), width = FieldSize.PRACTICE.width();
+    public double length = FieldGeometry.PRACTICE.length(), width = FieldGeometry.PRACTICE.width();
+    public String fieldSource = "recorded dimensions", layoutJson = "", fieldWarning = "";
   }
 
   @AutoLog
@@ -79,16 +81,18 @@ public final class Robot extends LoggedOpModeRobot {
                   + System.getenv("FRC_SIM_VISION");
       }
       if (!replay) {
-        var field =
-            FieldSize.load(
-                org.wpilib.system.Filesystem.getDeployDirectory()
-                    .toPath()
-                    .resolve("pathplanner/field.json"));
+        var field = FieldGeometry.load(org.wpilib.system.Filesystem.getDeployDirectory().toPath());
         setup.length = field.length();
         setup.width = field.width();
+        setup.fieldSource = field.source();
+        setup.layoutJson = field.layoutJson();
+        setup.fieldWarning = field.warning();
       }
       Logger.processInputs("Setup", setup);
-      FieldSize.current = new FieldSize(setup.length, setup.width);
+      FieldGeometry.install(
+          setup.length, setup.width, setup.fieldSource, setup.layoutJson, setup.fieldWarning);
+      Logger.recordOutput("Field/Source", setup.fieldSource);
+      Notices.warning("FieldSize", setup.fieldWarning, !setup.fieldWarning.isBlank());
       config = RobotConfig.parse(setup.properties, physical);
       if (isSimulation() && !replay && config.id() != RobotConfig.Id.SIM)
         throw new IllegalArgumentException("Desktop requires SIM");

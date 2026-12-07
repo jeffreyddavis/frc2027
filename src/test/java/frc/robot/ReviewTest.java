@@ -67,16 +67,4 @@ class ReviewTest {
       assertFalse(q.aligned(d));
     }
   }
-
-  @Test
-  void fieldFromLayout(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-    var file = dir.resolve("field.json");
-    assertEquals(FieldSize.PRACTICE, FieldSize.load(file));
-    java.nio.file.Files.writeString(
-        file,
-        """
-        {"name":"Example","season":"2027","game":"Practice","program":"FRC","field-dimensions":{"length":14.2,"width":7.4}}
-        """);
-    assertEquals(new FieldSize(14.2, 7.4), FieldSize.load(file));
-  }
 }

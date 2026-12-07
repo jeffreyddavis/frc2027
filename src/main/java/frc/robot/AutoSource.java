@@ -1,5 +1,6 @@
 package frc.robot;
 
+import frc.robot.field.FieldGeometry;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import org.wpilib.command3.Command;
@@ -16,12 +17,7 @@ interface AutoSource {
     }
 
     Pose2d start(boolean red) {
-      return red
-          ? new Pose2d(
-              FieldSize.current.length() - blueStart.getX(),
-              FieldSize.current.width() - blueStart.getY(),
-              blueStart.getRotation().plus(Rotation2d.PI))
-          : blueStart;
+      return FieldGeometry.current().alliance(blueStart, red);
     }
   }
 

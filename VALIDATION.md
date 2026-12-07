@@ -130,3 +130,15 @@ coordinates. Import, rendering and physical placement remain practice checks.
 The original 2027 sample dimensions remain the single fallback until an actual
 season field layout is installed. Current camera pairing uses a timing tolerance
 because the two arrays lack a shared image ID. Confirm with moving hardware.
+
+## Field geometry
+
+Pending the official 2027 release. Record the drawing revision, layout variant,
+provider revision, measured differences and reviewer here. Compare length and
+width with the drawings. Save an independent official WPILib Field JSON at
+src/test/resources/official-2027.json (use the bundled 2027 layout if available).
+Enable FieldConstantsValidationTest. Compare every ID, XYZ within 1 cm and
+orientation within 1 degree in the same origin. Check every element used against
+the drawings to about 1 cm. Record and resolve discrepancies, including the
+navgrid warning above 1 cm. Check both alliance flips, camera maps, paths and
+Elastic manually. No 2027 element positions are assumed yet.

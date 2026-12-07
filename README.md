@@ -128,13 +128,14 @@ The sibling `_replay.wpilog` contains `ReplayOutputs`. Preserve original logs an
 
 ## New season field
 
-Install the official alpha-8 WPILib Field JSON (including AprilTags) as
-`src/main/deploy/pathplanner/field.json`. Without it we retain the example
-16.54 × 8.07 m practice dimensions. Setup records the loaded dimensions for replay.
-Verify field length, width, origin and rotational symmetry. Open the matching
-GUI field, regenerate navgrid.json, inspect every path on both alliances and
-repeat validation with updated expectations. The supplied grid checks dimensions
-only. It has no obstacles and is unsuitable for obstacle avoidance.
+FieldGeometry selects the season provider, then navgrid field_size, then the
+16.54 × 8.07 m practice fallback. Check Field/Source and resolve mismatches.
+After kickoff install the provider and independent reference layout. Follow
+[geometry validation](VALIDATION.md#field-geometry). Update each Limelight’s own
+field map because botpose uses the map on the camera. Swap the Elastic Field
+background and verify Blue Wall coordinates. Check rotational symmetry, regenerate
+the navgrid in the GUI and inspect every path on both alliances. The shipped grid
+contains no obstacles. Update the simulation expectations and rerun validation.
 
 ## Pre-match checklist
 

@@ -6,6 +6,7 @@ import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
 import com.pathplanner.lib.path2.*;
 import com.pathplanner.lib.util.*;
+import frc.robot.field.FieldGeometry;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -73,8 +74,8 @@ final class Paths implements AutoSource {
   }
 
   static void configure(Drive drive, BooleanSupplier red) {
-    FlippingUtil.fieldSizeX = FieldSize.current.length();
-    FlippingUtil.fieldSizeY = FieldSize.current.width();
+    FlippingUtil.fieldSizeX = FieldGeometry.current().length();
+    FlippingUtil.fieldSizeY = FieldGeometry.current().width();
     registerNamedCommands();
     double resistance = motor(drive.config).R;
     AutoBuilder.configure(
