@@ -9,14 +9,14 @@ final class DriverControls {
   record Button(boolean down, boolean pressed, boolean released) {}
 
   record Binding(
-      int number,
+      int label,
       String name,
       String description,
       String modes,
       BiConsumer<DriverControls, Button> action)
       implements Controls.Row {
     public String button() {
-      return Integer.toString(number);
+      return Integer.toString(label);
     }
   }
 
@@ -54,7 +54,7 @@ final class DriverControls {
     Controls.read(0, "Joystick", in, replay);
     if (!replay) {
       legacy.connected = in.joystick();
-      legacy.reset = legacy.connected && in.button(8);
+      legacy.reset = legacy.connected && in.button(Controls.labelToBit(8));
       legacy.forward = legacy.connected ? -in.axis(1) : 0;
       legacy.left = legacy.connected ? -in.axis(0) : 0;
       legacy.twist = legacy.connected ? -in.axis(2) : 0;
@@ -65,7 +65,7 @@ final class DriverControls {
       in.connected = legacy.connected;
       in.availableAxes = legacy.connected ? 7 : 0;
       in.axes = new double[] {-legacy.left, -legacy.forward, -legacy.twist};
-      in.buttons = legacy.reset ? 1L << 8 : 0;
+      in.buttons = legacy.reset ? 1L << Controls.labelToBit(8) : 0;
     }
     String issue = problem(in);
     Notices.warning("Joystick", issue, !issue.isEmpty());
@@ -91,7 +91,7 @@ final class DriverControls {
       held = true;
     } // unplugging must never synthesize a tap
     for (var b : BINDINGS) {
-      long mask = 1L << b.number;
+      long mask = 1L << Controls.labelToBit(b.label);
       boolean down = (current & mask) != 0, was = (previous & mask) != 0;
       b.action.accept(this, new Button(down, down && !was, !down && was));
     }

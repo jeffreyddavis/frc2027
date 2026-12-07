@@ -17,7 +17,7 @@ class ManualTest {
       var start = new Pose2d(7, 2, Rotation2d.ZERO);
       MigrationTest.seed(d, 1, 4);
       d.read(2);
-      buttons.in.buttons = 256;
+      buttons.in.buttons = 128;
       buttons.update(true, false, true, "auto", start);
       d.read(3.9);
       buttons.in.buttons = 0;
@@ -28,12 +28,12 @@ class ManualTest {
       assertFalse(d.seed.fresh);
       d.seed.autoStart(d, start);
       assertEquals(start, d.pose());
-      buttons.in.buttons = 256;
+      buttons.in.buttons = 128;
       buttons.update(false, false, true, "auto", start);
       assertEquals(start, d.pose());
       buttons.in.buttons = 0;
       buttons.update(false, false, true, "auto", start);
-      buttons.in.buttons = 256;
+      buttons.in.buttons = 128;
       buttons.update(false, true, true, "Drive", null);
       assertEquals(180, d.heading().getDegrees(), 1e-9);
     }
@@ -85,17 +85,17 @@ class ManualTest {
       d.seed.autoStart(d, start);
       assertEquals(start, d.pose());
       d.read(1);
-      buttons.in.buttons = 256;
+      buttons.in.buttons = 128;
       buttons.update(true, false, false, "Example", start);
       buttons.in.buttons = 0;
       buttons.update(true, false, false, "Example", start);
       assertEquals(0, d.heading().getDegrees(), 1e-8);
       assertEquals(start.getTranslation(), d.pose().getTranslation());
       assertEquals(PoseSeeder.State.AUTO_FALLBACK, d.seed.state);
-      buttons.in.buttons = 256;
+      buttons.in.buttons = 128;
       buttons.update(true, false, true, "Example", start);
       d.read(3);
-      buttons.in.buttons = 256;
+      buttons.in.buttons = 128;
       buttons.update(true, false, true, "Example", start);
       assertEquals(start, d.pose());
       assertEquals(PoseSeeder.State.MANUAL, d.seed.state);
@@ -116,6 +116,24 @@ class ManualTest {
       }
       MigrationTest.seed(d, 4, 5);
       assertEquals(PoseSeeder.State.VISION, d.seed.state);
+    }
+  }
+
+  @Test
+  void printedEightUsesBitSevenOnly() throws Exception {
+    try (var d = new Drive(RobotTest.sim(), new MigrationTest.Fake());
+        var p = new PosePanel(true)) {
+      var stick = new DriverControls(d, p);
+      stick.in.connected = true;
+      stick.in.availableAxes = 7;
+      stick.in.buttons = 256;
+      stick.update(false, true, true, "Drive", null);
+      assertEquals(0, d.heading().getDegrees(), 1e-9);
+      stick.in.buttons = 128;
+      stick.update(false, true, true, "Drive", null);
+      assertEquals(180, d.heading().getDegrees(), 1e-9);
+      assertThrows(IllegalArgumentException.class, () -> Controls.labelToBit(0));
+      assertThrows(IllegalArgumentException.class, () -> Controls.labelToBit(65));
     }
   }
 }

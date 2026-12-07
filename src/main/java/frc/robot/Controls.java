@@ -5,9 +5,16 @@ import org.wpilib.driverstation.*;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 
 final class Controls {
+  // Only driver bindings use the one-based numbers printed on the stick.
+  static int labelToBit(int label) {
+    if (label < 1 || label > Long.SIZE)
+      throw new IllegalArgumentException("Joystick label " + label);
+    return label - 1;
+  }
+
   @AutoLog
   public static class HidInputs {
-    public boolean recorded, connected, gamepad;
+    public boolean recorded, connected, gamepad, printedLabels;
     public String type = "UNKNOWN", name = "";
     public long buttons, availableButtons;
     public int availableAxes;
@@ -38,6 +45,7 @@ final class Controls {
     if (!replay) {
       var hid = DriverStation.getGenericHID(port);
       in.recorded = true;
+      in.printedLabels = port == 0;
       in.connected = hid.isConnected();
       in.name = in.connected ? hid.getName() : "";
       in.type = in.connected ? hid.getGamepadType().name() : "UNKNOWN";
@@ -54,6 +62,10 @@ final class Controls {
         if ((in.availableAxes & (1 << i)) != 0) in.axes[i] = hid.getRawAxis(i);
     }
     Logger.processInputs(key, in);
+    // Round five recorded raw index 8 as its only driver binding. Reproduce that
+    // historical action without changing the logged mask or any Xbox index.
+    if (replay && port == 0 && in.recorded && !in.printedLabels)
+      in.buttons = in.button(8) ? 1L << labelToBit(8) : 0;
   }
 
   interface Row {

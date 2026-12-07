@@ -52,7 +52,7 @@ public final class Smoke {
                             DriverStationSim.setJoystickAxesAvailable(0, 7);
                             DriverStationSim.setJoystickButtonsMaximumIndex(0, 8);
                             DriverStationSim.setJoystickButtonsAvailable(0, 0x1ff);
-                            DriverStationSim.setJoystickButton(0, 8, i >= 40 && i < 155);
+                            DriverStationSim.setJoystickButton(0, 7, i >= 40 && i < 155);
                             if (i == 22) preset.set("Side");
                             if (i == 30) {
                               manual.set(new double[] {3, 3, 0});
