@@ -74,7 +74,7 @@ final class Vision implements AutoCloseable {
     DoubleSubscriber heartbeat;
     DoubleArrayPublisher orientation;
     DoublePublisher pipeline, imu;
-    final long[] previous = new long[2];
+    final List<Set<Long>> seen = List.of(new HashSet<>(), new HashSet<>());
     final boolean simulated;
     final Random noise = new Random(7768);
     double next;
@@ -195,11 +195,11 @@ final class Vision implements AutoCloseable {
         var m =
             decode(
                 in.timestamps[i], a, now, config.factor(), config.linear(), config.angular(), mt2);
-        if (m.isEmpty() || in.timestamps[i] <= previous[stream] || (mt2 && disabled)) {
+        if (m.isEmpty() || !seen.get(stream).add(in.timestamps[i]) || (mt2 && disabled)) {
           rejected++;
           continue;
         }
-        previous[stream] = in.timestamps[i];
+        seen.get(stream).removeIf(stamp -> stamp * 1e-9 < now - 1.1);
         boolean trusted = !mt2 && (a[7] >= 2 || (a[9] < 2 && a[17] <= .15));
         pending.add(new Frame(key, m.get(), !mt2, trusted, disabled));
       }

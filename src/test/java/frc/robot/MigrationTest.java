@@ -253,6 +253,20 @@ class MigrationTest {
   }
 
   @Test
+  void delayedCameraStillFusesAfterNewerQuest() throws Exception {
+    try (var d = new Drive(RobotTest.sim(), new Fake())) {
+      d.read(1);
+      d.read(1.5);
+      assertEquals("accepted", d.addVision(fix(1.45, 0), false, false, false));
+      assertEquals("accepted", d.addVision(fix(1.2, .2), false, true, true));
+      assertTrue(d.pose().getX() > 0);
+      assertEquals("accepted", d.addVision(fix(1.49, .1), false, false, false));
+      d.read(3);
+      assertEquals("outside history", d.addVision(fix(1.1, 0)));
+    }
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();

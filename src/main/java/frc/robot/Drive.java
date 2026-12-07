@@ -32,9 +32,7 @@ final class Drive implements Mechanism, AutoCloseable {
     Double.NEGATIVE_INFINITY
   };
   private static final double LOSS_SECONDS = .5;
-  private double first = Double.POSITIVE_INFINITY,
-      last = Double.NEGATIVE_INFINITY,
-      lastVision = Double.NEGATIVE_INFINITY;
+  private double first = Double.POSITIVE_INFINITY, last = Double.NEGATIVE_INFINITY;
   private final double[] badSince = {
     Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN
   };
@@ -76,7 +74,6 @@ final class Drive implements Mechanism, AutoCloseable {
     resets++;
     estimator.resetPosition(integrated, positions, p);
     first = Double.POSITIVE_INFINITY;
-    lastVision = last;
     seed.clear();
   }
 
@@ -180,7 +177,7 @@ final class Drive implements Mechanism, AutoCloseable {
         || !Double.isFinite(
             m.pose().getX() + m.pose().getY() + m.pose().getRotation().getRadians()))
       return "invalid measurement";
-    if (t < first || t < last - 1 || t > last || t < lastVision) return "outside ordered history";
+    if (t < first || t < last - 1 || t > last) return "outside history";
     var h = estimator.sampleAt(t);
     if (h.isEmpty()) return "no history";
     boolean outlier =
@@ -213,10 +210,9 @@ final class Drive implements Mechanism, AutoCloseable {
     }
     if (absolute) {
       if (!monitor) seed.clear();
-      seed.lastFix = t;
+      seed.lastFix = Math.max(seed.lastFix, t);
     }
     estimator.addVisionMeasurement(m.pose(), t, VecBuilder.fill(m.xy(), m.xy(), m.theta()));
-    lastVision = t;
     return "accepted";
   }
 
