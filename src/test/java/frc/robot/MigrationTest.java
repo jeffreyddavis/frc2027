@@ -449,7 +449,7 @@ class MigrationTest {
                     + "camera.one=1,device\n"
                     + "camera.two=1,device\n"
                     + "mt2.one=true\n"
-                    + "switchModes.one=true\ndisabledPipeline.one=3"),
+                    + "switchModes.one=true\ndisabledPipeline.one=3\nenabledPipeline.one=4"),
             null);
     var nt = org.wpilib.networktables.NetworkTableInstance.getDefault();
     var one = nt.getTable("one");
@@ -492,6 +492,7 @@ class MigrationTest {
       }
       assertEquals(PoseSeeder.State.VISION, d.seed.state);
       vision.update(d, 10.3, false);
+      assertEquals(4, pipeline.get());
       assertEquals(0, imu.get());
       assertEquals(d.heading().getDegrees(), yaw.get()[0], 1e-8);
     }

@@ -43,11 +43,16 @@ deploy {
                 // First part is artifact name, 2nd is artifact type
                 // getTargetTypeClass is a shortcut to get the class type using a string
 
-                // Preserve unrelated controller files when deploying the entire tree.
+                // Only the planner subtree is mirrored. Keep other controller files.
                 staticFiles(getArtifactTypeClass('FileTreeArtifact')) {
-                    files = deployTree
+                    files = fileTree("src/main/deploy") { exclude "pathplanner/**" }
                     directory = deployRoot
                     deleteOldFiles = false
+                }
+                plannerFiles(getArtifactTypeClass('FileTreeArtifact')) {
+                    files = fileTree('src/main/deploy/pathplanner')
+                    directory = deployRoot + '/pathplanner'
+                    deleteOldFiles = true
                 }
                 wpilibJava(getArtifactTypeClass('WPILibJavaArtifact')) {
                     // Set to true to use debug including JNI, which will drastically impact performance.

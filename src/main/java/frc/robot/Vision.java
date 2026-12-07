@@ -183,7 +183,10 @@ final class Vision implements AutoCloseable {
               drive.heading().getDegrees(), Math.toDegrees(drive.measured().omega), 0, 0, 0, 0
             });
       if (pipeline != null) {
-        pipeline.set(disabled && !calibrate ? config.disabledPipeline() : 0);
+        pipeline.set(
+            disabled && !calibrate
+                ? config.disabledPipeline()
+                : disabled ? 0 : config.enabledPipeline());
         imu.set(disabled && calibrate ? 1 : 0);
       }
       var a = poses.readQueue();
@@ -251,7 +254,7 @@ final class Vision implements AutoCloseable {
     if (c.simVision())
       cameras.add(
           new Camera(
-              new RobotConfig.Camera("sim", 1, new double[0], .02, .04, false, false, 0),
+              new RobotConfig.Camera("sim", 1, new double[0], .02, .04, false, false, 0, 0),
               replay,
               true));
     quest = c.quest() ? new QuestSource(c, replay) : null;

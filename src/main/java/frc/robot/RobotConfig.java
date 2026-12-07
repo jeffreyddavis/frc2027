@@ -42,7 +42,8 @@ record RobotConfig(
       double angular,
       boolean mt2,
       boolean switchModes,
-      int disabledPipeline) {}
+      int disabledPipeline,
+      int enabledPipeline) {}
 
   static final String SIM =
       "robot=SIM\ndriveBus=SIM\nmechanismBus=NONE\nmotor=OFF\ncameras=\ntestAuto=true";
@@ -110,7 +111,8 @@ record RobotConfig(
                 positive(p, "angular." + name, .04),
                 flag(p, "mt2." + name),
                 flag(p, "switchModes." + name),
-                pipeline(p, name)));
+                pipeline(p, "disabledPipeline." + name),
+                pipeline(p, "enabledPipeline." + name)));
       }
     Pose2d start = new Pose2d();
     if (p.containsKey("startPose")) {
@@ -183,8 +185,7 @@ record RobotConfig(
         mount);
   }
 
-  private static int pipeline(Properties p, String name) {
-    String key = "disabledPipeline." + name;
+  private static int pipeline(Properties p, String key) {
     int index = p.containsKey(key) ? Integer.parseInt(take(p, key)) : 0;
     require(index >= 0 && index <= 9, "Invalid " + key);
     return index;
