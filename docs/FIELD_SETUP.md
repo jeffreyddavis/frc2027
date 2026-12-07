@@ -1,20 +1,88 @@
-# 7768 | Before the match
+# Field setup card
 
-1. Place the robot on the marked start, facing the planned direction. Power on. Stay disabled. Move it only with field permission.
-2. Select the auto in the Driver Station. Read the seven lines before leaving.
+Use this card every match, before the robot is enabled. It takes about a minute. The goal is simple: **make sure the robot knows exactly where it is sitting.**
 
-| Line | Check |
+Button numbers on this card are the numbers printed on the joystick.
+
+## 1. Place the robot
+
+1. Put the robot on the start spot for the auto your drive coach picked. Face it the way that auto expects.
+2. Turn the robot on. **Leave it disabled.**
+3. Make sure nothing blocks the cameras' view of the AprilTags on the field walls.
+4. Give the robot about 30 seconds to find the tags.
+
+## 2. Pick the auto
+
+1. In the Driver Station, choose the auto from the OpMode list while the robot is disabled.
+2. Check the alliance color in the Driver Station is right.
+
+## 3. Read the Driver Station
+
+The Driver Station message area shows seven lines while the robot is disabled.
+
+| Line | What to check |
 |---|---|
-| AUTO | Confirm the exact routine. **00 Hold** stays still. |
-| READY | Green **READY** means fresh vision under 2 s, within 0.15 m and 5°. Yellow **CHECK** needs a physical check. Red **NOT_READY** needs the fix below. Neutral **TELEOP** means Drive or no selection. |
-| POSE | Check source, fix age, tags, cameras and Quest. Tags clear after 0.5 s. An old VISION label alone proves little. |
-| ERROR | Distance and signed heading error. Positive means turn clockwise to correct. |
-| MOVE | With reliable vision, nudge by the displayed metres. Face the field from your wall. Positive forward goes away from you. Positive left goes to your left. Reverse negative directions. Recheck. |
-| ALLIANCE | Match your wall. |
-| DRIVE | Expect OK. |
+| AUTO | It names the auto you picked. **00 Hold** means the robot will sit still during autonomous. |
+| READY | The color tells you whether you're done. See the next section. |
+| POSE | Where the robot's position came from, for example `VISION fix 0.35s tags 2 cameras 2 Quest no`. VISION with a small fix time means the cameras can see tags right now. |
+| ERROR | How far the robot is from the start spot, then how far its heading is off. Example: `0.08 m, +3.0 deg`. |
+| MOVE | Which way to push the robot to fix the error. Example: `forward +0.05 m, left -0.03 m`. |
+| ALLIANCE | It must match your alliance color. |
+| DRIVE | It must say **OK**. |
 
-3. Resolve red before relying on an auto. For unknown alliance, confirm station assignment. For missing start, select a file auto. For incomplete drive or startup failure, stay disabled and call the pit lead. Check named devices or configuration.
-4. Without tags, verify placement by hand. Hold joystick **8 for two seconds** while disabled. Confirm “Pose set to”, MANUAL and near-zero error. Yellow is expected. With no start, nothing changes.
-5. An accidental short release resets heading. Recheck orientation. Wait for vision or repeat the verified hold. When uncertain, select Hold.
+## 4. Is it ready?
 
-The placement warning starts beyond 0.5 m or 15°. Silence cannot confirm READY. Manual coordinates and presets always use blue origin. Optional Elastic **Pre-match** shows both poses. Its box is green only for READY.
+| READY line | What it means | What to do |
+|---|---|---|
+| Green **READY** placement verified | The cameras confirm the robot is on its start spot. | Nothing. You're done. |
+| Yellow **CHECK** move to start | The robot is more than 15 cm from the start spot. | Nudge the robot using MOVE (below), wait a few seconds, and read again. |
+| Yellow **CHECK** check heading | The robot is turned more than 5° from the start heading. | Rotate the robot using ERROR (below), wait a few seconds, and read again. |
+| Yellow **CHECK** vision fix too old | The cameras haven't seen tags in the last 2 seconds. | Make sure nothing blocks the cameras and wait. If it doesn't turn green, treat it like "no vision fix". |
+| Yellow **CHECK** no vision fix, or no cameras | The robot will assume it is exactly on the start spot. | Line it up carefully by eye with the field marks. Then you may hold button 8 for 2 seconds (see below). |
+| Yellow **CHECK** manual pose - verify placement | Someone told the robot it is on the start spot. | Make sure it really is. |
+| Yellow **CHECK** NO AUTO POSE | 00 Hold is selected, so the robot won't move during autonomous. | Nothing, if Hold is what the coach wants. |
+| Red **NOT_READY** no auto start pose | The selected auto has no start spot. | Pick a different auto, or pick 00 Hold. |
+| Red **NOT_READY** alliance unknown | The Driver Station doesn't know your alliance. | Check the station assignment with the field staff. |
+| Red **NOT_READY** drive configuration incomplete | Part of the drivetrain isn't responding. | Keep the robot disabled and get the pit lead. |
+| Plain **TELEOP** | No auto is selected, or Drive is selected. | Pick the auto in the Driver Station. |
+
+### Using MOVE
+
+Stand behind your driver station wall, looking at the field.
+
+* **forward +** means push the robot **away from you** by that many metres. **forward −** means pull it **toward you**.
+* **left +** means push the robot to **your left**. **left −** means push it to **your right**.
+
+Only trust MOVE when POSE says VISION. Any other pose source means the robot is guessing.
+
+### Using the heading number in ERROR
+
+Looking down at the robot from above:
+
+* A **positive** number means turn the robot **clockwise** by that many degrees.
+* A **negative** number means turn it **counterclockwise**.
+
+## 5. Buttons that help (robot disabled)
+
+| Do this on the joystick | What happens | When to use it |
+|---|---|---|
+| **Hold button 8 for 2 full seconds** | The robot sets its position to the selected auto's start spot. POSE changes to MANUAL. The Driver Station shows "Pose set to …". | Only when the cameras can't see tags and you have lined the robot up carefully by hand. |
+| Tap button 8 (let go before 2 seconds) | Only resets which way the robot thinks it is facing. | Normally you don't need this. Be careful: an accidental tap is why you should re-read the Driver Station after touching the joystick. |
+
+If the cameras later see tags, they replace a manual position. That's fine.
+
+## 6. Last checks
+
+* AUTO names the right auto.
+* ALLIANCE is right.
+* DRIVE says OK.
+* READY is green, or it is yellow and you have checked the placement by eye.
+* No one touches the robot or the joystick after this.
+
+If you're unsure, pick **00 Hold**. The robot then stays still in autonomous and the driver can still drive in teleop.
+
+## Optional: Elastic dashboard
+
+If the team laptop runs Elastic with the team layout, its **Pre-match** tab shows the same information. The field picture shows where the robot thinks it is and where the start spot is. The **Ready for auto** box turns green only for READY. Read the reason on the Driver Station for anything else.
+
+Programmers set up Elastic using the [developer guide](DEVELOPER.md).
