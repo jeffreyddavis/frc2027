@@ -18,7 +18,7 @@ $env:JAVA_HOME = (Resolve-Path '.tools\jdk-25.0.5.1+2').Path
 
 The default build enables PathPlanner when the [pinned local binary](third_party/pathplanner/README.md) is present. Force either mode with `-Ppathplanner=true` or `-Ppathplanner=false` on build, run or deploy. The wrapper never fetches the fork. Other dependencies still need a populated cache. Optional Java and tests live under `src/pathplanner` and `src/pathplannerTest`. Without the adapter, an alert reports PathPlanner is off. Drive, **00 Hold**, vision, logging and the gated relative checkout remain available.
 
-`validate.ps1` selects the private JDK when present. It builds and tests both modes, lists deployment destinations, runs deployment dry runs, simulates five scenarios and compares every pose and velocity change against replay. It never deploys. See [results and the original target plot](VALIDATION.md).
+`validate.ps1` selects the private JDK when present. It builds and tests both planner modes plus QuestNav off, lists deployment destinations, runs deployment dry runs, simulates six scenarios including alignment and manual placement and compares every pose and velocity change against replay. It never deploys. See [results and the original target plot](VALIDATION.md).
 
 Use `.\gradlew.bat run` for continuous desktop operation or add `-PsimGui` to request the simulation GUI. This GradleRIO removed `simulateJava`. Keep extensions off for replay. Clear `AKIT_LOG_PATH` to return to SIM.
 
@@ -64,9 +64,9 @@ Select **Drive** for teleop and **00 Hold** for a stationary auto. Use USB 0. Ne
 * Driver slew defaults off. Optional `acceleration` and `braking` (m/s²) control the field translation vector. Braking applies when the requested change opposes travel. `angularAcceleration` is in rad/s². Disable, stop, a missing driver request or a path command clears driver slew history. Paths bypass driver slew. `speedFraction` scales driver ceilings and wheel desaturation. It does not retime paths. Use conservative path constraints.
 * The robot converts to robot-relative speeds at commit, discretizes, desaturates, optimizes and cosine-scales. `Drive/RequestedFieldRelative` identifies the request frame. `Drive/Limited` is robot-relative.
 * **Faults do not disable the whole drivetrain.** Configuration failures retry in the background. A returning device can resume while enabled. Watch Team7768 alerts, `Drive/Incomplete`, bus counters and stale odometry. TEST checks native bus status and live sensor traffic continuously. COMPETITION optimizes Pigeon and Talon bus use after successful configuration, including subsequent configuration retries.
-* `Drive/Faults` records decoded names. Hardware and sensor alerts require 0.5 s of continuous fault. Current limiting, undervoltage and brownout stay in the log. `Drive/FaultCounts/<name>` counts new occurrences across devices. Raw Phoenix words are logged in `Drive/PhoenixFaultWords` for firmware verification. The example motor uses the same fault classification and requires valid telemetry.
+* `Drive/Faults` records named device signals. Hardware and sensor alerts require 0.5 s of continuous fault. Current limiting, undervoltage and brownout stay in the log. `Drive/FaultCounts/<name>` counts new occurrences across devices. Raw Phoenix words are logged in `Drive/PhoenixFaultWords` for firmware verification. The example motor uses the same fault classification and requires valid telemetry.
 * Odometry validity bits 0–3 represent wheels and bit 4 represents yaw. Missing yaw uses wheel twist. With at least two valid wheel deltas the code fits rigid motion by least squares and estimates missing wheel travel. Returning encoders rebase to avoid double counting. Accuracy degrades with slip and multiple losses. Inspect `Drive/Valid`, `DebouncedValid` and `Dropped`.
-* **TEST only** stops both motors of a module after 0.5 s of invalid absolute angle, then requires 0.5 s of valid angle before resuming. See `Drive/StoppedModules`. The other modules keep receiving requests. Disable if motion is unsafe.
+* **TEST only** zeros steering immediately on invalid absolute angle. It stops both motors of a module after 0.5 s of invalid absolute angle, then requires 0.5 s of valid angle before resuming. See `Drive/StoppedModules`. The other modules keep receiving requests. Disable if motion is unsafe.
 
 * TEST uses WPILib native bus diagnostics. The pinned REVLib alpha 9 still exposes `getOutputCurrent()`. The two callers use `Sparks.getMotorCurrent()`, which isolates that vendor spelling. CTRE bus diagnostics enter the shared log as plain values.
 
@@ -74,23 +74,24 @@ Select **Drive** for teleop and **00 Hold** for a stationary auto. Use USB 0. Ne
 
 Select the auto and alliance while disabled. Inspect `Pose/SelectedAuto`, `FreshVision`, `LastFixAge` (seconds, −1 if none), `CameraCount`, `HasAutoStart`, `DistanceToAutoStart` (metres), `HeadingErrorDegrees` and `ErrorToAutoStart` (estimated minus start, X/Y/yaw). Recorded outputs appear under `RealOutputs`.
 
-1. **UNSEEDED** starts at the optional blue `startPose=x,y,yaw` in metres and degrees, default origin. Teleop without a seed warns and retains odometry. Button 8 adjusts heading to driver forward, including while disabled. It preserves translation and eligibility for either seed.
-2. **VISION** wins when a trusted MegaTag1 fix arrived during this disabled period. A multi-tag fix, single tag under 2 m with ambiguity ≤0.15, or two cameras agreeing within 150 ms, 0.2 m and 5° qualifies. The first such fix resets pose. Five consistent trusted observations can correct a later displacement over 0.3 m or 10°. Smaller errors fuse normally.
-3. **AUTO_FALLBACK** applies the selected file start on every run lacking fresh disabled vision, even following a previous vision run. The freshness flag clears at enable. Physically place the robot at that start. Odometry alone cannot check placement after fallback. Hold and relative checkout have no fixed start. Alliance comes from the logged driver input. PathPlanner resets only write `Auto/Reset`.
+1. **UNSEEDED** starts at the origin. Teleop keeps odometry. The notice is informational with no cameras. Button 8 sets driver-forward heading only on an enabled press or a disabled tap released before two seconds.
+2. **MANUAL** comes from explicit blue `startPose=x,y,yawDegrees` at boot, a two-second disabled hold of button 8 at the selected auto start, or [disabled dashboard actions](COMMISSIONING.md#move-cameras-and-quest-between-robots). It protects this placement through the next enable. A hold with no start leaves pose alone.
+3. **VISION** takes precedence. Trust multi-tag MT1, a close single tag (under 2 m and ambiguity at most 0.15) while disabled, or disabled cameras agreeing within 150 ms, 0.2 m and 5°. Initial seeding needs five mutually agreeing capture-time offsets in 0.5 s. Their circular heading mean handles wrap. Later agreeing observations renew freshness without a reset. Five trusted fixes can replace MANUAL. At rest (all measured wheels below 0.05 m/s), a mean beyond the refinement thresholds can correct small placement errors.
+4. **AUTO_FALLBACK** uses the selected alliance start when this enable has neither fresh disabled vision nor a current manual placement. Check placement physically. A retained state label alone grants no freshness. Hold and both relative checkouts lack a fixed start. PathPlanner reset requests only write `Auto/Reset`.
 
 A disabled placement warning defaults to 0.5 m or 15° (`autoStartMetres`, `autoStartDegrees`). At enable the robot logs pre-fallback distance and checks the resulting estimate. If still outside tolerance, `autoStartMode=hold` selects stationary Hold for that run. Default `run` bounds the graph feedback vector to 1 m/s and yaw correction to 90°/s until near the active segment and heading. Adjust `autoCorrectionMps` and `autoCorrectionDegPerSec`. These are correction limits. Verify physical stopping distance. Watch `Pose/StartOutsideTolerance`, `AutoHeld` and `CorrectionLimited`.
 
-While enabled, individual errors above 2 m or 60° are rejected. Persistent absolute errors above 0.3 m or 10° are checked against capture-time odometry. Five distinct offsets within 0.3 m and 10° of their mean in one second can correct the current moving pose. Smaller in-gate observations continue normal fusion. Relative sources cannot seed. Watch `Pose/VisionReseeds` and `Pose/ResetCount`.
+Enabled frames inside the innovation gate fuse at capture time. Only gated-out trusted absolute evidence can relocate. For Limelight this requires multi-tag MT1. Five distinct consistent offsets must span at least 0.3 s within one second, with measured spin below the configured ceiling at capture. A reset applies the mean field error to the current pose, preserving travel, and requests Quest realignment. See `Pose/VisionReseeds` and `Pose/ResetCount`.
 
 ## Making a new auto
 
 1. Install the [Commands v3 fork GUI v2027.0.0-alpha-7-dev-12](https://github.com/JosephTLockwood/pathplanner/releases/tag/v2027.0.0-alpha-7-dev-12). This project pins **PathPlannerLib 2027.0.0-alpha-7-commandsv3-2**. The [official compatibility matrix](https://github.com/wpilibsuite/SystemcoreTesting) and [official 2027 AutoBuilder](https://github.com/mjansen4857/pathplanner/blob/2027/pathplannerlib/src/main/java/com/pathplanner/lib/auto/AutoBuilder.java) still led to Commands v2 at review time. Keep the local JAR, source and licenses together. The archived upstream manifest is for provenance. Avoid the incompatible -1 build, v2 vendordep and old 2025.0 files.
 2. Open the **frc2027 project root**. The GUI reads [settings.json](src/main/deploy/pathplanner/settings.json). Use the matching field background. The example uses the fork's 16.54 × 8.07 m rotational reference. See the new season field procedure below. The library converts the GUI's rotated, centre-origin coordinates to blue origin.
 3. Draw a short blue path with a known first pose, low speed and a stopped endpoint. Create an auto with a single entry node, add the path and set the intended starting pose. Leave **Reset Odometry** off if shown. The graph editor can also mark `startingPoseInitialized` when saving. Robot code ignores library resets either way. Save the 2027.1 `.path` and `.auto` under `src/main/deploy/pathplanner/paths` and `autos`. Register future events in `Paths.registerNamedCommands` before discovery.
-4. Run `.\validate.ps1`. It loads every deployed path and auto with the pinned library and exercises the two checkout routines. Then run `.\gradlew.bat run -PsimGui` and select **your new auto** in disabled autonomous mode. Confirm pose, alliance, trajectory, target and stop on both alliances before hardware use. Restart after editing files. Each valid file is its own OpMode. The alpha 8 simulated DS constructs the selected OpMode while disabled. No separate chooser is needed. Invalid files raise an alert and are skipped.
-5. Inspect `.\gradlew.bat listDeployFiles`, then deploy to the intended controller. The whole `src/main/deploy` tree goes under `/home/systemcore/deploy`. Back up local edits. Retired files remain until explicitly removed, so check for stale autos. Verify selection and starting pose again and follow [commissioning](COMMISSIONING.md).
+4. Run `.\validate.ps1`. It loads every deployed path and auto with the pinned library and exercises the checkout routines. Then run `.\gradlew.bat run -PsimGui` and select **your new auto** in disabled autonomous mode. Confirm pose, alliance, trajectory, target and stop on both alliances before hardware use. Restart after editing files. Each valid file is its own OpMode. The alpha 8 simulated DS constructs the selected OpMode while disabled. No separate chooser is needed. Invalid files raise an alert and are skipped.
+5. Inspect `.\gradlew.bat listDeployFiles`, then deploy to the intended controller. The whole `src/main/deploy` tree goes under `/home/systemcore/deploy`. Back up local edits. Deployment mirrors only the planner subtree with deletion enabled. Keep unrelated files outside it and verify retired autos disappear. Verify selection and starting pose again and follow [commissioning](COMMISSIONING.md).
 
-**Checkout routines.** Each file selection builds a new command at enable. `Test - Forward 0.5m` starts at (2, 2, 0°) on blue or (14.54, 6.07, 180°) on red. It drives forward 0.50 m at up to about 0.50 m/s. `Checkout 0.5 m (relative)` requires `testAuto=true`. Its built-in two-second velocity profile follows the initial heading, then allows 0.25 s to settle. Neither routine checks for obstacles.
+**Checkout routines.** Each file selection builds a new command at enable. `Test - Forward 0.5m` starts at (2, 2, 0°) on blue or (14.54, 6.07, 180°) on red. It drives forward 0.50 m at up to about 0.50 m/s. `Checkout 0.5 m (relative)` requires `testAuto=true`. Its built-in two-second velocity profile follows the initial heading, then allows 0.25 s to settle. No checkout routine checks for obstacles.
 
 **Control and models.** The build filters the fork's GraphController classes out of the runtime JAR. Our replacement uses PPHolonomicDriveController with translation and yaw P = 5. It tracks a moving point on the active segment and retains the graph's waypoint handoffs, branches, events and wheel setpoint generation. GUI preview dynamics can differ. Compare `Auto/Trajectory`, `Auto/Waypoint`, `Auto/TargetPose` and `Drive/Pose`. Wheel torque currents become signed resistive voltage alongside existing velocity control. `pathFeedforwardScale` ranges from 0 to 1, default 0.5 for TEST/SIM and 1 for COMPETITION. Check `Auto/TorqueCurrent` and `Drive/FeedforwardVolts` on the chassis.
 
@@ -100,10 +101,10 @@ Runtime models come from `Paths.model`. COMPETITION uses 74.088 kg, 6.883 kg·m�
 
 Both real templates ship with sensors optional and off. TEST used two active Limelights and QuestNav in 2026. COMPETITION had different camera tuning. Follow the commented examples in each template.
 
-* Set `cameras=limelight-left,limelight-right` and define each `camera.NAME=factor,device` for a mount stored on the camera. Alternatively use `factor,forward,left,up,roll,pitch,yaw` in metres and degrees to publish `camerapose_robotspace_set`. Check the actual transform and tag map. Use fixed mounts.
-* TEST uses factor 300 and `linear.NAME=0.02`, `angular.NAME=0.06`. COMPETITION uses 60 and defaults 0.02 m / 0.04 rad. Standard deviations scale by factor × mean distance squared / tag count. MegaTag1 reads `botpose_wpiblue` with raw fiducials. NT timestamps are converted from ns and total latency subtracted once. The queue sorts for 60 ms. Later arrivals can still fuse inside the one-second history window, even after newer Quest observations. Malformed, stale, duplicate, tilted, elevated and weak single-tag frames are filtered.
-* `mt2.NAME=true` publishes `robot_orientation_set` each loop and uses `botpose_orb_wpiblue` only while enabled. Translation uncertainty is multiplied by 50 and yaw has zero weight. Pipeline switching defaults off. With `switchModes.NAME=true`, set `disabledPipeline.NAME` explicitly (0–9, default 0). A connected camera without a usable disabled pose for ten seconds raises an alert. The robot publishes `/Tunables/Vision/CalibrateLimelights` with default false. True requests disabled pipeline 0 and IMU seed mode 1 on switching cameras. Enable returns to pipeline 0 and IMU mode 0.
-
+* Use `camera.NAME=factor,forward,left,up,roll,pitch,yaw` (metres, degrees) for each fixed mount. `device` uses the stored camera transform and raises an informational notice. See `MountSource`. Missing heartbeat warns after two seconds. A connected camera without a usable disabled pose warns after ten seconds.
+* Both templates show the former TEST tuning (300, 0.02, 0.06). The former COMPETITION definitions used 60, 0.02, 0.04. Measure on each chassis. Start with `cameras=` empty and `quest=off` if needed.
+* `mt2.NAME=true` publishes orientation. Enabled matching prefers orbital translation during slow turns and MT1 during fast turns. One update uses MT1 heading when available. Orbital yaw always has zero independent weight. See [practice checks](PRACTICE.md) for association limits.
+* `switchModes.NAME` defaults false. When enabled, set both pipeline indices. `/Tunables/Vision/CalibrateLimelights` requests disabled pipeline 0 and IMU mode 1. Clear it after calibration. Enabling selects the configured enabled pipeline and IMU mode 0.
 * `quest=on` enables the [pinned QuestNav source](third_party/questnav/README.md). [Upstream Systemcore guidance](https://questnav.gg/docs/next/getting-started/systemcore-2027/) describes alpha-compatible source. We found no published matching vendordep. Verify headset compatibility on hardware. Default `questMount=0.254,0.0254,0.1651,0,0,180` is robot to headset in metres and degrees. Disabled pushes the transformed estimate at 4 Hz. Every estimator reset, including repeated heading changes and enabled vision recovery, triggers alignment on the next connected cycle. Watch `Quest/AlignedReset`. Enabled tracking supplies timestamped robot poses through the inverse mount with standard deviations 0.02 m, 0.02 m and 0.035 rad. Inspect `Quest/Mode`, `Push`, tracking and fusion results.
 * In [SIM.properties](config/SIM.properties), `simVision=true` generates noisy multi-tag observations from independently integrated truth starting at the blue checkout pose. Use blue for this example. With vision off, verify `AUTO_FALLBACK` on either alliance. Restart between scenarios. Ideal wheel motion does not model traction, latency or current limits.
 
@@ -115,7 +116,7 @@ $env:AKIT_LOG_PATH = (Resolve-Path '.\my-match.wpilog').Path
 Remove-Item Env:AKIT_LOG_PATH
 ```
 
-The sibling `_replay.wpilog` contains `ReplayOutputs`. Preserve original logs and use matching code and log schemas. Old 2026 logs use different timestamps and inputs. Desktop SIM writes under `logs/`. Keep the matching auto files and library versions with the log. Replay reads logged configuration, DS, drive, calibration, camera and Quest inputs without opening hardware.
+The sibling `_replay.wpilog` contains `ReplayOutputs`. Preserve original logs and use matching code and log schemas. Old 2026 logs use different timestamps and inputs. Desktop SIM writes under `logs/`. Keep the matching auto files and library versions with the log. Replay reads logged configuration, DS, named selection, pose controls, drive, calibration, camera and Quest inputs without opening hardware.
 
 ## Add and transfer a mechanism
 
@@ -153,3 +154,57 @@ only. It has no obstacles and is unsuitable for obstacle avoidance.
    Keep Blue Wall coordinates. Rebuilt is a provisional background and widget
    dimensions are illustrative. Check the field and bumper sizes on the actual robots.
    Use the DS for selection. The dashboard also works without planner files.
+
+## Final alignment and path response
+
+Enable `testAuto=true` for **Checkout align 0.5 m**. It follows Checkout from
+the measured start, turns to +90° relative at the half-metre endpoint and holds.
+Use `Align.toPose(drive, targetSupplier, drive.config.align())` and inspect
+`outcome()`. Wrap scoring with `Align.thenIfAligned(align, next)`. Only SUCCESS
+passes. TIMEOUT, INTERRUPTED and NO_LOCALIZATION stop. A zero-output loop separates
+alignment from the next action. With cameras, success needs a seed and recent
+absolute fix throughout settling. Without cameras it permits odometry alone,
+including UNSEEDED. Check `Align/OdometryOnly`. Never infer physical accuracy
+from odometry-only success.
+
+The pinned GraphFollower reads `drive.measured()` at initialization and seeds its
+previous chassis and module setpoint from that velocity. This remains unchanged.
+The replacement graph controller uses a moving lookahead with zero trajectory
+velocity at its feedback hook. The placement cap and shared field-axis correction
+limiter run there, before the fork generates wheel setpoints and torque feedforward.
+Checkout limits its P correction separately from its triangular profile and keeps
+the total speed cap. Reductions toward zero pass immediately. Align uses the same
+helper. The fused pose stays unsmoothed. Driver shaping, speed ceilings and optional
+teleop slew are unchanged.
+
+## Round four settings
+
+Optional local properties apply to both robots. Values below are **starting points
+for practice tuning**. Check units, timing, mounts and measured errors before
+changing thresholds. Keep only one entry per key. Remove per-camera keys when
+removing the corresponding name.
+
+| Keys in order | Defaults | Meaning |
+|---|---|---|
+| `visionGateMetres`, `visionGateDegrees` | 2, 60 | Historical innovation limits |
+| `reseedMetres`, `reseedDegrees`, `reseedFrames` | 0.3, 10, 5 | Pairwise offset agreement and minimum distinct frames |
+| `refineMetres`, `refineDegrees` | 0.05, 2 | Disabled stationary correction |
+| `visionExpiry`, `visionFuture`, `visionHold` | 1, 0.02, 0.06 s | History age (maximum 1.5 s), future tolerance, reorder hold |
+| `reseedMaxDegPerSec` | 90 | Recovery and paired MT2 preference spin ceiling |
+| `visionSpinGain`, `visionAgeGain` | 0.25 per rad/s, 1 per s | Additive uncertainty inflation above unity |
+| `singleTagHeading`, `mt2MatchSeconds` | 3, 0.010 s | Single-tag MT1 heading multiplier and same-camera matching tolerance |
+| `questLinear`, `questAngular`, `questResetWait` | 0.02 m, 0.035 rad, 0.25 s | Relative noise and reset guard. Unconfirmed alignment increases both deviations fivefold |
+| `enabledPipeline.NAME` | 0 | Camera pipeline index 0–9 when switching |
+| `correctionAcceleration`, `correctionAngularAcceleration` | 3 m/s², 6 rad/s² | Autonomous feedback increases |
+| `alignTranslationP`, `alignHeadingP` | 5, 5 per s | Field translation and wrapped heading gains |
+| `toleranceMetres`, `toleranceDegrees` | 0.03, 2 | Final pose bounds |
+| `settleMps`, `settleDegPerSec`, `settleSeconds` | 0.05, 5, 0.25 | Measured motion bounds and continuous dwell |
+| `alignTimeout`, `alignMaxFixAge` | 2, 1 s | Deadline and absolute localization age |
+| `alignMaxMps`, `alignMaxDegPerSec` | 1.5, 180 | Alignment speed limits |
+| `readyFixAge`, `readyMetres`, `readyDegrees` | 2 s, 0.15 m, 5° | Advisory readiness thresholds |
+| `posePreset.NAME` | none on hardware | Measured blue x, y, degrees. SIM defines Side for validation |
+
+The Gradle switch `-Pquestnav=vendored` is the default. Use `off` to omit the
+client. `vendordep` is reserved for a future compatible adapter. See the
+[upgrade checklist](third_party/questnav/README.md). The runtime `quest` property
+still defaults to off. See [practice validation](PRACTICE.md) before field use.
