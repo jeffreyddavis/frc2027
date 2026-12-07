@@ -120,6 +120,8 @@ public final class Robot extends LoggedOpModeRobot {
           RobotMode.AUTONOMOUS,
           AutoSource.RELATIVE,
           () -> mode(null, () -> Checkout.follow(drive), false));
+    if (config.testAuto())
+      addOpMode(RobotMode.AUTONOMOUS, Align.DEMO, () -> mode(null, () -> Align.demo(drive), false));
     publishOpModes();
   }
 

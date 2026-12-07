@@ -112,6 +112,7 @@ final class Drive implements Mechanism, AutoCloseable {
   }
 
   final Correction feedback = new Correction();
+  String alignOutcome = "";
   double now;
 
   void track(Pose2d target) {

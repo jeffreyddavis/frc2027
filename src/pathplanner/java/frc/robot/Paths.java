@@ -67,6 +67,8 @@ final class Paths implements AutoSource {
   }
 
   static void registerNamedCommands() {
+    // NamedCommands.registerCommand("Align", Align.toPose(drive, targetSupplier,
+    // drive.config.align()));
     // Example after adding a mechanism: NamedCommands.registerCommand("Acquire", intake.acquire());
   }
 

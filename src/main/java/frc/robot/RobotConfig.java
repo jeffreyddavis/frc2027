@@ -22,6 +22,7 @@ record RobotConfig(
     boolean quest,
     double correctionAcceleration,
     double correctionAngularAcceleration,
+    AlignConfig align,
     VisionConfig vision,
     double questWait,
     double refineMetres,
@@ -168,6 +169,7 @@ record RobotConfig(
     require(scale >= 0 && scale <= 1, "pathFeedforwardScale must be between 0 and 1");
     double ca = positive(p, "correctionAcceleration", 3),
         cw = positive(p, "correctionAngularAcceleration", 6);
+    var align = AlignConfig.parse(p);
     var vision = VisionConfig.parse(p);
     double wait = positive(p, "questResetWait", .25);
     double refineM = positive(p, "refineMetres", .05), refineD = positive(p, "refineDegrees", 2);
@@ -187,6 +189,7 @@ record RobotConfig(
         quest.equals("on"),
         ca,
         cw,
+        align,
         vision,
         wait,
         refineM,
@@ -233,6 +236,10 @@ record RobotConfig(
 
   private static void require(boolean ok, String reason) {
     if (!ok) throw new IllegalArgumentException(reason);
+  }
+
+  boolean hasCameras() {
+    return simVision || !cameras.isEmpty();
   }
 
   boolean competition() {
