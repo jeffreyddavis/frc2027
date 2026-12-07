@@ -20,7 +20,7 @@ final class QuestSource {
   private QuestNav quest;
   private double retryAt;
   private double lastPush = Double.NEGATIVE_INFINITY;
-  private PoseSeeder.State pushedState;
+  private long pushed = -1;
 
   QuestSource(RobotConfig c, boolean replay) {
     mount = c.questMount();
@@ -66,23 +66,42 @@ final class QuestSource {
     Logger.recordOutput("Quest/Mode", disabled ? "RECEIVING_FROM_ROBOT" : "SENDING_TO_ROBOT");
     if (!disabled && in.connected && in.tracking)
       for (int i = 0; i < in.times.length; i++)
-        sink.accept(new Vision.Measurement(in.times[i], in.poses[i], .02, .035));
+        if (in.times[i] > lastPush)
+          sink.accept(new Vision.Measurement(in.times[i], in.poses[i], .02, .035));
   }
 
   void align(Drive drive, double now, boolean disabled) {
-    if (!disabled && drive.seed.state == pushedState) return;
-    if (in.connected && (now - lastPush >= .25 || drive.seed.state != pushedState)) {
-      Pose3d pose = toQuest(drive.pose(), mount);
-      Logger.recordOutput("Quest/Push", pose);
-      if (quest != null)
-        try {
-          quest.setPose(pose);
-        } catch (RuntimeException e) {
-          System.err.println(e);
-          return;
-        }
-      lastPush = now;
-      pushedState = drive.seed.state;
+    align(
+        drive,
+        now,
+        disabled,
+        in.connected,
+        p -> {
+          if (quest != null) quest.setPose(p);
+        });
+  }
+
+  void align(
+      Drive drive,
+      double now,
+      boolean disabled,
+      boolean connected,
+      java.util.function.Consumer<Pose3d> send) {
+    if (!connected) {
+      pushed = -1;
+      return;
     }
+    if (drive.resets == pushed && (!disabled || now - lastPush < .25)) return;
+    var pose = toQuest(drive.pose(), mount);
+    try {
+      send.accept(pose);
+    } catch (RuntimeException e) {
+      System.err.println(e);
+      return;
+    }
+    Logger.recordOutput("Quest/Push", pose);
+    Logger.recordOutput("Quest/AlignedReset", drive.resets);
+    lastPush = now;
+    pushed = drive.resets;
   }
 }

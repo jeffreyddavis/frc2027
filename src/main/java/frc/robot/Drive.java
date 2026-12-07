@@ -70,7 +70,10 @@ final class Drive implements Mechanism, AutoCloseable {
     return k.toChassisVelocities(inputs.measured);
   }
 
+  long resets;
+
   void resetPose(Pose2d p) {
+    resets++;
     estimator.resetPosition(integrated, positions, p);
     first = Double.POSITIVE_INFINITY;
     lastVision = last;
@@ -283,6 +286,7 @@ final class Drive implements Mechanism, AutoCloseable {
     var goal = request;
     request = null;
     if (!enabled) driverField = new ChassisVelocities();
+    Logger.recordOutput("Pose/ResetCount", resets);
     Logger.recordOutput("Drive/Pose", pose());
     Logger.recordOutput("Drive/RequestedFieldRelative", goal != null && field);
     Logger.recordOutput("Drive/Requested", goal == null ? new ChassisVelocities() : goal);

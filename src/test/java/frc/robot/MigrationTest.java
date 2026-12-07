@@ -227,6 +227,32 @@ class MigrationTest {
   }
 
   @Test
+  void enabledVisionToVisionAndRepeatedHeadingResetsPushQuest() throws Exception {
+    var c = RobotTest.sim();
+    var q = new QuestSource(c, true);
+    var sent = new ArrayList<Pose3d>();
+    try (var d = new Drive(c, new Fake())) {
+      d.read(1);
+      d.addVision(fix(1, 5), true, true, true);
+      q.align(d, 1, true, true, sent::add);
+      for (int i = 1; i <= 5; i++) {
+        double now = 1 + i * .02;
+        d.read(now);
+        d.addVision(fix(now, 9));
+        q.align(d, now, false, true, sent::add);
+      }
+      assertEquals(2, sent.size());
+      assertEquals(9, QuestSource.toRobot(sent.getLast(), c.questMount()).getX(), 1e-8);
+      for (int i = 0; i < 2; i++) {
+        d.resetHeading(Rotation2d.PI);
+        q.align(d, 2 + i, false, true, sent::add);
+      }
+      assertEquals(4, sent.size());
+      assertEquals(4, d.resets);
+    }
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();
