@@ -43,17 +43,15 @@ final class DriverControls {
     this.panel = panel;
   }
 
-  static String problem(Controls.HidInputs in) {
-    if (!in.connected) return "Missing driver joystick on port 0";
-    if (in.xbox()) return "Xbox on port 0. Move Xbox to 1 and joystick to 0";
-    if (!in.joystick()) return "Port 0 needs a non-gamepad joystick with axes 0, 1 and 2";
-    return "";
+  // Apply the same policy to motion, button edges and the legacy log channels.
+  private boolean usable() {
+    return in.joystick(drive.config.strictStick());
   }
 
   void read(boolean replay, DriverInputsAutoLogged legacy) {
     Controls.read(0, "Joystick", in, replay);
     if (!replay) {
-      legacy.connected = in.joystick();
+      legacy.connected = usable();
       legacy.reset = legacy.connected && in.button(Controls.labelToBit(8));
       legacy.forward = legacy.connected ? -in.axis(1) : 0;
       legacy.left = legacy.connected ? -in.axis(0) : 0;
@@ -67,12 +65,12 @@ final class DriverControls {
       in.axes = new double[] {-legacy.left, -legacy.forward, -legacy.twist};
       in.buttons = legacy.reset ? 1L << Controls.labelToBit(8) : 0;
     }
-    String issue = problem(in);
+    String issue = in.driverProblem(drive.config.strictStick());
     Notices.warning("Joystick", issue, !issue.isEmpty());
   }
 
   void driveStick() {
-    if (!in.joystick() || !teleop) {
+    if (!usable() || !teleop) {
       drive.stop();
       return;
     }
@@ -85,8 +83,9 @@ final class DriverControls {
     this.red = red;
     this.name = name;
     this.start = start;
-    long current = in.joystick() ? in.buttons : 0;
-    if (!in.joystick()) {
+    boolean connected = usable();
+    long current = connected ? in.buttons : 0;
+    if (!connected) {
       previous = 0;
       held = true;
     } // unplugging must never synthesize a tap
@@ -99,6 +98,7 @@ final class DriverControls {
     panel.actions(drive, disabled, name, start);
   }
 
+  // Disabled taps act on release. Enabling during the gesture consumes that release.
   private void heading(Button button) {
     var angle = red ? Rotation2d.PI : Rotation2d.ZERO;
     if (!disabled) {

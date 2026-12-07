@@ -26,8 +26,8 @@ class ControllerTest {
     var in = new HidInputsAutoLogged();
     in.connected = true;
     in.type = "XBOX_ONE";
-    assertTrue(DriverControls.problem(in).contains("Xbox"));
-    assertFalse(in.joystick());
+    assertTrue(in.driverProblem(false).contains("Xbox"));
+    assertFalse(in.joystick(false));
     for (boolean utility : new boolean[] {false, true})
       for (boolean teleop : new boolean[] {false, true})
         for (boolean opt : new boolean[] {false, true})
@@ -37,11 +37,11 @@ class ControllerTest {
                 TestControls.permitted(in, utility, teleop, opt, fms));
     in.connected = false;
     assertFalse(TestControls.permitted(in, true, false, false, false));
-    assertTrue(DriverControls.problem(in).contains("Missing"));
+    assertTrue(in.driverProblem(false).contains("Missing"));
     in.connected = true;
     in.type = "UNKNOWN";
     in.availableAxes = 7;
-    assertTrue(in.joystick());
+    assertTrue(in.joystick(false));
     assertFalse(TestControls.problem(in).isBlank());
     assertFalse(RobotTest.sim().testController());
     assertEquals(.25, RobotTest.sim().testSpeedFraction());
@@ -167,5 +167,63 @@ class ControllerTest {
     } finally {
       s.cancelAll();
     }
+  }
+
+  @Test
+  void driveAndAlertsFollowPortPolicy() throws Exception {
+    assertFalse(RobotTest.sim().strictStick());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> RobotConfig.parse(RobotConfig.SIM + "\ndriverStick=other", null));
+    for (String policy : new String[] {"any", "strict"}) {
+      var config = RobotConfig.parse(RobotConfig.SIM + "\ndriverStick=" + policy, null);
+      boolean strict = policy.equals("strict");
+      assertEquals(strict, config.strictStick());
+      var io = new MigrationTest.Fake();
+      try (var d = new Drive(config, io);
+          var panel = new PosePanel(true)) {
+        var stick = new DriverControls(d, panel);
+        var in = stick.in;
+        in.connected = true;
+        in.availableAxes = 7;
+        in.axes = new double[] {0, -1, 0};
+        in.gamepad = true;
+        in.type = "OTHER";
+        in.recorded = true;
+        in.printedLabels = true;
+        stick.read(true, new DriverInputsAutoLogged());
+        assertTrue(Notices.warnings().contains("type=OTHER, gamepad=true"));
+        assertTrue(Notices.warnings().contains(strict ? "blocked" : "allowed"));
+        assertDrive(stick, d, io, !strict);
+        in.type = "UNKNOWN";
+        assertDrive(stick, d, io, !strict);
+        in.gamepad = false;
+        assertDrive(stick, d, io, true);
+        for (String type : new String[] {"XBOX_ONE", "XBOX_360"}) {
+          in.type = type;
+          assertDrive(stick, d, io, false);
+        }
+        in.type = "UNKNOWN";
+        in.availableAxes = 11;
+        assertTrue(in.driverProblem(strict).contains("axes 0, 1 and 2"));
+        assertDrive(stick, d, io, false);
+        in.availableAxes = 7;
+        in.connected = false;
+        assertTrue(in.driverProblem(strict).contains("Missing"));
+        assertDrive(stick, d, io, false);
+      } finally {
+        Notices.warning("Joystick", "", false);
+      }
+    }
+  }
+
+  private static void assertDrive(
+      DriverControls stick, Drive d, MigrationTest.Fake io, boolean allowed) {
+    io.output = null;
+    stick.update(false, true, false, "Drive", null);
+    stick.driveStick();
+    d.commit(true, .02);
+    if (allowed) assertTrue(io.output[0].velocity > 0);
+    else assertNull(io.output);
   }
 }

@@ -14,6 +14,7 @@ record RobotConfig(
     Integer motor,
     List<Camera> cameras,
     boolean testAuto,
+    boolean strictStick,
     boolean testController,
     double testSpeedFraction,
     boolean hasStart,
@@ -176,6 +177,8 @@ record RobotConfig(
     require(scale >= 0 && scale <= 1, "pathFeedforwardScale must be between 0 and 1");
     double ca = positive(p, "correctionAcceleration", 3),
         cw = positive(p, "correctionAngularAcceleration", 6);
+    String stick = p.containsKey("driverStick") ? take(p, "driverStick") : "any";
+    require(Set.of("any", "strict").contains(stick), "driverStick must be any or strict");
     boolean testController = flag(p, "testController");
     double testSpeed = positive(p, "testSpeedFraction", .25);
     require(testSpeed <= 1, "testSpeedFraction exceeds 1");
@@ -192,6 +195,7 @@ record RobotConfig(
         motor,
         List.copyOf(cameras),
         Boolean.parseBoolean(auto),
+        stick.equals("strict"),
         testController,
         testSpeed,
         hasStart,

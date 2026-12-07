@@ -33,11 +33,24 @@ final class Controls {
           || type.equals(GenericHID.HIDType.XBOX_ONE.name());
     }
 
-    boolean joystick() {
-      return connected
-          && !gamepad
-          && type.equals(GenericHID.HIDType.UNKNOWN.name())
-          && (availableAxes & 7) == 7;
+    boolean expectedStick() {
+      return !gamepad && type.equals(GenericHID.HIDType.UNKNOWN.name());
+    }
+
+    boolean joystick(boolean strict) {
+      return connected && (availableAxes & 7) == 7 && !xbox() && (!strict || expectedStick());
+    }
+
+    String driverProblem(boolean strict) {
+      if (!connected) return "Missing driver joystick on port 0";
+      if (xbox()) return "Xbox on port 0. Move Xbox to 1 and joystick to 0";
+      if ((availableAxes & 7) != 7) return "Port 0 needs a joystick with axes 0, 1 and 2";
+      if (expectedStick()) return "";
+      return "Unexpected port 0 type="
+          + type
+          + ", gamepad="
+          + gamepad
+          + (strict ? ". Drive blocked by driverStick=strict" : ". Drive allowed");
     }
   }
 

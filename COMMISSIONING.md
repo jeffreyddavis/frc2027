@@ -103,7 +103,7 @@ Trusted vision can supersede it. A later auto without fresh placement uses its s
 1. Plug the driving joystick into DS port 0. Stay disabled.
 2. Press only the physical button labeled **8**. Check the raw `Joystick/Buttons` mask in AdvantageScope. Expect **128** and then zero on release.
 3. If it reads **256**, verify the hardware label and DS mapping. Change the single conversion in `Controls.labelToBit` to match the observed numbering. Update the mask test and simulation input. Repeat the check before driving.
-4. Record the stick model, printed label, raw mask and result in the commissioning log.
+4. Record the stick model, printed label, raw mask, result, `Joystick/Type` and `Joystick/Gamepad` in the commissioning log at the first DS session.
 
 Xbox buttons on port 1 use the pinned WPILib zero-based values directly.
 
@@ -116,7 +116,7 @@ Xbox buttons on port 1 use the pinned WPILib zero-based values directly.
 | Left trigger and left stick | Axis 4 above halfway, axes 0 and 1 | Hold for slow robot-relative translation |
 
 
-On the real DS verify USB 0 reports a generic non-gamepad with axes 0–2 and USB 1 reports Xbox 360 or One. Check raw button numbers, wrong-port warnings and replay. On blocks select Utility / Test controls. Verify neutral arming, steering, cancellation, mode exit and calibration restore. Test travel only on a clear floor. Check teleop lockout, deliberate opt-in, speed cap and deadman release. Restore testController=false and unplug the pad before matches. Verify field lockout in simulation. See the [developer guide](docs/DEVELOPER.md).
+Verify USB 0 exposes axes 0–2. The default `driverStick=any` warns and permits driving for an unexpected type or gamepad flag. Use `driverStick=strict` to require UNKNOWN and gamepad=false. Both policies reject recognized Xbox controllers. Verify USB 1 reports Xbox 360 or One. Check raw button numbers, wrong-port warnings and replay. On blocks select Utility / Test controls. Verify neutral arming, steering, cancellation, mode exit and calibration restore. Test travel only on a clear floor. Check teleop lockout, deliberate opt-in, speed cap and deadman release. Restore testController=false and unplug the pad before matches. Verify field lockout in simulation. See the [developer guide](docs/DEVELOPER.md).
 
 ## Pre-match checklist
 
