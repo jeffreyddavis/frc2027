@@ -44,63 +44,76 @@ final class FaultNames {
     }
   }
 
+  static final Map<String, java.util.function.Function<TalonFX, StatusSignal<Boolean>>>
+      TALON_SIGNALS =
+          Map.ofEntries(
+              Map.entry("Hardware", d -> d.getFault_Hardware(false)),
+              Map.entry("ProcTemp", d -> d.getFault_ProcTemp(false)),
+              Map.entry("DeviceTemp", d -> d.getFault_DeviceTemp(false)),
+              Map.entry("Undervoltage", d -> d.getFault_Undervoltage(false)),
+              Map.entry("BootDuringEnable", d -> d.getFault_BootDuringEnable(false)),
+              Map.entry("UnlicensedFeatureInUse", d -> d.getFault_UnlicensedFeatureInUse(false)),
+              Map.entry("BridgeBrownout", d -> d.getFault_BridgeBrownout(false)),
+              Map.entry("RemoteSensorReset", d -> d.getFault_RemoteSensorReset(false)),
+              Map.entry("MissingDifferentialFX", d -> d.getFault_MissingDifferentialFX(false)),
+              Map.entry("RemoteSensorPosOverflow", d -> d.getFault_RemoteSensorPosOverflow(false)),
+              Map.entry("OverSupplyV", d -> d.getFault_OverSupplyV(false)),
+              Map.entry("UnstableSupplyV", d -> d.getFault_UnstableSupplyV(false)),
+              Map.entry("ReverseHardLimit", d -> d.getFault_ReverseHardLimit(false)),
+              Map.entry("ForwardHardLimit", d -> d.getFault_ForwardHardLimit(false)),
+              Map.entry("ReverseSoftLimit", d -> d.getFault_ReverseSoftLimit(false)),
+              Map.entry("ForwardSoftLimit", d -> d.getFault_ForwardSoftLimit(false)),
+              Map.entry("MissingSoftLimitRemote", d -> d.getFault_MissingSoftLimitRemote(false)),
+              Map.entry("MissingHardLimitRemote", d -> d.getFault_MissingHardLimitRemote(false)),
+              Map.entry("RemoteSensorDataInvalid", d -> d.getFault_RemoteSensorDataInvalid(false)),
+              Map.entry("FusedSensorOutOfSync", d -> d.getFault_FusedSensorOutOfSync(false)),
+              Map.entry("StatorCurrLimit", d -> d.getFault_StatorCurrLimit(false)),
+              Map.entry("SupplyCurrLimit", d -> d.getFault_SupplyCurrLimit(false)),
+              Map.entry("StaticBrakeDisabled", d -> d.getFault_StaticBrakeDisabled(false)),
+              Map.entry("RotorFault1", d -> d.getFault_RotorFault1(false)),
+              Map.entry("RotorFault2", d -> d.getFault_RotorFault2(false)));
+
   static Phoenix named(TalonFX d) {
     var signals = new LinkedHashMap<String, StatusSignal<Boolean>>();
-    signals.put("Hardware", d.getFault_Hardware(false));
-    signals.put("ProcTemp", d.getFault_ProcTemp(false));
-    signals.put("DeviceTemp", d.getFault_DeviceTemp(false));
-    signals.put("Undervoltage", d.getFault_Undervoltage(false));
-    signals.put("BootDuringEnable", d.getFault_BootDuringEnable(false));
-    signals.put("UnlicensedFeatureInUse", d.getFault_UnlicensedFeatureInUse(false));
-    signals.put("BridgeBrownout", d.getFault_BridgeBrownout(false));
-    signals.put("RemoteSensorReset", d.getFault_RemoteSensorReset(false));
-    signals.put("MissingDifferentialFX", d.getFault_MissingDifferentialFX(false));
-    signals.put("RemoteSensorPosOverflow", d.getFault_RemoteSensorPosOverflow(false));
-    signals.put("OverSupplyV", d.getFault_OverSupplyV(false));
-    signals.put("UnstableSupplyV", d.getFault_UnstableSupplyV(false));
-    signals.put("ReverseHardLimit", d.getFault_ReverseHardLimit(false));
-    signals.put("ForwardHardLimit", d.getFault_ForwardHardLimit(false));
-    signals.put("ReverseSoftLimit", d.getFault_ReverseSoftLimit(false));
-    signals.put("ForwardSoftLimit", d.getFault_ForwardSoftLimit(false));
-    signals.put("MissingSoftLimitRemote", d.getFault_MissingSoftLimitRemote(false));
-    signals.put("MissingHardLimitRemote", d.getFault_MissingHardLimitRemote(false));
-    signals.put("RemoteSensorDataInvalid", d.getFault_RemoteSensorDataInvalid(false));
-    signals.put("FusedSensorOutOfSync", d.getFault_FusedSensorOutOfSync(false));
-    signals.put("StatorCurrLimit", d.getFault_StatorCurrLimit(false));
-    signals.put("SupplyCurrLimit", d.getFault_SupplyCurrLimit(false));
-    signals.put(
-        "UsingFusedCANcoderWhileUnlicensed", d.getFault_UsingFusedCANcoderWhileUnlicensed(false));
-    signals.put("StaticBrakeDisabled", d.getFault_StaticBrakeDisabled(false));
-    signals.put("RotorFault1", d.getFault_RotorFault1(false));
-    signals.put("RotorFault2", d.getFault_RotorFault2(false));
+    TALON_SIGNALS.forEach((label, get) -> signals.put(label, get.apply(d)));
     return new Phoenix(Device.TALON, signals);
   }
 
+  static final Map<String, java.util.function.Function<Pigeon2, StatusSignal<Boolean>>>
+      PIGEON_SIGNALS =
+          Map.ofEntries(
+              Map.entry("Hardware", d -> d.getFault_Hardware(false)),
+              Map.entry("Undervoltage", d -> d.getFault_Undervoltage(false)),
+              Map.entry("BootDuringEnable", d -> d.getFault_BootDuringEnable(false)),
+              Map.entry("UnlicensedFeatureInUse", d -> d.getFault_UnlicensedFeatureInUse(false)),
+              Map.entry("BootupAccelerometer", d -> d.getFault_BootupAccelerometer(false)),
+              Map.entry("BootupGyroscope", d -> d.getFault_BootupGyroscope(false)),
+              Map.entry("BootupMagnetometer", d -> d.getFault_BootupMagnetometer(false)),
+              Map.entry("BootIntoMotion", d -> d.getFault_BootIntoMotion(false)),
+              Map.entry("DataAcquiredLate", d -> d.getFault_DataAcquiredLate(false)),
+              Map.entry("LoopTimeSlow", d -> d.getFault_LoopTimeSlow(false)),
+              Map.entry("SaturatedMagnetometer", d -> d.getFault_SaturatedMagnetometer(false)),
+              Map.entry("SaturatedAccelerometer", d -> d.getFault_SaturatedAccelerometer(false)),
+              Map.entry("SaturatedGyroscope", d -> d.getFault_SaturatedGyroscope(false)));
+
   static Phoenix named(Pigeon2 d) {
     var signals = new LinkedHashMap<String, StatusSignal<Boolean>>();
-    signals.put("Hardware", d.getFault_Hardware(false));
-    signals.put("Undervoltage", d.getFault_Undervoltage(false));
-    signals.put("BootDuringEnable", d.getFault_BootDuringEnable(false));
-    signals.put("UnlicensedFeatureInUse", d.getFault_UnlicensedFeatureInUse(false));
-    signals.put("BootupAccelerometer", d.getFault_BootupAccelerometer(false));
-    signals.put("BootupGyroscope", d.getFault_BootupGyroscope(false));
-    signals.put("BootupMagnetometer", d.getFault_BootupMagnetometer(false));
-    signals.put("BootIntoMotion", d.getFault_BootIntoMotion(false));
-    signals.put("DataAcquiredLate", d.getFault_DataAcquiredLate(false));
-    signals.put("LoopTimeSlow", d.getFault_LoopTimeSlow(false));
-    signals.put("SaturatedMagnetometer", d.getFault_SaturatedMagnetometer(false));
-    signals.put("SaturatedAccelerometer", d.getFault_SaturatedAccelerometer(false));
-    signals.put("SaturatedGyroscope", d.getFault_SaturatedGyroscope(false));
+    PIGEON_SIGNALS.forEach((label, get) -> signals.put(label, get.apply(d)));
     return new Phoenix(Device.PIGEON, signals);
   }
 
+  static final Map<String, java.util.function.Function<CANcoder, StatusSignal<Boolean>>>
+      ENCODER_SIGNALS =
+          Map.ofEntries(
+              Map.entry("Hardware", d -> d.getFault_Hardware(false)),
+              Map.entry("Undervoltage", d -> d.getFault_Undervoltage(false)),
+              Map.entry("BootDuringEnable", d -> d.getFault_BootDuringEnable(false)),
+              Map.entry("UnlicensedFeatureInUse", d -> d.getFault_UnlicensedFeatureInUse(false)),
+              Map.entry("BadMagnet", d -> d.getFault_BadMagnet(false)));
+
   static Phoenix named(CANcoder d) {
     var signals = new LinkedHashMap<String, StatusSignal<Boolean>>();
-    signals.put("Hardware", d.getFault_Hardware(false));
-    signals.put("Undervoltage", d.getFault_Undervoltage(false));
-    signals.put("BootDuringEnable", d.getFault_BootDuringEnable(false));
-    signals.put("UnlicensedFeatureInUse", d.getFault_UnlicensedFeatureInUse(false));
-    signals.put("BadMagnet", d.getFault_BadMagnet(false));
+    ENCODER_SIGNALS.forEach((label, get) -> signals.put(label, get.apply(d)));
     return new Phoenix(Device.ENCODER, signals);
   }
 

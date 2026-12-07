@@ -1,5 +1,6 @@
 package frc.robot;
 
+import frc.robot.Vision.Reason;
 import java.util.*;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.*;
@@ -85,6 +86,18 @@ final class Drive implements Mechanism, AutoCloseable {
     return k.toChassisVelocities(inputs.measured);
   }
 
+  private final NavigableMap<Double, Double> spin = new TreeMap<>();
+
+  double spinAt(double t) {
+    var lo = spin.floorEntry(t);
+    var hi = spin.ceilingEntry(t);
+    if (lo == null) return hi == null ? Double.POSITIVE_INFINITY : hi.getValue();
+    if (hi == null || hi.getKey().equals(lo.getKey())) return lo.getValue();
+    return lo.getValue()
+        + (hi.getValue() - lo.getValue()) * (t - lo.getKey()) / (hi.getKey() - lo.getKey());
+  }
+
+  double[] residual = {};
   long resets;
 
   void resetPose(Pose2d p) {
@@ -102,6 +115,8 @@ final class Drive implements Mechanism, AutoCloseable {
     io.read(inputs, now);
     Logger.processInputs("Drive", inputs);
     protectSteering(now);
+    spin.put(now, Math.abs(measured().omega));
+    spin.headMap(now - 1.6).clear();
     for (int i = 0; i < inputs.times.length; i++) integrate(i);
     boolean stale = now - last > .1;
     String[] names = {
@@ -220,11 +235,25 @@ final class Drive implements Mechanism, AutoCloseable {
     first = Math.min(first, time);
   }
 
-  String addVision(Vision.Measurement m) {
+  boolean outsideGate(Vision.Measurement m) {
+    return estimator.sampleAt(m.time()).map(h -> outsideGate(m, h)).orElse(false);
+  }
+
+  private boolean outsideGate(Vision.Measurement m, Pose2d history) {
+    var c = config.vision();
+    return m.pose().getTranslation().getDistance(history.getTranslation()) > c.visionGateMetres()
+        || Double.isFinite(m.theta())
+            && Math.abs(m.pose().getRotation().minus(history.getRotation()).getDegrees())
+                > c.visionGateDegrees();
+  }
+
+  Reason addVision(Vision.Measurement m) {
     return addVision(m, false, false, true);
   }
 
-  String addVision(Vision.Measurement m, boolean disabled, boolean trusted, boolean absolute) {
+  Reason addVision(Vision.Measurement m, boolean disabled, boolean trusted, boolean absolute) {
+    residual = new double[0];
+    var c = config.vision();
     double t = m.time();
     if (!Double.isFinite(t)
         || !Double.isFinite(m.xy())
@@ -232,24 +261,31 @@ final class Drive implements Mechanism, AutoCloseable {
         || !(m.theta() > 0)
         || !Double.isFinite(
             m.pose().getX() + m.pose().getY() + m.pose().getRotation().getRadians()))
-      return "invalid measurement";
-    if (t < first || t < last - 1 || t > last) return "outside history";
+      return Reason.INVALID;
+    if (t > last && Double.isFinite(last)) return Reason.OUTSIDE_HISTORY_NEW;
+    if (t <= last && t < first) return Reason.OUTSIDE_HISTORY_OLD;
+    if (!Double.isFinite(first)) return Reason.NO_HISTORY;
+    if (t < last - c.visionExpiry()) return Reason.OUTSIDE_HISTORY_OLD;
     var h = estimator.sampleAt(t);
-    if (h.isEmpty()) return "no history";
-    boolean outlier =
-        m.pose().getTranslation().getDistance(h.get().getTranslation()) > 2
-            || (Double.isFinite(m.theta())
-                && Math.abs(m.pose().getRotation().minus(h.get().getRotation()).getDegrees()) > 60);
+    if (h.isEmpty()) return Reason.NO_HISTORY;
+    if (!Double.isFinite(m.theta())) {
+      m =
+          new Vision.Measurement(
+              t, new Pose2d(m.pose().getTranslation(), h.get().getRotation()), m.xy(), m.theta());
+      trusted = false;
+    }
+    boolean outlier = outsideGate(m, h.get());
     var offset =
         new Pose2d(
             m.pose().getTranslation().minus(h.get().getTranslation()),
             m.pose().getRotation().minus(h.get().getRotation()));
+    residual = new double[] {offset.getX(), offset.getY(), offset.getRotation().getDegrees()};
     var error = new Vision.Measurement(t, offset, m.xy(), m.theta());
     if (disabled && trusted && absolute) {
       boolean initial = seed.state != PoseSeeder.State.VISION;
-      boolean near = PoseSeeder.agree(offset, new Pose2d(), .3, 10);
+      boolean near = PoseSeeder.agree(offset, new Pose2d(), c.reseedMetres(), c.reseedDegrees());
       if (!initial && near) seed.fresh = true;
-      var mean = seed.rescue(error, true);
+      var mean = seed.rescue(error, true, c);
       boolean still = Arrays.stream(inputs.measured).allMatch(w -> Math.abs(w.velocity) < .05);
       boolean refine =
           still
@@ -257,27 +293,26 @@ final class Drive implements Mechanism, AutoCloseable {
                   offset, new Pose2d(), config.refineMetres(), config.refineDegrees());
       if (mean != null
           && (initial
-              || !PoseSeeder.agree(mean, new Pose2d(), .3, 10)
+              || !PoseSeeder.agree(mean, new Pose2d(), c.reseedMetres(), c.reseedDegrees())
               || still
                   && !PoseSeeder.agree(
                       mean, new Pose2d(), config.refineMetres(), config.refineDegrees()))) {
         correct(mean, t, true);
-        return initial ? "vision seed" : "vision re-seed";
+        return initial ? Reason.SEED : Reason.RESEED_DISABLED;
       }
-      if (initial || !near || refine) return "checking disabled relocation";
-    } else if (!disabled && absolute) {
-      if (!PoseSeeder.agree(offset, new Pose2d(), .3, 10)) {
-        var mean = seed.rescue(error, false);
-        if (mean != null) {
-          correct(mean, t, false);
-          return "vision re-seed";
-        }
-      } else seed.clear();
+      if (initial || !near || refine) return Reason.CHECKING_RELOCATION;
+    } else if (!disabled && absolute && trusted && outlier) {
+      if (Math.toDegrees(spinAt(t)) > c.reseedMaxDegPerSec()) return Reason.INNOVATION;
+      var mean = seed.rescue(error, false, c);
+      if (mean == null) return Reason.CHECKING_RELOCATION;
+      correct(mean, t, false);
+      return Reason.RESEED_ENABLED;
     }
-    if (outlier) return "innovation";
+    if (outlier) return Reason.INNOVATION;
+    if (!disabled && trusted && absolute) seed.clear();
     if (absolute) seed.lastFix = Math.max(seed.lastFix, t);
     estimator.addVisionMeasurement(m.pose(), t, VecBuilder.fill(m.xy(), m.xy(), m.theta()));
-    return "accepted";
+    return Reason.ACCEPTED;
   }
 
   private void correct(Pose2d offset, double time, boolean disabled) {

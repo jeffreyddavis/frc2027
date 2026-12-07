@@ -1,5 +1,6 @@
 package frc.robot;
 
+import static frc.robot.Vision.Reason.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Files;
@@ -162,7 +163,7 @@ class RobotTest {
     var m = Vision.decode(10_000_000_000L, packet(), 10.01, 60).orElseThrow();
     assertEquals(9.92, m.time(), 1e-9);
     assertEquals(4.8, m.xy(), 1e-9);
-    assertEquals(9.6, m.theta(), 1e-9);
+    assertEquals(28.8, m.theta(), 1e-9);
   }
 
   @Test
@@ -196,14 +197,14 @@ class RobotTest {
       d.read(2);
       assertEquals(1, d.pose().getX(), 1e-9);
       var m = new Vision.Measurement(1.5, new Pose2d(.6, 0, Rotation2d.ZERO), .01, .01);
-      assertEquals("accepted", d.addVision(m));
+      assertEquals(ACCEPTED, d.addVision(m));
       assertTrue(d.pose().getX() > 1);
       assertEquals(
-          "innovation",
+          INNOVATION,
           d.addVision(new Vision.Measurement(1.6, new Pose2d(10, 0, Rotation2d.ZERO), .1, .1)));
       d.resetHeading(Rotation2d.PI);
       assertEquals(Math.PI, d.heading().getRadians(), 1e-8);
-      assertNotEquals("accepted", d.addVision(m));
+      assertNotEquals(ACCEPTED, d.addVision(m));
     }
   }
 
@@ -317,7 +318,7 @@ class RobotTest {
       d.read(1.02);
       assertEquals(.016, d.pose().getX(), 1e-9);
       assertEquals(
-          "accepted",
+          ACCEPTED,
           d.addVision(new Vision.Measurement(1.008, new Pose2d(.008, 0, Rotation2d.ZERO), .1, .1)));
       d.read(1.04);
       assertEquals(.016, d.pose().getX(), 1e-9);

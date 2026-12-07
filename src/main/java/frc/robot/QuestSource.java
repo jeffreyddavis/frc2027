@@ -24,6 +24,7 @@ final class QuestSource {
   }
 
   private final PushInputsAutoLogged push = new PushInputsAutoLogged();
+  private final VisionConfig config;
   private final double wait;
   private int before = -1;
   private Pose2d origin;
@@ -36,6 +37,7 @@ final class QuestSource {
   private long pushed = -1;
 
   QuestSource(RobotConfig c, boolean replay) {
+    config = c.vision();
     wait = c.questWait();
     mount = c.questMount();
     live = !replay && c.id() != RobotConfig.Id.SIM;
@@ -84,7 +86,17 @@ final class QuestSource {
     if (!disabled && in.connected && in.tracking)
       for (int i = 0; i < in.times.length; i++)
         if (ready(in.times[i], in.poses[i], i < in.epochs.length ? in.epochs[i] : -1))
-          sink.accept(new Vision.Measurement(in.times[i], in.poses[i], .02, .035));
+          sink.accept(
+              new Vision.Measurement(
+                  in.times[i], in.poses[i], config.questLinear(), config.questAngular()));
+  }
+
+  boolean afterPush(double t) {
+    return t > lastPush;
+  }
+
+  boolean aligned(Drive d) {
+    return pushed == d.resets && acknowledged;
   }
 
   boolean ready(double capture, Pose2d pose, int epoch) {

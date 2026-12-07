@@ -4,7 +4,7 @@ import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.geometry.*;
 import org.wpilib.util.Alert;
 
-/** Only absolute MegaTag1 observations may initialize or rescue localization. */
+/** Only trusted absolute observations may initialize or rescue localization. */
 final class PoseSeeder {
   enum State {
     UNSEEDED,
@@ -37,16 +37,18 @@ final class PoseSeeder {
 
   // Field-axis capture errors remove odometry travel between observations.
   // Keep distinct timestamps and require pairwise agreement, including across +/-180.
-  Pose2d rescue(Vision.Measurement m, boolean disabled) {
+  Pose2d rescue(Vision.Measurement m, boolean disabled, VisionConfig c) {
     if (window.stream().anyMatch(f -> f.time() == m.time())) return null;
     if (!window.isEmpty() && m.time() < window.getLast().time()) return null;
     while (!window.isEmpty()
         && (m.time() - window.getFirst().time() > (disabled ? .5 : 1)
-            || window.stream().anyMatch(f -> !agree(f.pose(), m.pose(), .3, 10))))
+            || window.stream()
+                .anyMatch(f -> !agree(f.pose(), m.pose(), c.reseedMetres(), c.reseedDegrees()))))
       window.removeFirst();
     window.add(m);
-    if (window.size() > 5) window.removeFirst();
-    if (window.size() < 5) return null;
+    if (disabled && window.size() > c.reseedFrames()) window.removeFirst();
+    if (window.size() < c.reseedFrames()
+        || (!disabled && m.time() - window.getFirst().time() < .3 - 1e-9)) return null;
     double x = 0, y = 0, sin = 0, cos = 0;
     for (var f : window) {
       var p = f.pose();

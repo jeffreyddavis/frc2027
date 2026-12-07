@@ -1,5 +1,6 @@
 package frc.robot;
 
+import static frc.robot.Vision.Reason.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.*;
@@ -89,9 +90,9 @@ class MigrationTest {
     return new Vision.Measurement(t, new Pose2d(x, 0, Rotation2d.ZERO), .1, .1);
   }
 
-  static String seed(Drive d, double end, double x) {
+  static Vision.Reason seed(Drive d, double end, double x) {
     // Start after the baseline sample so history covers every capture.
-    String result = "";
+    Vision.Reason result = null;
     for (int i = 0; i < 5; i++) {
       double now = end + i * .01;
       d.read(now);
@@ -104,7 +105,7 @@ class MigrationTest {
   void disabledMeanAndShortDisable() throws Exception {
     try (var d = new Drive(RobotTest.sim(), new Fake())) {
       d.read(.9);
-      assertEquals("innovation", d.addVision(fix(.9, 3), true, false, true));
+      assertEquals(INNOVATION, d.addVision(fix(.9, 3), true, false, true));
       for (int i = 0; i < 5; i++) {
         double now = 1 + i * .1;
         d.read(now);
@@ -131,7 +132,7 @@ class MigrationTest {
   void disabledSeedsDespiteFiveMetreErrorAndFaults() throws Exception {
     try (var d = new Drive(RobotTest.sim(), new Fake())) {
       d.read(1);
-      assertEquals("vision seed", seed(d, 1, 5));
+      assertEquals(SEED, seed(d, 1, 5));
       assertEquals(5, d.pose().getX());
       assertEquals(PoseSeeder.State.VISION, d.seed.state);
       d.seed.autoStart(d, new Pose2d());
@@ -143,11 +144,13 @@ class MigrationTest {
   void enabledRejectsIsolatedOutlierAndReseedsOnlyOnAgreement() throws Exception {
     try (var d = new Drive(RobotTest.sim(), new Fake())) {
       d.read(1);
-      assertEquals("innovation", d.addVision(fix(1, 9)));
+      assertEquals(INNOVATION, d.addVision(fix(1, 9)));
       for (int i = 1; i <= 5; i++) {
-        double time = 1 + i * .02;
+        double time = 1 + i * .1;
         d.read(time);
-        assertEquals(i == 5 ? "vision re-seed" : "innovation", d.addVision(fix(time, 5)));
+        assertEquals(
+            i == 5 ? RESEED_ENABLED : CHECKING_RELOCATION,
+            d.addVision(fix(time, 5), false, true, true));
       }
       assertEquals(5, d.pose().getX());
       assertEquals(PoseSeeder.State.VISION, d.seed.state);
@@ -160,7 +163,7 @@ class MigrationTest {
       d.read(1);
       d.resetHeading(Rotation2d.PI);
       d.read(1.02);
-      assertEquals("vision seed", seed(d, 1.02, 5));
+      assertEquals(SEED, seed(d, 1.02, 5));
       assertEquals(5, d.pose().getX());
     }
   }
@@ -249,7 +252,7 @@ class MigrationTest {
 
   @Test
   void movingRecoveryPreservesTravelAfterCapture() throws Exception {
-    for (double error : new double[] {1, 4}) {
+    for (double error : new double[] {3, 4}) {
       var io = new Fake();
       try (var d = new Drive(RobotTest.sim(), io)) {
         d.read(1);
@@ -260,8 +263,8 @@ class MigrationTest {
           var frame =
               new Vision.Measurement(
                   now - .05, new Pose2d(io.distance - .1 + error, 0, Rotation2d.ZERO), 27, 81);
-          var result = d.addVision(frame);
-          if (i == 5) assertEquals("vision re-seed", result);
+          var result = d.addVision(frame, false, true, true);
+          if (i == 5) assertEquals(RESEED_ENABLED, result);
         }
         assertEquals(1 + error, d.pose().getX(), .01);
       }
@@ -280,7 +283,7 @@ class MigrationTest {
       for (int i = 1; i <= 5; i++) {
         double now = 1.04 + i * .1;
         d.read(now);
-        d.addVision(fix(now, 9));
+        d.addVision(fix(now, 9), false, true, true);
         q.align(d, now, false, true, sent::add);
       }
       assertEquals(2, sent.size());
@@ -299,12 +302,12 @@ class MigrationTest {
     try (var d = new Drive(RobotTest.sim(), new Fake())) {
       d.read(1);
       d.read(1.5);
-      assertEquals("accepted", d.addVision(fix(1.45, 0), false, false, false));
-      assertEquals("accepted", d.addVision(fix(1.2, .2), false, true, true));
+      assertEquals(ACCEPTED, d.addVision(fix(1.45, 0), false, false, false));
+      assertEquals(ACCEPTED, d.addVision(fix(1.2, .2), false, true, true));
       assertTrue(d.pose().getX() > 0);
-      assertEquals("accepted", d.addVision(fix(1.49, .1), false, false, false));
+      assertEquals(ACCEPTED, d.addVision(fix(1.49, .1), false, false, false));
       d.read(3);
-      assertEquals("outside history", d.addVision(fix(1.1, 0)));
+      assertEquals(OUTSIDE_HISTORY_OLD, d.addVision(fix(1.1, 0)));
     }
   }
 
@@ -531,11 +534,11 @@ class MigrationTest {
   void repeatedTimestampAndRelativeSourcesCannotReseed() throws Exception {
     try (var d = new Drive(RobotTest.sim(), new Fake())) {
       d.read(1);
-      for (int i = 0; i < 6; i++) assertEquals("innovation", d.addVision(fix(1, 5)));
+      for (int i = 0; i < 6; i++) assertEquals(INNOVATION, d.addVision(fix(1, 5)));
       for (int i = 1; i <= 6; i++) {
-        double time = 1 + i * .02;
+        double time = 1 + i * .1;
         d.read(time);
-        assertEquals("innovation", d.addVision(fix(time, 5), false, true, false));
+        assertEquals(INNOVATION, d.addVision(fix(time, 5), false, true, false));
       }
       assertEquals(PoseSeeder.State.UNSEEDED, d.seed.state);
     }

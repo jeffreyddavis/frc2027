@@ -7,6 +7,15 @@ import org.wpilib.math.geometry.*;
 
 class ReviewTest {
   @Test
+  void namedDeviceFaults() {
+    assertTrue(FaultNames.ENCODER_SIGNALS.containsKey("BadMagnet"));
+    assertFalse(FaultNames.ENCODER_SIGNALS.containsKey("ProcTemp"));
+    assertTrue(FaultNames.TALON_SIGNALS.containsKey("RemoteSensorReset"));
+    assertTrue(FaultNames.PIGEON_SIGNALS.containsKey("BootIntoMotion"));
+    assertFalse(FaultNames.PIGEON_SIGNALS.containsKey("BadMagnet"));
+  }
+
+  @Test
   void staleSteering() {
     assertEquals(
         0,

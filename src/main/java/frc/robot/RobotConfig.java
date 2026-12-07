@@ -20,6 +20,7 @@ record RobotConfig(
     double pathFeedforwardScale,
     boolean simVision,
     boolean quest,
+    VisionConfig vision,
     double questWait,
     double refineMetres,
     double refineDegrees,
@@ -163,6 +164,7 @@ record RobotConfig(
             ? Double.parseDouble(take(p, "pathFeedforwardScale"))
             : id == Id.COMPETITION ? 1 : .5;
     require(scale >= 0 && scale <= 1, "pathFeedforwardScale must be between 0 and 1");
+    var vision = VisionConfig.parse(p);
     double wait = positive(p, "questResetWait", .25);
     double refineM = positive(p, "refineMetres", .05), refineD = positive(p, "refineDegrees", 2);
     require(p.isEmpty(), "Unexpected settings " + p.keySet());
@@ -179,6 +181,7 @@ record RobotConfig(
         scale,
         simulated,
         quest.equals("on"),
+        vision,
         wait,
         refineM,
         refineD,
@@ -198,7 +201,14 @@ record RobotConfig(
     return Boolean.parseBoolean(v);
   }
 
-  private static double positive(Properties p, String key, double fallback) {
+  static double nonnegative(Properties p, String key, double fallback) {
+    if (!p.containsKey(key)) return fallback;
+    double v = Double.parseDouble(take(p, key));
+    require(Double.isFinite(v) && v >= 0, "Invalid " + key);
+    return v;
+  }
+
+  static double positive(Properties p, String key, double fallback) {
     if (!p.containsKey(key)) return fallback;
     double value = Double.parseDouble(take(p, key));
     require(Double.isFinite(value) && value > 0, "Invalid " + key);

@@ -8,13 +8,37 @@ import org.wpilib.networktables.*;
 final class Vision implements AutoCloseable {
   record Measurement(double time, Pose2d pose, double xy, double theta) {}
 
+  enum Reason {
+    ACCEPTED,
+    SEED,
+    RESEED_DISABLED,
+    RESEED_ENABLED,
+    CHECKING_RELOCATION,
+    INNOVATION,
+    INVALID,
+    OUTSIDE_HISTORY_OLD,
+    OUTSIDE_HISTORY_NEW,
+    NO_HISTORY,
+    MT2_DISABLED,
+    DUPLICATE,
+    EXPIRED,
+    FUTURE,
+    FILTERED,
+    PAIRED,
+    RECONNECT
+  }
+
   record Frame(
       String key,
       Measurement m,
       boolean absolute,
       boolean trusted,
       boolean capturedDisabled,
-      double arrival) {}
+      double arrival,
+      int tags,
+      boolean mt2) {}
+
+  record Parsed(Measurement m, Reason rejection) {}
 
   @AutoLog
   public static class CameraInputs {
@@ -41,35 +65,57 @@ final class Vision implements AutoCloseable {
       double linear,
       double angular,
       boolean mt2) {
-    if (a.length < 11 || Arrays.stream(a).anyMatch(v -> !Double.isFinite(v)))
-      return Optional.empty();
+    return Optional.ofNullable(
+        parse(stamp, a, now, factor, linear, angular, mt2, VisionConfig.parse(new Properties())).m);
+  }
+
+  static Parsed parse(
+      long stamp,
+      double[] a,
+      double now,
+      double factor,
+      double linear,
+      double angular,
+      boolean mt2,
+      VisionConfig c) {
+    if (stamp <= 0
+        || a.length < 11
+        || Arrays.stream(a).anyMatch(v -> !Double.isFinite(v))
+        || a[6] < 0) return new Parsed(null, Reason.INVALID);
     // Local NT publication ns minus total capture + pipeline ms, exactly once.
     double t = Robot.seconds(stamp) - a[6] * .001;
+    if (t < now - c.visionExpiry()) return new Parsed(null, Reason.EXPIRED);
+    if (t > now + c.visionFuture()) return new Parsed(null, Reason.FUTURE);
     int tags = (int) a[7];
-    if (stamp <= 0
-        || a[6] < 0
-        || t < now - 1
-        || t > now + .02
-        || tags < 1
-        || tags != a[7]
-        || tags > 64
+    if (tags != a[7] || tags < 0 || tags > 64 || a.length != 11 + 7 * tags)
+      return new Parsed(null, Reason.INVALID);
+    if (tags == 0
         || a[9] < .5
         || (tags == 1 && a[9] > 3)
         || Math.abs(a[2]) > .75
         || Math.abs(a[3]) > 30
-        || Math.abs(a[4]) > 30
-        || a.length != 11 + 7 * tags) return Optional.empty();
+        || Math.abs(a[4]) > 30) return new Parsed(null, Reason.FILTERED);
     for (int i = 11; i < a.length; i += 7)
       if (a[i] <= 0 || a[i + 6] < 0 || a[i + 6] > 1 || (tags == 1 && a[i + 6] > .3))
-        return Optional.empty();
-    double scale = factor * a[9] * a[9] / tags;
-    if (!Double.isFinite(scale) || scale <= 0) return Optional.empty();
-    return Optional.of(
+        return new Parsed(null, Reason.FILTERED);
+    // The published span is available even though raw fiducials lack field coordinates.
+    double spread = tags > 1 ? 1 + Math.clamp(1 - a[8], 0, 1) : 1;
+    double scale = factor * a[9] * a[9] / tags * spread;
+    if (!Double.isFinite(scale) || scale <= 0) return new Parsed(null, Reason.INVALID);
+    return new Parsed(
         new Measurement(
             t,
             new Pose2d(a[0], a[1], Rotation2d.fromDegrees(a[5])),
             linear * scale * (mt2 ? 50 : 1),
-            mt2 ? Double.POSITIVE_INFINITY : angular * scale));
+            mt2
+                ? Double.POSITIVE_INFINITY
+                : angular * scale * (tags == 1 ? c.singleTagHeading() : 1)),
+        null);
+  }
+
+  static Measurement weight(Measurement m, double spin, double age, VisionConfig c) {
+    double gain = 1 + c.visionSpinGain() * Math.abs(spin) + c.visionAgeGain() * Math.max(0, age);
+    return new Measurement(m.time, m.pose, m.xy * gain, m.theta * gain);
   }
 
   static final class PoseWatch {
@@ -85,7 +131,7 @@ final class Vision implements AutoCloseable {
     }
   }
 
-  private static final class Camera implements AutoCloseable {
+  private final class Camera implements AutoCloseable {
     final RobotConfig.Camera config;
     final CameraInputsAutoLogged in = new CameraInputsAutoLogged();
     final List<PubSub> resources = new ArrayList<>();
@@ -193,7 +239,7 @@ final class Vision implements AutoCloseable {
       var b = orb == null ? new TimestampedDoubleArray[0] : orb.readQueue();
       long last = Math.max(heartbeat.getLastChange(), poses.getLastChange());
       in.connected = last > 0 && now - last * 1e-9 < .5;
-      int n = a.length + (disabled ? 0 : b.length);
+      int n = a.length + b.length;
       in.timestamps = new long[n];
       in.packets = new double[n][];
       in.secondary = new boolean[n];
@@ -208,32 +254,61 @@ final class Vision implements AutoCloseable {
 
     private final PoseWatch watch = new PoseWatch();
 
+    boolean connectedBefore;
+
     void collect(double now, boolean disabled, Queue<Frame> pending) {
       String key = "Vision/" + config.name();
       Logger.processInputs(key, in);
-      int rejected = 0;
+      if (in.connected != connectedBefore) {
+        seen.forEach(Set::clear);
+        recent.remove(key);
+        used.remove(key);
+        pending.removeIf(
+            f -> {
+              if (!f.key.equals(key)) return false;
+              finish(f, Reason.RECONNECT, new double[0]);
+              return true;
+            });
+        connectedBefore = in.connected;
+      }
       boolean reported = false;
       for (int i = 0; i < in.timestamps.length; i++) {
         boolean mt2 = i < in.secondary.length && in.secondary[i];
-        int stream = mt2 ? 1 : 0;
+        long stamp = in.timestamps[i];
         double[] a = in.packets[i];
-        var m =
-            decode(
-                in.timestamps[i], a, now, config.factor(), config.linear(), config.angular(), mt2);
-        if (m.isEmpty() || !seen.get(stream).add(in.timestamps[i]) || (mt2 && disabled)) {
-          rejected++;
-          continue;
+        var parsed =
+            parse(stamp, a, now, config.factor(), config.linear(), config.angular(), mt2, limits);
+        var stamps = seen.get(mt2 ? 1 : 0);
+        stamps.removeIf(
+            s ->
+                Robot.seconds(s) < now - limits.visionExpiry() - .1
+                    || Robot.seconds(s) > now + limits.visionFuture() + 1);
+        Reason r =
+            !stamps.add(stamp)
+                ? Reason.DUPLICATE
+                : mt2 && disabled ? Reason.MT2_DISABLED : parsed.rejection;
+        int tags = a.length > 7 ? (int) a[7] : 0;
+        boolean trusted =
+            r == null && !mt2 && (tags >= 2 || (disabled && a[9] < 2 && a[17] <= .15));
+        var m = parsed.m;
+        if (m == null)
+          m =
+              new Measurement(
+                  a.length > 6 ? Robot.seconds(stamp) - a[6] * .001 : Double.NaN,
+                  new Pose2d(),
+                  Double.NaN,
+                  Double.NaN);
+        var frame = new Frame(key, m, true, trusted, disabled, now, tags, mt2);
+        if (r != null) finish(frame, r, new double[0]);
+        else {
+          pending.add(frame);
+          reported |= !mt2;
         }
-        seen.get(stream).removeIf(stamp -> stamp * 1e-9 < now - 1.1);
-        reported |= !mt2;
-        boolean trusted = !mt2 && (a[7] >= 2 || (a[9] < 2 && a[17] <= .15));
-        pending.add(new Frame(key, m.get(), !mt2, trusted, disabled, now));
       }
       Notices.warning(
           "NoPose-" + config.name(),
           config.name() + " connected but no valid disabled pose for 10 s. Check tags and pipeline",
           watch.missing(now, disabled, in.connected, reported));
-      Logger.recordOutput(key + "/InvalidPackets", rejected);
     }
 
     public void close() {
@@ -249,7 +324,10 @@ final class Vision implements AutoCloseable {
   private final BooleanEntry calibration;
   private final VisionControlsAutoLogged controls = new VisionControlsAutoLogged();
 
+  private final VisionConfig limits;
+
   Vision(RobotConfig c, boolean replay) {
+    limits = c.vision();
     for (var camera : c.cameras()) cameras.add(new Camera(camera, replay, false));
     if (c.simVision())
       cameras.add(
@@ -280,6 +358,11 @@ final class Vision implements AutoCloseable {
   void update(Drive drive, double now, boolean disabled) {
     if (calibration != null) controls.calibrate = calibration.get();
     Logger.processInputs("Vision/Controls", controls);
+    if (disabled != previousDisabled) {
+      recent.clear();
+      previousDisabled = disabled;
+      drive.seed.clear();
+    }
     for (Camera c : cameras) {
       c.poll(drive, now, disabled, controls.calibrate);
       c.collect(now, disabled, pending);
@@ -288,33 +371,186 @@ final class Vision implements AutoCloseable {
       quest.read(
           now,
           disabled,
-          m -> {
-            if (m.time() >= now - 1 && m.time() <= now + .02)
-              pending.add(new Frame("Quest", m, false, false, false, now));
-          });
-    while (!pending.isEmpty() && pending.peek().m.time() <= now - .06) {
-      Frame f = pending.remove();
-      Measurement m = f.m;
-      if (!f.absolute && disabled) continue;
-      boolean trusted = f.trusted;
-      if (f.absolute && disabled && f.capturedDisabled) {
-        for (var other : recent.entrySet())
-          if (!other.getKey().equals(f.key)
-              && Math.abs(other.getValue().time() - m.time()) <= .15
-              && PoseSeeder.agree(other.getValue().pose(), m.pose(), .2, 5)) trusted = true;
-        recent.put(f.key, m);
-      }
-      Logger.recordOutput(f.key + "/ArrivalSeconds", f.arrival);
-      Logger.recordOutput(f.key + "/AgeSeconds", f.arrival - m.time());
-      Logger.recordOutput(f.key + "/CaptureSeconds", m.time());
-      Logger.recordOutput(f.key + "/Observation", m.pose());
-      Logger.recordOutput(f.key + "/StdDev", new double[] {m.xy(), m.xy(), m.theta()});
-      Logger.recordOutput(
-          f.key + "/Result",
-          drive.addVision(m, disabled, trusted && f.capturedDisabled, f.absolute));
+          m -> pending.add(new Frame("Quest", m, false, false, disabled, now, 0, false)));
+    while (!pending.isEmpty()) {
+      var first = pending.peek();
+      if (first.m.time > now - limits.visionHold()) break;
+      // Allow the other stream a full hold after arrival even on high-latency images.
+      if (!disabled
+          && pairedCamera(first.key)
+          && now - first.arrival < limits.visionHold()
+          && partner(first) == null) break;
+      process(pending.remove(), drive, now, disabled);
     }
-    if (!disabled) recent.clear();
+    pairs.forEach((key, pair) -> pair.report(key, now));
     if (quest != null) quest.align(drive, now, disabled);
+    batches.forEach(
+        (key, b) -> {
+          Logger.recordOutput(key + "/Reasons", b.reasons.toArray(String[]::new));
+          Logger.recordOutput(key + "/Frames", b.rows.toArray(double[][]::new));
+          b.rows.clear();
+          b.reasons.clear();
+        });
+  }
+
+  private static final class Batch {
+    final EnumMap<Reason, Long> counts = new EnumMap<>(Reason.class);
+    final List<String> reasons = new ArrayList<>();
+    final List<double[]> rows = new ArrayList<>();
+  }
+
+  private final Map<String, Batch> batches = new HashMap<>();
+
+  long count(String key, Reason reason) {
+    return batches.computeIfAbsent(key, k -> new Batch()).counts.getOrDefault(reason, 0L);
+  }
+
+  int tags;
+
+  private void finish(Frame f, Reason r, double[] residual) {
+    String k = f.key;
+    var m = f.m;
+    var b = batches.computeIfAbsent(k, x -> new Batch());
+    long n = b.counts.merge(r, 1L, Long::sum);
+    Logger.recordOutput(k + "/Counts/" + r, n);
+    Logger.recordOutput(k + "/Result", r.name());
+    Logger.recordOutput(k + "/CaptureSeconds", m.time);
+    Logger.recordOutput(k + "/ArrivalSeconds", f.arrival);
+    Logger.recordOutput(k + "/AgeSeconds", f.arrival - m.time);
+    Logger.recordOutput(k + "/Observation", m.pose);
+    Logger.recordOutput(k + "/Residual", residual);
+    Logger.recordOutput(k + "/StdDev", new double[] {m.xy, m.xy, m.theta});
+    b.reasons.add(r.name());
+    b.rows.add(
+        new double[] {
+          m.time,
+          f.arrival,
+          f.arrival - m.time,
+          f.mt2 ? 2 : 1,
+          f.tags,
+          m.xy,
+          m.theta,
+          residual.length == 3 ? residual[0] : Double.NaN,
+          residual.length == 3 ? residual[1] : Double.NaN,
+          residual.length == 3 ? residual[2] : Double.NaN
+        });
+    if (f.absolute
+        && (r == Reason.ACCEPTED
+            || r == Reason.SEED
+            || r == Reason.RESEED_DISABLED
+            || r == Reason.RESEED_ENABLED)) tags = f.tags;
+  }
+
+  private boolean previousDisabled;
+  private final Map<String, List<Frame>> used = new HashMap<>();
+
+  boolean pairedCamera(String key) {
+    return cameras.stream()
+        .anyMatch(c -> c.config.mt2() && key.equals("Vision/" + c.config.name()));
+  }
+
+  boolean matches(Frame a, Frame b) {
+    return a.key.equals(b.key)
+        && a.mt2 != b.mt2
+        && Math.abs(a.m.time - b.m.time) <= limits.mt2MatchSeconds();
+  }
+
+  Frame partner(Frame f) {
+    return pending.stream()
+        .filter(g -> matches(f, g))
+        .min(Comparator.comparingDouble(g -> Math.abs(g.m.time - f.m.time)))
+        .orElse(null);
+  }
+
+  private final Map<String, Disagreement> pairs = new HashMap<>();
+
+  private boolean compare(Frame f, boolean disabled, double now) {
+    boolean trust = f.trusted;
+    for (var e : recent.entrySet()) {
+      if (e.getKey().equals(f.key)) continue;
+      var other = e.getValue();
+      double dt = Math.abs(other.time - f.m.time);
+      if (disabled && dt <= .15 && PoseSeeder.agree(other.pose, f.m.pose, .2, 5)) trust = true;
+      if (dt <= .05) {
+        String a = e.getKey().substring(7), b = f.key.substring(7);
+        String name = a.compareTo(b) < 0 ? a + "-" + b : b + "-" + a;
+        pairs.computeIfAbsent(name, x -> new Disagreement()).add(name, now, other.pose, f.m.pose);
+      }
+    }
+    recent.put(f.key, f.m);
+    return trust;
+  }
+
+  private void process(Frame f, Drive drive, double now, boolean disabled) {
+    if (f.m.time < now - limits.visionExpiry()) {
+      finish(f, Reason.EXPIRED, new double[0]);
+      return;
+    }
+    if (f.m.time > now + limits.visionFuture()) {
+      finish(f, Reason.FUTURE, new double[0]);
+      return;
+    }
+    if (disabled && f.mt2) {
+      finish(f, Reason.MT2_DISABLED, new double[0]);
+      return;
+    }
+    if (disabled && !f.capturedDisabled) {
+      finish(f, Reason.FILTERED, new double[0]);
+      return;
+    }
+    boolean trust = f.trusted;
+    Measurement m = f.m;
+    if (f.key.equals("Quest")) {
+      if (!f.absolute && (disabled || !quest.afterPush(m.time))) {
+        finish(f, Reason.FILTERED, new double[0]);
+        return;
+      }
+      if (!f.absolute && !quest.aligned(drive))
+        m = new Measurement(m.time, m.pose, m.xy * 5, m.theta * 5);
+    } else {
+      Frame other = null;
+      if (!disabled && pairedCamera(f.key)) {
+        var history = used.computeIfAbsent(f.key, x -> new ArrayList<>());
+        history.removeIf(g -> g.m.time < now - limits.visionExpiry());
+        if (history.stream().anyMatch(g -> matches(f, g))) {
+          finish(f, Reason.PAIRED, new double[0]);
+          return;
+        }
+        other = partner(f);
+        history.add(f);
+        if (other != null) {
+          pending.remove(other);
+          finish(other, Reason.PAIRED, new double[0]);
+        }
+      }
+      Frame primary = f.mt2 ? other : f, secondary = f.mt2 ? f : other;
+      trust = primary != null && compare(primary, disabled, now) && (disabled || primary.tags >= 2);
+      if (primary != null) m = primary.m;
+      if (secondary != null
+          && (primary == null
+              || Math.toDegrees(drive.spinAt(m.time)) <= limits.reseedMaxDegPerSec())) {
+        var orb = secondary.m;
+        // Never pass orbital yaw into even the SE(2) innovation. Use MT1 yaw or historical yaw in
+        // Drive.
+        m =
+            primary == null
+                ? orb
+                : new Measurement(
+                    orb.time,
+                    new Pose2d(orb.pose.getTranslation(), primary.m.pose.getRotation()),
+                    orb.xy,
+                    primary.m.theta);
+        // When both estimates fail the gate, only independent MT1 can supply recovery evidence.
+        if (trust && drive.outsideGate(m) && drive.outsideGate(primary.m)) m = primary.m;
+        else trust = false;
+      }
+      m = weight(m, drive.spinAt(m.time), now - m.time, limits);
+    }
+    var result = drive.addVision(m, disabled, trust, f.absolute);
+    finish(
+        new Frame(f.key, m, f.absolute, trust, f.capturedDisabled, f.arrival, f.tags, f.mt2),
+        result,
+        drive.residual);
   }
 
   public void close() {
