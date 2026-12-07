@@ -1,16 +1,52 @@
-# Danny’s guide to the 7768 robot
+# Developer guide
 
-Start with the desktop check. Work on one chassis at a time. Keep identities, private profiles and robot logs off GitHub. The [field card](FIELD_SETUP.md) and [driver sheet](DRIVER.md) can travel with the team.
+This guide is for the team programmer who sets up, commissions and changes the robot code. It assumes you can edit Java, but it does not assume you have done any of this before. Every task is written as numbered steps. Do them in order and don't skip the checks.
 
-## Set up Windows once
+Other guides:
 
-1. Install Git for Windows and OpenSSH Client.
-2. Install [WPILib alpha 8](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.0.0-alpha-8) and its matching Driver Station. Keep the pinned vendor versions in the [build guide](../README.md).
-3. Install a 64-bit JDK 25. Put its bin directory first on PATH. Open a new PowerShell window.
-4. Install the Windows [PathPlanner dev 12 fork](https://github.com/JosephTLockwood/pathplanner/releases/tag/v2027.0.0-alpha-7-dev-12). Keep the supplied Java library.
-5. Install Elastic from the WPILib tools (alpha 10 dashboard). Save your layout before importing the [team layout](../dashboard/elastic-layout.json).
-6. Install [AdvantageScope](https://docs.advantagescope.org/overview/installation/) for live NT4 and saved WPILOG files.
-7. Clone from a writable parent directory. Run the remaining commands from the project root. Set JAVA_HOME again in new shells if needed.
+* [Commissioning checklist](../COMMISSIONING.md): the full wiring table and the acceptance list for each robot. This guide walks you through it.
+* [Field setup card](FIELD_SETUP.md): for the crew placing the robot before a match.
+* [Driver guide](DRIVER.md): for the driver and drive coach.
+
+## How to read this guide
+
+* **Open** means open the file in VS Code (the WPILib VS Code is fine).
+* **Find** means use Ctrl+F in that file to find the exact text shown.
+* Links to code look like [DriverControls.BINDINGS, line 23](../src/main/java/frc/robot/DriverControls.java#L23). The line number is kept up to date by a check, so you can trust it.
+* Gray boxes show exactly what to type. Copy them exactly.
+* **✅ Check** lines tell you what you should see. If you don't see it, **stop** and fix that before going on.
+* PowerShell commands are run from the project folder (the folder with `gradlew.bat` in it).
+
+### Safety rules for every robot test
+
+1. Someone other than you stands at the Driver Station with a hand ready to disable (Enter key or spacebar).
+2. For the first enable on any robot, the robot sits on blocks with all four wheels off the ground.
+3. Start with reduced speed (the `speedFraction` setting, explained below).
+4. Disable at once if anything moves that you didn't expect.
+
+## Words you'll see
+
+| Word | Meaning |
+|---|---|
+| TEST | The test robot. It uses REV SPARK MAX motor controllers. |
+| COMPETITION | The competition robot. It uses CTRE Talon motors on a CANivore bus named Steve. |
+| SIM | The robot simulated on your laptop. No hardware needed. |
+| Profile | The settings file for one robot, for example `config/TEST.local.properties` on your laptop. The robot keeps its copy at `/home/systemcore/7768.properties`. |
+| Deploy | Sending the code to the robot with `.\gradlew.bat deploy`. Deploy does **not** send the profile. You send the profile separately with `scp`. |
+| Blue origin | All field positions are measured from the blue alliance wall corner, even on red. X goes away from the blue wall, Y goes to the left when standing at the blue wall, and angles grow counterclockwise. |
+| Pose | Where the robot is on the field: X and Y in metres and a heading in degrees. |
+
+## Part 1: Set up your laptop (once)
+
+1. Install **Git for Windows**.
+2. Install **OpenSSH Client** (Windows Settings, then Optional features, then Add a feature, then OpenSSH Client).
+3. Install [WPILib alpha 8](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.0.0-alpha-8) and its matching 2027 Driver Station.
+4. Install a 64-bit **JDK 25**. Put its `bin` folder first on your PATH. Close and reopen PowerShell afterward.
+5. Install the [PathPlanner GUI for Commands v3 (dev 12)](https://github.com/JosephTLockwood/pathplanner/releases/tag/v2027.0.0-alpha-7-dev-12). Use exactly this version. Other versions save files the robot can't read.
+6. Install [AdvantageScope](https://docs.advantagescope.org/overview/installation/). You use it to look at what the robot logged.
+7. Install **Phoenix Tuner X** (it is needed for both robots, because both use CTRE sensors).
+8. Install **Elastic** from the WPILib tools if the drive team wants the dashboard.
+9. Open PowerShell in the folder where you keep projects and run:
 
 ```powershell
 git clone https://github.com/jeffreyddavis/frc2027.git
@@ -20,87 +56,152 @@ javac -version
 .\validate.ps1
 ```
 
-8. Check for Java 25 and BUILD SUCCESSFUL through the final standalone replay. The [validator](../validate.ps1) builds all four planner and Quest combinations. It lists deploy destinations without transferring files. Each of six simulations must match replay pose and velocity changes. Only the future official layout comparison should skip today. See [results](../VALIDATION.md). Fix the first failing task before deploying.
+✅ Check: `javac -version` prints 25. `validate.ps1` ends without errors and prints BUILD SUCCESSFUL several times. It takes a while. One test is skipped on purpose because the official 2027 field isn't out yet. [VALIDATION.md](../VALIDATION.md) shows what a good run looks like.
 
-## Code map
+If `validate.ps1` fails, stop and fix the **first** error before doing anything else.
 
-Follow one loop from inputs through pose, commands and output. See [AGENTS.md](../AGENTS.md) for ownership. Each link opens the source.
+## Part 2: Everyday workflow
 
-| Class | Responsibility |
-|---|---|
-| [Main](../src/main/java/frc/robot/Main.java) | Starts the WPILib application. |
-| [Robot](../src/main/java/frc/robot/Robot.java) | Registers modes, orders the loop and gates output. |
-| [RobotConfig](../src/main/java/frc/robot/RobotConfig.java) | Validates identity and properties. |
-| [Controls](../src/main/java/frc/robot/Controls.java) | Captures replayable HID inputs and formats binding rows. |
-| [DriverControls](../src/main/java/frc/robot/DriverControls.java) | Maps the stick and heading gesture. |
-| [TestControls](../src/main/java/frc/robot/TestControls.java) | Gates Xbox commands and owns their lifetime. |
-| [Dashboard](../src/main/java/frc/robot/Dashboard.java) | Shows selection and pose on the DS and Elastic. |
-| [Readiness](../src/main/java/frc/robot/Readiness.java) | Classifies placement and computes driver directions. |
-| [ReadyConfig](../src/main/java/frc/robot/ReadyConfig.java) | Holds advisory thresholds. |
-| [Notices](../src/main/java/frc/robot/Notices.java) | Publishes shared alerts. |
-| [Drive](../src/main/java/frc/robot/Drive.java) | Owns odometry, pose fusion and wheel requests. |
-| [DriveIO](../src/main/java/frc/robot/DriveIO.java) | Defines the hardware boundary. |
-| [DriveIORev](../src/main/java/frc/robot/DriveIORev.java) | Runs TEST. |
-| [DriveIOCTRE](../src/main/java/frc/robot/DriveIOCTRE.java) | Runs COMPETITION. |
-| [DriveIOSim](../src/main/java/frc/robot/DriveIOSim.java) | Supplies desktop motion. |
-| [RecoveringDrive](../src/main/java/frc/robot/RecoveringDrive.java) | Retries failed hardware construction. |
-| [Retry](../src/main/java/frc/robot/Retry.java) | Schedules configuration retries. |
-| [Sparks](../src/main/java/frc/robot/Sparks.java) | Wraps REV calls. |
-| [TunerConstants](../src/main/java/frc/robot/TunerConstants.java) | Stores competition module settings. |
-| [FaultNames](../src/main/java/frc/robot/FaultNames.java) | Classifies device faults. |
-| [ExampleMotor](../src/main/java/frc/robot/ExampleMotor.java) | Illustrates an optional mechanism. |
-| [PosePanel](../src/main/java/frc/robot/PosePanel.java) | Applies manual placement. |
-| [PoseSeeder](../src/main/java/frc/robot/PoseSeeder.java) | Tracks trust, resets and fallback. |
-| [Vision](../src/main/java/frc/robot/Vision.java) | Processes timestamped camera and headset observations. |
-| [VisionConfig](../src/main/java/frc/robot/VisionConfig.java) | Holds fusion thresholds. |
-| [Disagreement](../src/main/java/frc/robot/Disagreement.java) | Checks camera pairs. |
-| [QuestIO](../src/main/java/frc/robot/QuestIO.java) | Selects a headset adapter. |
-| [QuestIOVendored](../src/questnav/java/frc/robot/QuestIOVendored.java) | Talks to the pinned client. |
-| [QuestSource](../src/main/java/frc/robot/QuestSource.java) | Coordinates pushes and tracking. |
-| [FieldGeometry](../src/main/java/frc/robot/field/FieldGeometry.java) | Supplies field dimensions, layout and alliance conversion. |
-| [FieldProvider](../src/main/java/frc/robot/field/FieldProvider.java) | Loads a field description. |
-| [AutoSource](../src/main/java/frc/robot/AutoSource.java) | Isolates optional file autos. |
-| [Paths](../src/pathplanner/java/frc/robot/Paths.java) | Discovers and connects planner routines. |
-| [GraphController](../src/pathplanner/java/com/pathplanner/lib/path2/GraphController.java) | Replaces graph feedback in the pinned fork. |
-| [Correction](../src/main/java/frc/robot/Correction.java) | Limits autonomous feedback increases. |
-| [Checkout](../src/main/java/frc/robot/Checkout.java) | Drives the short relative test. |
-| [Align](../src/main/java/frc/robot/Align.java) | Settles at a target and gates follow-up actions. |
-| [AlignConfig](../src/main/java/frc/robot/AlignConfig.java) | Holds alignment limits. |
-| [CompleteReplay](../src/main/java/frc/robot/CompleteReplay.java) | Delivers the final log cycle. |
-
-## Commission TEST (REV)
-
-Read the [wiring table and acceptance checks](../COMMISSIONING.md). Back up device settings. Match the controller image and firmware to the pinned stack. Keep only this robot reachable. Substitute its verified SSH address if `robot.local` differs.
-
-1. Read the controller ID. Check that it is unique and stable after reboot. Copy the template only if the private file is absent.
+### Get the newest code
 
 ```powershell
-ssh systemcore@robot.local 'cat /etc/machine-id'
-if (!(Test-Path .\config\TEST.local.properties)) { Copy-Item .\config\TEST.properties .\config\TEST.local.properties }
-notepad .\config\TEST.local.properties
+git pull
+.\validate.ps1
 ```
 
-2. In the private copy replace the value at [TEST.properties → controller, line 2](../config/TEST.properties#L2) with the 32 lowercase hex digits. Keep `robot=TEST`.
-3. Trace the drive wire. At [TEST.properties → driveBus, line 3](../config/TEST.properties#L3) enter the verified native port CAN_S0 through CAN_S4, for example `driveBus=CAN_S2`.
-4. Uncomment `speedFraction=0.2` at [TEST.properties → speedFraction, line 10](../config/TEST.properties#L10). Leave cameras empty, Quest off, motor OFF and testAuto false. Save once per key.
-5. With power isolated, secure the chassis on blocks with all wheels clear. Restore power while disabled.
-6. Back up any previous controller profile. Send the file and deploy. Repeat this step after each profile edit. Normal code deploy preserves the private file. Confirm program restart.
+### Deploy to the robot
+
+1. Connect your laptop to the robot. Make sure only **one** robot is turned on and reachable, so you can't deploy to the wrong one.
+2. Run:
+
+```powershell
+.\gradlew.bat deploy
+```
+
+3. ✅ Check: the Driver Station console shows `Team 7768` followed by the robot's settings, and the robot name (TEST or COMPETITION) is the one you expect.
+
+### Send a changed profile to the robot
+
+Every time you edit a profile, send it and then deploy (deploying restarts the code so it reads the new file):
 
 ```powershell
 scp .\config\TEST.local.properties systemcore@robot.local:/home/systemcore/7768.properties
 .\gradlew.bat deploy
 ```
 
-7. Select **00 Hold**. Verify TEST, bus, USB logging and clear drive status. Rotate wheels by hand while disabled. Check the logged distances and counterclockwise positive Pigeon 14.
-8. Point each wheel straight ahead. Check zero absolute angle. Restore measured offsets on the CANcoders and saved steering settings on the SPARKs if lost. TEST has no Java offset list. Verify drive rotations and RPM. Check drive signs +, −, +, − in FL, FR, BL, BR order.
-9. Assign a spotter to disable. Clear the wheels. Center USB 0. Select **Drive** and briefly enable. Try tiny forward, left and positive twist separately. Verify each corner steers and rolls the intended way. Disable immediately for inversion, oscillation or missing feedback.
-10. Check disable and stick loss stop requests. Center before reconnecting. Complete the controlled signal-loss checks in commissioning.
-11. Lower the disabled robot onto a clear floor. Start slow. Measure a straight metre, strafe, turn and stopping distance. Verify red and blue controls. Increase speed only after repeatable stops.
-12. Open the USB log in AdvantageScope. Check Setup/Properties privately. Plot Drive/Pose on the field. Under RealOutputs compare Drive/RequestedField, RequestedRobot, Limited and MeasuredRobot in matching frames. Inspect Valid, Incomplete, StoppedModules and Faults. Save and replay a baseline.
+For the competition robot, use `config\COMPETITION.local.properties` in the first line instead.
 
-## Commission COMPETITION (CTRE)
+If `robot.local` doesn't connect, use the robot's IP address in its place. Check the address on the robot first.
 
-1. Isolate this controller. Repeat the backup and image checks. Read its own ID.
+### Rules for profiles
+
+* **Never** commit `config/TEST.local.properties` or `config/COMPETITION.local.properties`. Git already ignores them. They contain the robot's private controller ID.
+* Each setting may appear **only once**. A duplicate stops the robot code from starting, and so does a misspelled setting name.
+* A line that starts with `#` is a comment and is ignored. "Uncomment" means delete the `#` and the space after it.
+* After any profile change, read the Driver Station console. `Startup inhibited:` means the robot refused the file. The message after it says why.
+
+### Look at logs in AdvantageScope
+
+* **Live:** open AdvantageScope, then File, then Connect to Robot.
+* **Saved:** logs are written to the USB stick in the robot. Copy the `.wpilog` file to your laptop and open it with File, then Open Log.
+* Values the code calculates are under `RealOutputs`. For example the robot position is `RealOutputs/Drive/Pose`. Drag it onto a 2D Field tab to see it on the field.
+
+## Part 3: Check the controllers
+
+Do this once on every Driver Station laptop, and again if you change joysticks.
+
+1. Plug the **joystick** into the laptop. In the Driver Station USB tab, drag it to **slot 0**.
+2. Plug the **Xbox controller** in. Drag it to **slot 1**.
+3. ✅ Check: slot 0 shows a joystick (not a gamepad) with at least 3 axes. Slot 1 shows an Xbox 360 or Xbox One controller.
+4. Select the joystick and press the button **printed 8**. Write down the number the Driver Station lights up.
+5. Deploy the code, leave the robot disabled, and tap that same button once. ✅ Check: in AdvantageScope, the heading in `RealOutputs/Drive/Pose` jumps to 0° on blue or 180° on red when you let go.
+6. If the robot reacted to a different physical button than the one printed 8, write down which one it was and tell Jeff before the drive team practices. Joystick numbering is one of the things being fixed for the 2027 libraries, so this check matters.
+7. Put a sticker on each joystick button the robot uses.
+
+## Part 4: Commission the TEST robot (REV)
+
+Do this once, and again after reimaging the controller or replacing drive parts. Have [COMMISSIONING.md](../COMMISSIONING.md) open. Its wiring table lists every CAN ID.
+
+### 4.1 Before you start
+
+1. Back up the settings on every SPARK MAX (REV Hardware Client) and every CANcoder and the Pigeon (Phoenix Tuner X).
+2. Take photos of the wiring and label each module corner FL, FR, BL, BR.
+3. Check the controller image and firmware match the versions in the [README](../README.md).
+
+### 4.2 Make the TEST profile
+
+1. Turn on only the TEST robot. Connect to it. In PowerShell run:
+
+```powershell
+ssh systemcore@robot.local 'cat /etc/machine-id'
+```
+
+It prints 32 letters and digits. That is the controller ID. Reboot the robot and run it again. ✅ Check: you get the same value.
+
+2. Make your private copy of the profile. This only copies if you don't already have one:
+
+```powershell
+if (!(Test-Path .\config\TEST.local.properties)) { Copy-Item .\config\TEST.properties .\config\TEST.local.properties }
+notepad .\config\TEST.local.properties
+```
+
+3. In Notepad make these changes, one at a time:
+
+| Find this line | Change it to | Why |
+|---|---|---|
+| [TEST.properties → controller, line 2](../config/TEST.properties#L2) `controller=REPLACE_WITH_ETC_MACHINE_ID` | `controller=` followed by the 32 characters from step 1 | Stops this profile from running on the wrong robot |
+| [TEST.properties → driveBus, line 3](../config/TEST.properties#L3) `driveBus=SELECT_NATIVE_PORT` | `driveBus=CAN_S0` (or `CAN_S1` to `CAN_S4`, whichever port the drive CAN cable is plugged into) | Tells the code where the drive motors are. Trace the cable to be sure |
+| [TEST.properties → speedFraction, line 10](../config/TEST.properties#L10) `# speedFraction=0.2` | `speedFraction=0.2` | Limits the robot to 20% speed for first tests |
+
+Leave `robot=TEST`, `cameras=` (empty), `quest=off`, `motor=OFF` and `testAuto=false` as they are.
+
+4. Save. Send the profile and deploy (see Part 2). ✅ Check: the console shows TEST and the bus you chose. There is no `Startup inhibited` message.
+
+### 4.3 Check the sensors while disabled
+
+1. Put the robot on blocks with all wheels in the air. Leave it **disabled**.
+2. In the Driver Station pick **00 Hold** as the auto.
+3. Connect AdvantageScope live.
+4. ✅ Check: `RealOutputs/Configuration/Robot` says TEST. `Drive/Incomplete` is empty. No drive warnings in the Driver Station.
+5. Turn each wheel forward by hand. ✅ Check: its distance in `Drive/Positions` goes **up**.
+6. Turn the whole robot counterclockwise (seen from above) on the blocks. ✅ Check: the heading in `RealOutputs/Drive/Pose` goes **up**.
+
+### 4.4 Make sure every wheel points straight
+
+The TEST robot keeps its wheel zero angles **on the CANcoders**, not in Java. There is nothing to change in code.
+
+1. Point all four wheels straight ahead by hand, with the bevel gears all facing the same side as before (check your photos).
+2. ✅ Check: in `Drive/Positions`, each module angle reads close to 0°.
+3. If one wheel is off: open Phoenix Tuner X, select that CANcoder (IDs are in the [wiring table](../COMMISSIONING.md)), open its configuration, set **Magnet Offset** to 0 and save. Read its **Absolute Position**. Set Magnet Offset to **minus** that number and save. Check that Absolute Position now reads about 0. Redo step 2.
+
+### 4.5 First enable on blocks
+
+1. Center the joystick in slot 0. Your spotter is ready to disable.
+2. In the Driver Station choose the teleop OpMode **Drive** and enable.
+3. Push the stick a tiny bit forward. ✅ Check: all four wheels point the same way and spin forward.
+4. Disable. Enable. Push a tiny bit left. ✅ Check: all wheels turn sideways and spin the same way.
+5. Disable. Enable. Twist a tiny bit counterclockwise. ✅ Check: the wheels form a circle and all spin to turn the robot counterclockwise.
+6. Unplug the joystick while pushing gently. ✅ Check: the wheels stop. Disable, plug it back in, center it.
+7. If any wheel spins the wrong way, shakes, or doesn't move: **disable** and check that corner's wiring and saved SPARK settings against the [wiring table](../COMMISSIONING.md). Don't change Java code to fix a wiring problem.
+
+### 4.6 Drive on the floor
+
+1. Disable. Lower the robot onto a clear floor.
+2. Enable and drive slowly. Measure: drive 1 m straight, strafe 1 m, turn a full circle. ✅ Check: in AdvantageScope `Drive/Pose` moves about the same amount you measured.
+3. Check stopping distance from full (reduced) speed.
+4. Switch the Driver Station to the other alliance and check the controls still feel right from that wall.
+5. Only when stops are repeatable, raise speed. Change `speedFraction=0.2` to `speedFraction=0.5`, send and deploy, test again. When ready for full speed, put the `#` back (`# speedFraction=0.2`). Full speed is the default.
+6. Save the log from this session. It's your known-good baseline.
+
+Finish the remaining items for TEST in [COMMISSIONING.md](../COMMISSIONING.md) (signal loss, a missing device, and the acceptance list).
+
+## Part 5: Commission the COMPETITION robot (CTRE)
+
+Same idea as TEST, with these differences.
+
+### 5.1 Make the COMPETITION profile
+
+1. Turn on only the COMPETITION robot. Read its own controller ID:
 
 ```powershell
 ssh systemcore@robot.local 'cat /etc/machine-id'
@@ -108,62 +209,151 @@ if (!(Test-Path .\config\COMPETITION.local.properties)) { Copy-Item .\config\COM
 notepad .\config\COMPETITION.local.properties
 ```
 
-2. Fill [COMPETITION.properties → controller, line 2](../config/COMPETITION.properties#L2) in the private copy. Keep COMPETITION. Uncomment the same reduced speed at [COMPETITION.properties → speedFraction, line 27](../config/COMPETITION.properties#L27). Leave optional devices off.
-3. Install the CANivore USB package for this image. In Phoenix Tuner X Preview verify the exact bus name Steve. Keep `driveBus=CANivore:Steve` at [COMPETITION.properties → driveBus, line 3](../config/COMPETITION.properties#L3) only on that bus.
-4. Check every ID and firmware version in Tuner. Front left steer is **30**. Pigeon is **13**. Check termination, utilization, faults and FusedCANcoder licensing on every steering controller.
-5. Secure on blocks. Deploy while disabled.
+2. Make these changes:
 
-```powershell
-scp .\config\COMPETITION.local.properties systemcore@robot.local:/home/systemcore/7768.properties
-.\gradlew.bat deploy
+| Find this line | Change it to |
+|---|---|
+| [COMPETITION.properties → controller, line 2](../config/COMPETITION.properties#L2) | `controller=` followed by this robot's 32 characters |
+| [COMPETITION.properties → speedFraction, line 27](../config/COMPETITION.properties#L27) `# speedFraction=0.2` | `speedFraction=0.2` |
+
+Leave [COMPETITION.properties → driveBus, line 3](../config/COMPETITION.properties#L3) as `driveBus=CANivore:Steve`.
+
+3. Install the CANivore USB package that matches the controller image. In Phoenix Tuner X check the CANivore is named exactly **Steve**.
+4. In Tuner X check every device ID and firmware version against the [wiring table](../COMMISSIONING.md). The front left steer motor is **30**, not 2. The Pigeon is **13**. Check every steer motor shows a FusedCANcoder license.
+5. Send the profile and deploy (use `config\COMPETITION.local.properties`). ✅ Check: the console shows COMPETITION and Steve.
+
+### 5.2 Wheel zero angles
+
+On this robot the zero angles **are in Java**, in [TunerConstants](../src/main/java/frc/robot/TunerConstants.java). The code writes them to the CANcoders every time it starts.
+
+| Corner | Setting | Current value (rotations) |
+|---|---|---|
+| Front left | [TunerConstants.kFrontLeftEncoderOffset, line 128](../src/main/java/frc/robot/TunerConstants.java#L128) | 0.01611328125 |
+| Front right | [TunerConstants.kFrontRightEncoderOffset, line 139](../src/main/java/frc/robot/TunerConstants.java#L139) | 0.454345703125 |
+| Back left | [TunerConstants.kBackLeftEncoderOffset, line 150](../src/main/java/frc/robot/TunerConstants.java#L150) | 0.2158203125 |
+| Back right | [TunerConstants.kBackRightEncoderOffset, line 161](../src/main/java/frc/robot/TunerConstants.java#L161) | 0.194580078125 |
+
+1. On blocks, disabled, point all wheels straight ahead.
+2. ✅ Check: each module angle in `Drive/Positions` reads close to 0°.
+3. Only if one corner is off (for example after replacing a module):
+   1. Open [TunerConstants](../src/main/java/frc/robot/TunerConstants.java) and find that corner's setting from the table above. The offset is the number in parentheses at the end of that line.
+   2. Change that number to `0`, deploy, and point that wheel straight.
+   3. In Tuner X read that CANcoder's **Absolute Position**.
+   4. Change the number in Java to **minus** that reading. For example if Tuner X shows `0.25`, change the number in parentheses to `-0.25`.
+   5. Deploy again. ✅ Check: that wheel reads about 0° when straight.
+   6. Commit the change with a message like `Recalibrate front left offset`.
+4. In Tuner X check every steer motor shows a 60 A stator current limit after the code has started.
+
+### 5.3 Enable and drive
+
+Do steps 4.3, 4.5 and 4.6 from the TEST section on this robot. Then finish the COMPETITION items in [COMMISSIONING.md](../COMMISSIONING.md).
+
+## Part 6: Add Limelight cameras (either robot)
+
+The same steps work on either robot. Add **one camera at a time**. The examples use the names `limelight-left` and `limelight-right`.
+
+### 6.1 Set up the camera itself
+
+1. In the Limelight web page give the camera its name (for example `limelight-left`). Every camera needs a different name.
+2. Upload the correct AprilTag field map **to the camera**. The camera uses its own map to work out where it is. The robot code can't fix a wrong map.
+3. Write down which pipeline number is the AprilTag pipeline.
+4. In the Limelight web page, check that it sees tags and reports a sensible position.
+
+### 6.2 Measure where the camera is
+
+Measure from the **center of the robot at floor level** to the camera lens. Stand behind the robot looking the same way it faces. Write down six numbers, in this order:
+
+| Value | Units | What to measure |
+|---|---|---|
+| forward | metres | How far in front of the center the camera is (behind is negative) |
+| side | metres | How far to the side of the center the camera is |
+| up | metres | Height of the lens above the floor |
+| roll | degrees | Usually 0 |
+| pitch | degrees | How far the camera tilts up or down |
+| yaw | degrees | How far the camera turns left or right from straight ahead |
+
+The robot code sends these six numbers straight to the camera as its "camera pose in robot space". **Check the signs on the camera itself:** after step 6.3, open the Limelight web page and look at its 3D view. The camera model must sit on the same side, at the same height, and point the same way as the real camera. If it is on the wrong side or tilts the wrong way, change the sign of that number (for example `0.16` to `-0.16`), send the profile again and look again.
+
+Wrong signs make the position wrong by different amounts depending on which way the robot faces, which is hard to spot later. Measure twice.
+
+### 6.3 Add the camera to the profile
+
+Open the robot's private profile (`config/TEST.local.properties` or `config/COMPETITION.local.properties`).
+
+1. Find the line `cameras=` ([TEST.properties → cameras, line 6](../config/TEST.properties#L6) or [COMPETITION.properties → cameras, line 6](../config/COMPETITION.properties#L6)). Change it to:
+
+```properties
+cameras=limelight-left
 ```
 
-6. Verify restart, COMPETITION and Steve. Compare applied magnet offsets with the [corner table](../COMMISSIONING.md). Check zero straight ahead and positive yaw. Verify the **60 A steer stator limit**, feedback source and ratios in Tuner after configuration.
-7. Repeat TEST steps 7–12 with these IDs. Check Phoenix signal rates and named faults against Tuner. Steering closes locally here. Verify recovery separately. Complete both chassis acceptance lists before full speed.
+2. Find the commented line `# camera.limelight-left=300,F,L,U,R,P,Y` ([TEST.properties → camera.limelight-left, line 23](../config/TEST.properties#L23) or [COMPETITION.properties → camera.limelight-left, line 10](../config/COMPETITION.properties#L10)). Remove the `# ` and replace the letters with your six measurements, in order forward, left, up, roll, pitch, yaw. The first number, 300, is how much the code trusts this camera (bigger means less trust). Keep 300 to start. For example:
 
-## Commission a fixed Limelight on either robot
+```properties
+camera.limelight-left=300,0.24,0.16,0.48,0,15,20
+```
 
-1. Give each camera a unique NetworkTables name. Use limelight-left and limelight-right below. Start with just one.
-2. Upload the correct event AprilTag map to **each camera**. Check tag IDs and blue origin. The robot layout cannot update camera botpose.
-3. Record each AprilTag pipeline index in the camera UI. Verify tag poses there first.
-4. In the private profile find [TEST.properties → cameras, line 6](../config/TEST.properties#L6) or [COMPETITION.properties → cameras, line 6](../config/COMPETITION.properties#L6). Change the empty line to `cameras=limelight-left`. Later use `cameras=limelight-left,limelight-right`. Add settings only for listed names.
-5. Measure from robot center at floor level to the camera optical center. Enter forward, left, up in metres then roll, pitch, yaw in degrees. Stand behind the robot looking forward. A camera on your left has positive left. Check against tape with the robot facing blue +X and again after a quarter turn. Wrong signs cause heading-dependent offsets.
-6. Replace the six mount placeholders at [TEST.properties → camera.limelight-left, line 23](../config/TEST.properties#L23) or [COMPETITION.properties → camera.limelight-left, line 10](../config/COMPETITION.properties#L10). Uncomment the line. Use the numeric syntax in the transfer example. Confirm the device transform agrees. Expect MountSource config.
-7. Choose a starting factor. Historical TEST used 300 with linear 0.02 m and angular 0.06 rad. COMPETITION had provisional 60 and 0.02/0.04. Validate either choice from residuals. Bigger deviations reduce trust. Distance squared raises both and more tags reduce them.
-8. Set `mt2.limelight-left=true` only after verifying orientation and both streams. Start `mt2Linear.limelight-left=1.0`. This scales MT2 translation deviation. A pair contributes once. At low spin it can combine MT2 translation with MT1 heading. MT2 alone has no heading weight and cannot refresh independent fix age.
-9. Leave `switchModes.limelight-left=false` until indices are verified. Set disabledPipeline, enabledPipeline and calibrationPipeline for that suffix. All default to zero. Enable switching to send them. While disabled toggle `/Tunables/Vision/CalibrateLimelights` for calibration and IMU 1. Clear it to restore normal selection and IMU 0.
-10. Send the profile and restart. On marked blue poses, log 15 seconds per camera and together. Expect five agreeing trusted frames in one second. Sit still for 60 seconds. Pose/RefineResets should stay at zero or one. Check clock, pipeline and mounts before tuning range, cooldown or window. Follow [stationary and moving checks](../PRACTICE.md).
+3. Uncomment the two lines just below it, `linear.limelight-left=0.02` and `angular.limelight-left=0.06`. Leave the `mt2` lines commented for now.
+4. Save, send the profile, deploy.
+5. ✅ Check, with the robot disabled and on a marked spot on the field:
+   * The Driver Station POSE line says VISION and shows `cameras 1`.
+   * In AdvantageScope, `RealOutputs/Vision/limelight-left/MountSource` says `config`.
+   * `RealOutputs/Drive/Pose` matches where you know the robot is, within a few centimetres.
+   * Leave the robot still for 60 seconds. `RealOutputs/Pose/RefineResets` stays at 0 or 1.
+6. Turn the robot a quarter turn in place and check the position again. If X or Y changes when the robot only turned, a mount number or sign is wrong. Recheck 6.2.
+7. When the first camera is good, add the second. Change the first line to `cameras=limelight-left,limelight-right` and repeat steps 2 to 6 with the `limelight-right` lines.
 
-### Read one camera in AdvantageScope
+### 6.4 Optional camera settings
 
-Expand Vision under the camera name. Raw Connected and HeartbeatNanos show traffic. Timestamps, Packets and Secondary identify queued samples and MT2. Under RealOutputs/Vision use the same name.
+Only change these once the basics work. Each one is per camera, so replace `limelight-left` with the camera name.
 
-| Signal | How to use it |
-|---|---|
-| MountSource | Verify config or the transform saved on the device. |
-| Observation | Plot the decoded blue pose against tape. |
-| CaptureSeconds, ArrivalSeconds, AgeSeconds | Compare image time, polling time and their difference. Subtract latency once. |
-| Residual | Compare with capture-time odometry in X, Y and wrapped yaw. Missing history can give NaN. |
-| StdDev | Inspect X and Y metres and yaw radians. Infinity ignores that component. |
-| Result, Counts | Read the latest decision and totals per reason. PAIRED consumes a companion. Check clock for old, future or expired data. Inspect identity and timing for duplicates or reconnect drops. Check geometry for innovation or relocation. |
-| Frames, Reasons | Match rows by index when several frames arrive together. Columns are capture, arrival, age, stream (1 or 2), tags, linear and angular deviation, then three residuals. |
-| Vision/Disagreement | Compare near-simultaneous cameras. Persistent separation suggests calibration or mount errors. |
+| Setting | What it does | When to change it |
+|---|---|---|
+| `mt2.limelight-left=true` | Uses the Limelight's MegaTag2 mode as well | After both cameras give good positions while still and while turning |
+| `mt2Linear.limelight-left=1.0` | How much to trust MegaTag2 position (bigger means less trust) | Leave at 1.0 unless logs show MegaTag2 is noisy |
+| `switchModes.limelight-left=true` | Lets the code change the camera's pipeline | Only after you checked all three pipeline numbers below on the camera |
+| `disabledPipeline.limelight-left=0` | Pipeline used while disabled | Set to the AprilTag pipeline number |
+| `enabledPipeline.limelight-left=0` | Pipeline used while enabled | Set to the AprilTag pipeline number |
+| `calibrationPipeline.limelight-left=0` | Pipeline used while calibrating | Set to the camera's calibration pipeline |
 
-## Commission QuestNav
+To calibrate a camera with switching on: with the robot disabled, set `/Tunables/Vision/CalibrateLimelights` to true in AdvantageScope or Elastic. Set it back to false when done. The Xbox RB button does the same (see Part 10).
 
-1. Match the headset app to the [pinned client and upgrade instructions](../third_party/questnav/README.md). Verify network connectivity and tracking.
-2. Measure robot center to headset in the same six units and order. Replace the example `questMount=0.254,0.0254,0.1651,0,0,180` at [TEST.properties → questMount, line 19](../config/TEST.properties#L19) or [COMPETITION.properties → questMount, line 36](../config/COMPETITION.properties#L36) in the private copy. Uncomment the measured mount and set `quest=on`. Send and restart.
-3. Seed while disabled. Check Quest/Push about four times per second when connected. Compare Quest/AlignedReset to Pose/ResetCount after every reset.
-4. Enable on a clear floor. Check tracked relative fusion on a measured translation and turn. Robot resets also realign the headset. Pre-push frames must drop. Check epoch advance or agreement within 0.10 m. The guard can expire after 0.25 s with inflated uncertainty. This headset cannot independently seed the field.
-5. Test loss and recovery at rest. Check residuals, timestamps and drift against tape. Repeat with delayed camera frames.
-6. For upgrades pin app and source together. Follow the linked regeneration and adapter steps. Rerun validation including Quest off. Repeat the physical checks.
+[PRACTICE.md](../PRACTICE.md) explains how to test cameras while driving, and the table in [Read one camera in AdvantageScope](DEVELOPER.md#read-one-camera-in-advantagescope) below explains every logged camera value.
 
-## Transfer both cameras and Quest to COMPETITION
+## Part 7: Add QuestNav (either robot)
 
-1. Disable and back up both private profiles. Power down before moving hardware. Preserve each robot’s identity, buses and module calibration.
-2. Apply these edits to active lines. Minus removes a line. Plus adds one. The numbers demonstrate a complete transfer with new measurements. Substitute your measured transforms, actual pipeline indices and verified weights. Keep only one value per key. Remove any extra donor camera options.
+1. Make sure the headset app version matches the [pinned QuestNav version](../third_party/questnav/README.md). Check it connects and tracks.
+2. Measure the headset position the same way as a camera (Part 6.2): forward, left, up, roll, pitch, yaw.
+3. In the private profile:
+   1. Find `quest=off` and change it to `quest=on`.
+   2. Find `# questMount=0.254,0.0254,0.1651,0,0,180` ([TEST.properties → questMount, line 19](../config/TEST.properties#L19) or [COMPETITION.properties → questMount, line 36](../config/COMPETITION.properties#L36)). Remove the `# ` and replace the six numbers with your measurements.
+4. Send the profile and deploy.
+5. ✅ Check, with the robot disabled: the POSE line shows `Quest yes`. `RealOutputs/Quest/Push` updates about four times a second.
+6. QuestNav can't find the robot on the field on its own. It follows the position the cameras or the crew gave it. So first get a good VISION or MANUAL pose, then drive and check the position stays right after a measured 1 m drive and a full turn.
+7. Cover the headset briefly while the robot is still. ✅ Check: the warning "QuestNav disconnected or tracking lost" appears, and the position stays sensible from wheels and cameras.
 
-**TEST donor** after low-speed checks. This example starts with checkout enabled and reduced speed.
+## Part 8: Move the cameras and QuestNav to the other robot
+
+Cameras and QuestNav are developed on TEST, then move to COMPETITION. TEST must keep working afterward as a practice and defense robot. You only change the two profiles. **No code changes.**
+
+1. Disable both robots. Back up both private profiles (copy them somewhere safe).
+2. Power down and move the hardware.
+3. **On TEST (the donor),** edit `config/TEST.local.properties`:
+   * Change the `cameras=` line back to `cameras=` (empty).
+   * Change `quest=on` to `quest=off`.
+   * Delete every line that ends in a camera name (`camera.limelight-left=…`, `linear.limelight-left=…`, and so on) and the `questMount=` line.
+   * Set `testAuto=false`.
+4. **On COMPETITION (the receiver),** edit `config/COMPETITION.local.properties`:
+   * Change `cameras=` to list the cameras, for example `cameras=limelight-left,limelight-right`.
+   * Change `quest=off` to `quest=on`.
+   * Add the camera lines. **Measure the mounts again on this robot.** The positions are different on a different robot. The trust numbers (`300`, `linear`, `angular`, `mt2`) and pipeline numbers can be copied, because they belong to the camera.
+   * Add `questMount=` with the headset position measured on this robot.
+5. Send each profile **to its own robot**, one robot on at a time. Deploy to both.
+6. On COMPETITION, redo the checks in Part 6.3 step 5 and Part 7 step 5.
+7. On TEST, select 00 Hold, check there are no sensor warnings, and drive on both alliances.
+
+Here is a full example of the edits. A line starting with `-` is removed and a line starting with `+` is added. Your measured numbers will be different.
+
+**TEST donor:**
 
 ```diff
 -cameras=limelight-left,limelight-right
@@ -195,7 +385,7 @@ Expand Vision under the camera name. Raw Connected and HeartbeatNanos show traff
 +speedFraction=1
 ```
 
-**COMPETITION receiver** with testAuto still false and reduced speed retained. These are the same cameras, so their noise settings travel with them.
+**COMPETITION receiver:**
 
 ```diff
 -cameras=
@@ -223,14 +413,26 @@ Expand Vision under the camera name. Raw Connected and HeartbeatNanos show traff
 +calibrationPipeline.limelight-right=2
 ```
 
-3. Mount and measure on COMPETITION. Confirm both maps. Send each profile to its own controller in isolation. Restart both.
-4. Repeat the receiver’s stationary, moving and Quest checks. On TEST select Hold, verify no sensor alerts and check both alliance directions. Restore full defense speed only after low-speed acceptance. Leave tests off.
+A robot with no cameras still works. In autonomous it assumes it starts exactly on the auto's start spot. For teleop only, the driver uses button 8 to set "forward".
 
-## Add a file auto
+## Part 9: Add an autonomous routine (PathPlanner)
 
-1. Open the repo root in the pinned PathPlanner GUI. Verify field dimensions, symmetry, bumper clearance and conservative constraints for this chassis.
-2. Draw a short blue path with a stopped endpoint. Save under [paths](../src/main/deploy/pathplanner/paths). Create a single-entry auto called Practice Mark in [autos](../src/main/deploy/pathplanner/autos). Set the start. Leave **Reset Odometry off**. Disabled vision seeds first. The alliance start is a fallback. Library reset requests are ignored.
-3. For a harmless event insert this statement inside [Paths.registerNamedCommands, line 70](../src/pathplanner/java/frc/robot/Paths.java#L70). It records the log clock using [Robot.seconds, line 41](../src/main/java/frc/robot/Robot.java#L41). The logger is already imported.
+The robot finds its starting position from the cameras before the match. The auto's start position is only a backup. That is why **Reset Odometry must stay off** in every auto.
+
+### 9.1 Draw the path
+
+1. Open the PathPlanner GUI (the dev 12 version from Part 1). Open the **frc2027 project folder** (the folder with `build.gradle`).
+2. Check the field size and the robot size in the GUI settings look right for this robot.
+3. Make a new path. Draw it on the **blue** side. The robot flips it for red automatically. Keep it short and slow at first and make it end stopped.
+4. Save. Paths are stored in [the paths folder](../src/main/deploy/pathplanner/paths).
+5. Make a new auto, for example named `Practice Mark`. Add your path to it. Set its starting position. **Leave Reset Odometry off.**
+6. Save. Autos are stored in [the autos folder](../src/main/deploy/pathplanner/autos). The auto's name is what shows up in the Driver Station.
+
+### 9.2 Optional: run code during the auto (named commands)
+
+A named command lets an auto do something at a point on the path. This example just writes a time to the log, so it is safe to try.
+
+1. Open [Paths.registerNamedCommands, line 70](../src/pathplanner/java/frc/robot/Paths.java#L70). Inside the curly braces of that method, after the existing comment lines, add:
 
 ```java
 NamedCommands.registerCommand("Mark",
@@ -239,8 +441,11 @@ NamedCommands.registerCommand("Mark",
     }).named("Mark"));
 ```
 
-4. Add a matching Mark named command in the GUI. Save and reopen the graph. Check spelling and start.
-5. Validate discovery and launch simulation.
+This uses [Robot.seconds, line 41](../src/main/java/frc/robot/Robot.java#L41) to turn the log clock into seconds. `Logger` is already imported in that file.
+
+2. In the PathPlanner GUI add a named command called exactly `Mark` to your auto. Spelling and capital letters must match. Save.
+
+### 9.3 Test it in simulation
 
 ```powershell
 .\validate.ps1
@@ -248,22 +453,28 @@ $env:AKIT_LOG_PATH = $null
 .\gradlew.bat run -PsimGui
 ```
 
-6. Select Practice Mark while disabled in the simulated DS. Enable autonomous. Repeat on the other alliance after disabling. Inspect Auto/Trajectory, Waypoint, TargetPose, MarkSeconds and errors against Drive/Pose in AdvantageScope. Verify stop. Investigate any Auto/Reset. Auto/CorrectionLimited flags clipping. The shared acceleration guard acts on the entire graph output. Only the angular waypoint limit is exposed. Tune correctionAcceleration for faster translation. Braking toward zero is unrestricted by that guard.
-7. Stop simulation. Deploy with the command below. Select the file name on the disabled DS. Follow the field card. Test on a clear floor.
+1. ✅ Check: `validate.ps1` passes. It loads every path and auto.
+2. In the simulated Driver Station pick **Practice Mark** while disabled, then enable autonomous.
+3. In AdvantageScope compare `RealOutputs/Auto/TargetPose` with `RealOutputs/Drive/Pose`. ✅ Check: the robot follows the path and stops. `RealOutputs/Auto/MarkSeconds` appears if you added the named command.
+4. Disable, switch to the red alliance, and try again.
 
-```powershell
-.\gradlew.bat deploy
-```
+### 9.4 Run it on the robot
 
-8. Retire obsolete autos in the editor. Remove paths only after checking all references. Keep the shipped validation fixtures. Back up controller edits. Redeploy and verify the old selection disappeared. Only the planner subtree prunes retired files.
+1. Close the simulation and deploy.
+2. Follow the [field setup card](FIELD_SETUP.md) on a clear floor. Pick the auto while disabled and enable autonomous.
+3. To remove an old auto, delete it in the PathPlanner GUI, then deploy. ✅ Check: it disappears from the Driver Station list.
 
-## Joystick and Xbox reference
+## Part 10: The Xbox test controller
 
-<!-- joystick -->
-| Control | Name | Action | When |
-|---|---|---|---|
-| 8 | Heading or start | Tap for alliance heading. Hold two seconds while disabled to set the selected start. | Disabled or teleop |
-<!-- /joystick -->
+The **joystick is only for driving**. The **Xbox controller is only for testing in the pit**. The robot ignores the Xbox controller whenever it's connected to a field (FMS), so it can't do anything in a match.
+
+### 10.1 Use the test controls
+
+1. Joystick in slot 0, Xbox controller in slot 1.
+2. Robot on blocks, or on a clear floor for the driving tests. Spotter ready.
+3. In the Driver Station choose the **Utility** mode and the OpMode **Test controls**. Enable.
+4. Let go of every Xbox button. The controls only work after all buttons have been released once.
+5. Hold **one** button from the table below. Letting go stops it. Pressing two at once stops everything.
 
 <!-- xbox -->
 | Control | Name | Action | When |
@@ -278,18 +489,26 @@ $env:AKIT_LOG_PATH = $null
 | LT + left stick | Slow drive | Hold the left trigger above halfway. Push forward or left in robot coordinates. | Test controls or opted-in Drive, never FMS |
 <!-- /xbox -->
 
-1. Verify the joystick on port 0. Alpha 8 reports a generic non-gamepad as UNKNOWN. We require axes 0 through 2. Check the raw index against the plastic label.
-2. Connect an Xbox 360 or One on port 1 in the pit. Use a spotter at disable. Clear space for travel and rotation. Pointing wheels still moves steering.
-3. Select **Test controls** under Utility and enable. Alpha 8 has no TEST robot mode. Registration uses `RobotMode.UTILITY`. The loop checks `RobotState.isUtilityEnabled()`, selection and DS attachment in [Robot.robotPeriodic, line 197](../src/main/java/frc/robot/Robot.java#L197). Alternatively opt in to Drive teleop with `testController=true` and restart. Restore false afterward. FMS always blocks Xbox tests. Disconnect the pad before a match.
-4. Release all bindings to arm. Hold just one row. The command owns Drive. Release, disconnect, conflicting actions or mode exit stop the test. Center the joystick because Drive can resume next cycle. The default `testSpeedFraction=0.25` scales configured motion ceilings. Choose a positive fraction at most one. Check the deadman at low speed.
-5. For LB select a file auto first. Utility occupies the same selector. Check Test/StartName and alliance. Hold or relative checkout clears the remembered file. Missing start or unknown alliance leaves pose alone. RB persists until toggled again or tests exit. Verify the camera actually switches.
-6. Inspect Joystick and Xbox inputs for axes, type, availability and button masks. Test/Active and Test/Calibration show decisions. Replay reads the same inputs. Keep new bindings on these logged values.
+Notes on each control:
 
-**Placement.** A warning beyond 0.5 m or 15° is separate from READY within 0.15 m and 5° with a fresh fix under two seconds. Both `posePreset.NAME` and `/Tunables/Pose/Manual` take blue X, Y in metres and yaw in degrees on either alliance. Pulse ApplyManual after entering coordinates. Verify against tape.
+* **A and B** only steer the wheels. They don't drive. Good for checking all wheels point the same way.
+* **X** drives forward half a metre the way the robot is facing. **Y** does the same and then turns 90°. Both need a clear floor.
+* **LB** sets the robot's position to the start of the auto you picked most recently. Pick an auto in the Driver Station first, then switch to Test controls.
+* **RB** switches cameras that have `switchModes` turned on to their calibration pipeline. Press again to switch back.
+* **Back + Start** makes the robot treat its current direction as 0° (facing away from the blue wall).
+* **LT + left stick** drives slowly relative to the robot's front, at 25% of full speed by default. The speed is the `testSpeedFraction` setting.
 
-### Add joystick button 3
+✅ Check: `RealOutputs/Test/Active` is true while a control runs.
 
-1. In [Drive.stop, line 398](../src/main/java/frc/robot/Drive.java#L398)’s file insert this new sibling immediately above stop. It marks a practice instant without moving anything.
+**Using the Xbox controller during Drive (teleop):** add `testController=true` to the profile, send, deploy. Remove it afterward. Without it the Xbox controller only works in Test controls.
+
+Unplug the Xbox controller before going to a match.
+
+### 10.2 Add an Xbox test function
+
+This example adds the right stick click (RS) to write a time to the log. Use it as a pattern.
+
+1. Open [Drive](../src/main/java/frc/robot/Drive.java). Find the method [Drive.stop, line 398](../src/main/java/frc/robot/Drive.java#L398). On the line **above** `void stop() {`, add this new method:
 
 ```java
 void markPractice() {
@@ -297,31 +516,15 @@ void markPractice() {
 }
 ```
 
-2. Insert this row before the first entry in [DriverControls.BINDINGS, line 23](../src/main/java/frc/robot/DriverControls.java#L23). Keep the comma.
-
-```java
-new Binding(3, "Mark", "Mark practice time.", "Drive teleop", DriverControls::mark),
-```
-
-3. Insert this method before [DriverControls.heading, line 102](../src/main/java/frc/robot/DriverControls.java#L102). The modes column documents the gate. The method enforces it.
-
-```java
-private void mark(Button b) {
-  if (teleop && b.pressed()) drive.markPractice();
-}
-```
-
-4. Run the regeneration and tests below. Check one new timestamp per press in Drive and none in auto or while disabled.
-
-### Add an Xbox test function
-
-1. Add the same Drive helper once. Insert this row first in [TestControls.BINDINGS, line 35](../src/main/java/frc/robot/TestControls.java#L35).
+2. Open [TestControls](../src/main/java/frc/robot/TestControls.java). Find [TestControls.BINDINGS, line 35](../src/main/java/frc/robot/TestControls.java#L35). The next line ends with an opening parenthesis `(`. Add this new line right after it, as the first item in the list. Keep the comma at the end:
 
 ```java
 key(Button.RIGHT_STICK, "RS", "Mark", "Mark practice time.", TestControls::mark),
 ```
 
-2. Insert this method before [TestControls.place, line 138](../src/main/java/frc/robot/TestControls.java#L138). Reuse [TestControls.once, line 127](../src/main/java/frc/robot/TestControls.java#L127) so the scheduler retains drive ownership. Keep [TestControls.permitted, line 110](../src/main/java/frc/robot/TestControls.java#L110) intact. Route future motion through Drive for speed limiting and cancellation.
+The parts are: the Xbox button, the label shown in the table, a short name, a description, and the method to run.
+
+3. In the same file find [TestControls.place, line 138](../src/main/java/frc/robot/TestControls.java#L138). On the line above `private Command place() {`, add:
 
 ```java
 private Command mark() {
@@ -329,7 +532,54 @@ private Command mark() {
 }
 ```
 
-3. After **either** edit regenerate tables and source locations. Run controller, guide and full tests. Review the diff. Extend the [ControllerTest](../src/test/java/frc/robot/ControllerTest.java) for any new edge or motion.
+[TestControls.once, line 127](../src/main/java/frc/robot/TestControls.java#L127) runs the action one time while the test owns the drivetrain. For something that keeps running while held, copy the pattern of `point` or `slow` in the same file instead. Don't change [TestControls.permitted, line 110](../src/main/java/frc/robot/TestControls.java#L110). It is what keeps the Xbox controller locked out on the field.
+
+4. Run the commands in Part 12 below. Then test it: Test controls, release everything, click the right stick. ✅ Check: `RealOutputs/Drive/PracticeSeconds` updates once per click.
+
+## Part 11: Add a joystick button
+
+This example makes the button printed **3** write a time to the log while driving. It's safe to try, and it shows the pattern for any new button.
+
+1. If you haven't already, add the `markPractice` method to [Drive](../src/main/java/frc/robot/Drive.java) (Part 10.2 step 1).
+2. Open [DriverControls](../src/main/java/frc/robot/DriverControls.java). Find [DriverControls.BINDINGS, line 23](../src/main/java/frc/robot/DriverControls.java#L23). The next line ends with an opening parenthesis `(`. Add this new line right after it, as the first item in the list. Keep the comma at the end:
+
+```java
+new Binding(3, "Mark", "Mark practice time.", "Drive teleop", DriverControls::mark),
+```
+
+The parts are: the button number, a short name, a description, when it works, and the method to run. Use the same button numbering as the joystick table below, and check the new button on the Driver Station as in Part 3. Don't reuse a number that's already in the table.
+
+3. In the same file find [DriverControls.heading, line 102](../src/main/java/frc/robot/DriverControls.java#L102). On the line above `private void heading(Button button) {`, add:
+
+```java
+private void mark(Button b) {
+  if (teleop && b.pressed()) drive.markPractice();
+}
+```
+
+The method is called every loop (50 times a second) with the button's state:
+
+| Use | True when |
+|---|---|
+| `b.pressed()` | The button was just pressed (only once per press) |
+| `b.down()` | The button is being held |
+| `b.released()` | The button was just let go (only once) |
+
+`teleop` is true only during Drive teleop. `disabled` is true while the robot is disabled. Always check one of them, so a button can't do something in the wrong mode. The "when" text in the binding is only for the table. The `if` is what actually enforces it.
+
+4. Run the commands in Part 12 below. Then test it in teleop. ✅ Check: `RealOutputs/Drive/PracticeSeconds` updates once per press, and not in autonomous or while disabled.
+
+### Joystick table
+
+<!-- joystick -->
+| Control | Name | Action | When |
+|---|---|---|---|
+| 8 | Heading or start | Tap for alliance heading. Hold two seconds while disabled to set the selected start. | Disabled or teleop |
+<!-- /joystick -->
+
+## Part 12: After any button change
+
+The button tables in this guide and in the [driver guide](DRIVER.md) are made from the code. After adding or changing a button, run:
 
 ```powershell
 .\gradlew.bat buttonDocs
@@ -338,15 +588,19 @@ private Command mark() {
 git diff
 ```
 
-4. Check release, simultaneous controls, disabled, auto, opted-out Drive and simulated FMS attachment. Confirm cancellation and replay before trying hardware. Never bypass the interlocks for a test.
+✅ Check: the tests pass, and `git diff` shows your new row in both guides' tables. `buttonDocs` also updates the line numbers in links like the ones in this guide.
 
-## When Mechanical Advantage publishes the 2027 field
+If you added something that moves the robot, add a test for it in [ControllerTest](../src/test/java/frc/robot/ControllerTest.java), and try it on blocks first.
 
-1. Copy the licensed FieldConstants.java into the [field package](../src/main/java/frc/robot/field). Preserve attribution and upstream values. Start unchanged except for `package frc.robot.field;`.
-2. Put the matching JSON tree below [deploy](../src/main/deploy) in a new apriltags directory. Preserve variant subdirectories. Select the actual venue layout and blue origin. Keep field elements inside this package.
-3. Adapt older edu.wpi.first imports to org.wpilib. Replace Lombok Getter and RequiredArgsConstructor with explicit getters and constructors, or deliberately add the dependency and processor later. Adapt Jackson parsing to the pinned Field loader or Avaje Jsonb if needed. No Lombok is required today.
-4. Add a small bridge in the copied class. Define a public static method named selectedLayout taking a Path deploy root and returning the pinned Field. Return the same layout used to derive the elements. If upstream stores a filename, load that variant with the WPILib Field loader from the deploy root. Propagate IOException. This bridge name is local because the upcoming upstream API is unknown.
-5. Create FieldConstantsProvider.java beside it. Implement [FieldProvider.load, line 8](../src/main/java/frc/robot/field/FieldProvider.java#L8). This example assumes the bridge above. [FieldGeometry.load, line 57](../src/main/java/frc/robot/field/FieldGeometry.java#L57) discovers the public no-argument provider automatically.
+## Part 13: When Mechanical Advantage publishes the 2027 field
+
+Team 6328 (Mechanical Advantage) plans to publish a 2027 FieldConstants file during build season. Until then, the code uses a practice field size. These steps plug their file in. Ask Jeff before starting, because the upstream file format isn't known yet.
+
+1. Copy their FieldConstants.java into the [field package](../src/main/java/frc/robot/field). Keep their license header. Change only the first line to `package frc.robot.field;`.
+2. Put their matching AprilTag JSON files under [deploy](../src/main/deploy) in a new `apriltags` folder. Keep their folder structure.
+3. Fix imports: change `edu.wpi.first` to `org.wpilib`. If the file uses Lombok `@Getter` or `@RequiredArgsConstructor`, replace them with normal getter methods and a normal constructor.
+4. In the copied class add a `public static` method named `selectedLayout` that takes a `Path` (the deploy folder) and returns the WPILib `Field` layout the rest of their file uses. Let it throw `IOException`.
+5. Create FieldConstantsProvider.java in the same folder, with exactly this content. It implements [FieldProvider.load, line 8](../src/main/java/frc/robot/field/FieldProvider.java#L8). [FieldGeometry.load, line 57](../src/main/java/frc/robot/field/FieldGeometry.java#L57) finds it automatically.
 
 ```java
 package frc.robot.field;
@@ -369,34 +623,102 @@ public final class FieldConstantsProvider implements FieldProvider {
 }
 ```
 
-6. Check [FieldGeometry.season, line 32](../src/main/java/frc/robot/field/FieldGeometry.java#L32) receives dimensions and tags together. Today the fallback reads [navgrid](../src/main/deploy/pathplanner/navgrid.json), then 16.54 by 8.07 m. Regenerate the grid. Resolve any difference over 1 cm. The fallback test explicitly selects an absent provider.
-7. Follow [Field geometry validation](../VALIDATION.md#field-geometry). Create src/test/resources/official-2027.json from an independent official layout. Remove Disabled above [FieldConstantsValidationTest.officialLayout, line 53](../src/test/java/frc/robot/field/FieldConstantsValidationTest.java#L53). Compare every tag and both dimensions. Check each used element against drawings to about 1 cm. Record discrepancies and revision.
-8. Upload the matching map to every Limelight. Replace the Elastic field image. Check alliance symmetry, paths, simulation expectations and replay. Regenerate source locations and run validation again.
+6. [FieldGeometry.season, line 32](../src/main/java/frc/robot/field/FieldGeometry.java#L32) takes the field size and tags from that layout. Regenerate the navgrid in the PathPlanner GUI. ✅ Check: `RealOutputs/Field/Source` in simulation names the new provider, and there is no field size warning.
+7. Check their file against the official field drawings. Follow [Field geometry validation](../VALIDATION.md#field-geometry): create src/test/resources/official-2027.json from the official layout, then delete the `@Disabled` line above [FieldConstantsValidationTest.officialLayout, line 53](../src/test/java/frc/robot/field/FieldConstantsValidationTest.java#L53). ✅ Check: that test passes.
+8. Upload the new map to every Limelight, update the Elastic field picture, check every path on both alliances, and run `.\validate.ps1`.
+
+## Part 14: Elastic dashboard setup
+
+1. In Elastic, save your current layout first.
+2. Press Ctrl+O and open [dashboard/elastic-layout.json](../dashboard/elastic-layout.json).
+3. Connect to team 7768 and open the **Pre-match** tab.
+4. ✅ Check: the field shows the robot and, when an auto is selected, its start spot. Positions use blue origin on both alliances.
+
+## Read one camera in AdvantageScope
+
+Expand `Vision` and then the camera name. `Connected` and `HeartbeatNanos` show the camera is talking. Under `RealOutputs/Vision` and the camera name:
+
+| Signal | How to use it |
+|---|---|
+| MountSource | `config` means the mount from the profile is used. `device` means the camera's own stored mount is used. |
+| Observation | The position this camera measured. Plot it next to `Drive/Pose`. |
+| CaptureSeconds, ArrivalSeconds, AgeSeconds | When the picture was taken, when it reached the robot, and the difference. |
+| Residual | How far the camera's position is from the robot's estimate, in X, Y and heading. Small is good. |
+| StdDev | How much the code trusted this frame. Infinity means that part was ignored. |
+| Result, Counts | Why the latest frame was used or rejected, and running totals for each reason. |
+| Frames, Reasons | Details for each frame when several arrive at once. |
+| Vision/Disagreement | How much two cameras disagree. If it stays large, a mount measurement is wrong. |
 
 ## Driver Station alerts
 
-Names, device IDs and exception details vary. Read the first specific message. Keep the robot disabled for wiring or configuration work. Alerts alone may leave motion available.
+Read the first specific message. Keep the robot disabled while fixing wiring or settings. A warning doesn't always stop the robot, so disable it yourself if it isn't safe.
 
 | Text or identifying phrase | Meaning and next action |
 |---|---|
-| Startup inhibited | Startup failed. Read the appended error. Check identity, file syntax, duplicate keys, ports, optional libraries and field data. Correct and restart. |
-| Missing driver joystick on port 0 / Xbox on port 0 / Port 0 needs a non-gamepad joystick | Center and restore the three-axis stick to USB 0. Verify DS type and axes. |
-| Port 1 needs an Xbox gamepad / Test controller ignored (match/FMS) | Correct swapped ports. Ignore is expected outside permitted modes. Check Utility selection, connection and opt-in only in the pit. |
-| Drive configuration incomplete / Drive communications / Drive read or output errors | Check named IDs, bus, termination, power, firmware and licensing. Wait for retries to clear before driving. |
-| REV module stopped, check CANcoder | Inspect that absolute encoder. Steering zeros on invalid angle. After the debounced stop allow half a second of good data to recover. |
-| module signal unavailable, estimating travel / Stale odometry | Wheel data is missing or old. Stop for unreliable motion. Check traffic and timestamps. |
-| Disconnected gyro, using kinematics as fallback | Wheel yaw can drift. Restore Pigeon power and traffic. Check heading after recovery. |
-| Device name plus fault / Example SPARK unavailable / Example motor output | Inspect the named signal in vendor tools. Check optional motor installation and bus. Review logged current, voltage and fault counts. |
-| PathPlanner is off / Cannot list autos / Skipping / Cannot start selected auto, holding | Check build flag, pinned jar, deployed files and event names. Fix the appended error and redeploy. Confirm selection or use Hold. |
-| Invalid navgrid field_size / Field size mismatch | Check layout variant, dimensions and deployed grid. Regenerate before trusting paths. |
-| Pose … / cameras … / Teleop started without a field pose | Informational state or missing absolute placement. Check heading and tape. Seek tags before precise motion. |
-| Pose set to / Pose unchanged. No pose for / Expected x,y,yawDegrees | Verify MANUAL, file start, alliance or preset spelling. Supply three finite blue values. |
-| Heading reset by button 8, waiting for vision | A disabled tap invalidated fresh vision. Verify heading and wait for confirmation or place manually. |
-| Vision frames arriving but no seed yet | Five seconds without a full agreement window. Hold still. Check cadence, timing, distance and agreement before adjusting the window. |
-| Check selected auto placement and heading / Placement error, holding / Placement error, limiting correction | Check tape, alliance and start. Hold stays stopped. Limited correction can still move. Disable for unsafe placement. |
-| uses device mount. Verify after moving. / Check calibration and mounts | Verify transforms on this chassis. Compare simultaneous observations and recalibrate. |
-| missing heartbeat for 2 s | Check camera power, network and exact name. |
-| connected but no valid disabled pose for 10 s | Check tag visibility, map, pipeline and frame rejection reasons. |
-| QuestNav disconnected or tracking lost | Check app, network, lighting and tracking. Confirm reset acknowledgement and residuals after recovery. |
+| Startup inhibited | The code refused to start. Read the rest of the message. Usual causes: wrong controller ID, a duplicate or misspelled setting, a bad port name. Fix the profile, send it, restart. |
+| Missing driver joystick on port 0 / Xbox on port 0 / Port 0 needs a non-gamepad joystick | Put the joystick in USB slot 0. |
+| Port 1 needs an Xbox gamepad / Test controller ignored (match/FMS) | Put the Xbox controller in slot 1. "Ignored" is normal outside Test controls. |
+| Drive configuration incomplete / Drive communications / Drive read or output errors | Check the named device ID, bus, power, termination, firmware and license. The code keeps retrying. Wait for it to clear before driving. |
+| REV module stopped, check CANcoder | TEST only. That corner's angle sensor failed, so the corner stopped itself. Check the CANcoder and its cable. |
+| module signal unavailable, estimating travel / Stale odometry | Wheel data is missing or late. Check CAN traffic. |
+| Disconnected gyro, using kinematics as fallback | The Pigeon dropped out. Check its power and cable. Recheck heading afterward. |
+| Device name plus fault / Example SPARK unavailable / Example motor output | Look at that device in its vendor tool. |
+| PathPlanner is off / Cannot list autos / Skipping / Cannot start selected auto, holding | A path or auto file failed to load. Read the message, fix the file, redeploy. |
+| Invalid navgrid field_size / Field size mismatch | The field files disagree. See Part 13. |
+| Pose … / cameras … / Teleop started without a field pose | Information about where the pose came from. |
+| Pose set to / Pose unchanged. No pose for / Expected x,y,yawDegrees | A manual placement worked, or had no start spot, or had bad numbers. |
+| Heading reset by button 8, waiting for vision | Someone tapped button 8 while disabled. Wait for the cameras or place the robot by hand. |
+| Vision frames arriving but no seed yet | The cameras see something but don't agree yet. Hold still. If it stays, check the mounts. |
+| Check selected auto placement and heading / Placement error, holding / Placement error, limiting correction | The robot is far from the selected auto's start. Fix the placement. |
+| uses device mount. Verify after moving. / Check calibration and mounts | A camera mount may be wrong. Measure it again (Part 6.2). |
+| missing heartbeat for 2 s | Check that camera's power, network cable and name. |
+| connected but no valid disabled pose for 10 s | The camera sees no usable tags. Check the field map on the camera and the pipeline. |
+| QuestNav disconnected or tracking lost | Check the headset app, network and lighting. |
 
-For red readiness reasons use the [field card](FIELD_SETUP.md). Readiness advises the crew. Verify physical placement even when falling back automatically.
+For READY, CHECK and NOT_READY reasons see the [field setup card](FIELD_SETUP.md).
+
+## Code map
+
+Each link opens the source. [AGENTS.md](../AGENTS.md) explains which class owns what.
+
+| Class | What it does |
+|---|---|
+| [Main](../src/main/java/frc/robot/Main.java) | Starts the program. |
+| [Robot](../src/main/java/frc/robot/Robot.java) | Registers the OpModes, runs the main loop and turns outputs on and off. |
+| [RobotConfig](../src/main/java/frc/robot/RobotConfig.java) | Reads and checks the profile. |
+| [Controls](../src/main/java/frc/robot/Controls.java) | Reads both controllers and logs them. |
+| [DriverControls](../src/main/java/frc/robot/DriverControls.java) | Joystick driving and joystick buttons. |
+| [TestControls](../src/main/java/frc/robot/TestControls.java) | Xbox test buttons and their safety locks. |
+| [Dashboard](../src/main/java/frc/robot/Dashboard.java) | The Driver Station lines and Elastic values. |
+| [Readiness](../src/main/java/frc/robot/Readiness.java) | Decides READY, CHECK or NOT_READY and the MOVE numbers. |
+| [ReadyConfig](../src/main/java/frc/robot/ReadyConfig.java) | The READY limits. |
+| [Notices](../src/main/java/frc/robot/Notices.java) | Driver Station alerts. |
+| [Drive](../src/main/java/frc/robot/Drive.java) | The drivetrain: position tracking and wheel commands. |
+| [DriveIO](../src/main/java/frc/robot/DriveIO.java) | The boundary between drive code and hardware. |
+| [DriveIORev](../src/main/java/frc/robot/DriveIORev.java) | TEST robot hardware. |
+| [DriveIOCTRE](../src/main/java/frc/robot/DriveIOCTRE.java) | COMPETITION robot hardware. |
+| [DriveIOSim](../src/main/java/frc/robot/DriveIOSim.java) | Simulated drivetrain. |
+| [RecoveringDrive](../src/main/java/frc/robot/RecoveringDrive.java) | Retries hardware that failed to start. |
+| [Retry](../src/main/java/frc/robot/Retry.java) | Retry timing. |
+| [Sparks](../src/main/java/frc/robot/Sparks.java) | REV helper calls. |
+| [TunerConstants](../src/main/java/frc/robot/TunerConstants.java) | COMPETITION module IDs, offsets and gains. |
+| [FaultNames](../src/main/java/frc/robot/FaultNames.java) | Names for device faults. |
+| [ExampleMotor](../src/main/java/frc/robot/ExampleMotor.java) | Example of an optional mechanism. Copy it for a new mechanism. |
+| [PosePanel](../src/main/java/frc/robot/PosePanel.java) | Manual placement from the dashboard. |
+| [PoseSeeder](../src/main/java/frc/robot/PoseSeeder.java) | Decides where the starting position comes from. |
+| [Vision](../src/main/java/frc/robot/Vision.java) | Camera and QuestNav measurements. |
+| [VisionConfig](../src/main/java/frc/robot/VisionConfig.java) | Vision limits. |
+| [Disagreement](../src/main/java/frc/robot/Disagreement.java) | Compares two cameras. |
+| [QuestIO](../src/main/java/frc/robot/QuestIO.java) | Picks the QuestNav adapter. |
+| [QuestIOVendored](../src/questnav/java/frc/robot/QuestIOVendored.java) | Talks to the QuestNav library. |
+| [QuestSource](../src/main/java/frc/robot/QuestSource.java) | QuestNav alignment and tracking. |
+| [FieldGeometry](../src/main/java/frc/robot/field/FieldGeometry.java) | Field size, tags and alliance flipping. |
+| [FieldProvider](../src/main/java/frc/robot/field/FieldProvider.java) | Loads a field description. |
+| [AutoSource](../src/main/java/frc/robot/AutoSource.java) | Lists the autos, with or without PathPlanner. |
+| [Paths](../src/pathplanner/java/frc/robot/Paths.java) | Loads PathPlanner autos and named commands. |
+| [GraphController](../src/pathplanner/java/com/pathplanner/lib/path2/GraphController.java) | Our path-following controller. |
+| [Correction](../src/main/java/frc/robot/Correction.java) | Limits how hard autos correct. |
+| [Checkout](../src/main/java/frc/robot/Checkout.java) | The half-metre test drive. |
+| [Align](../src/main/java/frc/robot/Align.java) | Lines up on a target. |
+| [AlignConfig](../src/main/java/frc/robot/AlignConfig.java) | Line-up limits. |
+| [CompleteReplay](../src/main/java/frc/robot/CompleteReplay.java) | Log replay support. |
