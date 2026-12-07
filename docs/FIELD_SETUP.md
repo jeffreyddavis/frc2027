@@ -43,8 +43,9 @@ The Driver Station message area shows seven lines while the robot is disabled.
 | Yellow **CHECK** NO AUTO POSE | 00 Hold is selected, so the robot won't move during autonomous. | Nothing, if Hold is what the coach wants. |
 | Red **NOT_READY** no auto start pose | The selected auto has no start spot. | Pick a different auto, or pick 00 Hold. |
 | Red **NOT_READY** alliance unknown | The Driver Station doesn't know your alliance. | Check the station assignment with the field staff. |
+| Red **NOT_READY** FMS attached, no auto selected | The robot is on the field but no auto is picked. | Pick the auto in the Driver Station. |
 | Red **NOT_READY** drive configuration incomplete | Part of the drivetrain isn't responding. | Keep the robot disabled and get the pit lead. |
-| Plain **TELEOP** | No auto is selected, or Drive is selected. | Pick the auto in the Driver Station. |
+| Plain **TELEOP** | No auto is selected, or Drive or Test controls is selected. You only see this off the field. | Pick the auto in the Driver Station. |
 
 ### Using MOVE
 
@@ -66,8 +67,8 @@ Looking down at the robot from above:
 
 | Do this on the joystick | What happens | When to use it |
 |---|---|---|
-| **Hold button 8 for 2 full seconds** | The robot sets its position to the selected auto's start spot. POSE changes to MANUAL. The Driver Station shows "Pose set to …". | Only when the cameras can't see tags and you have lined the robot up carefully by hand. |
-| Tap button 8 (let go before 2 seconds) | Only resets which way the robot thinks it is facing. | Normally you don't need this. Be careful: an accidental tap is why you should re-read the Driver Station after touching the joystick. |
+| **Hold the button printed 8 for 2 full seconds** | The robot sets its position to the selected auto's start spot. POSE changes to MANUAL. The Driver Station shows "Pose set to …". | Only when the cameras can't see tags and you have lined the robot up carefully by hand. |
+| Tap the button printed 8 (let go before 2 seconds) | Resets which way the robot thinks it is facing. If that turns its heading by more than 10°, it also forgets the position from the cameras or from a hold. | Normally you don't need this. After an accidental tap, wait for POSE to say VISION again, or redo the 2-second hold. |
 
 If the cameras later see tags, they replace a manual position. That's fine.
 
