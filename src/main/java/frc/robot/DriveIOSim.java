@@ -39,6 +39,7 @@ final class DriveIOSim implements DriveIO {
       p[i] = new SwerveModulePosition(distance[i], wheels[i].angle);
     }
     in.measured = wheels;
+    // Integration ends at the logged loop time, already in monotonic seconds.
     in.samples(List.of(new Sample(now, new Rotation2d(yaw), p)));
     in.healthy = true;
     in.fault = "";

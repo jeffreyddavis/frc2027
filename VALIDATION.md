@@ -49,3 +49,25 @@ The original 22-21-56 vision log recorded a trajectory from (2, 2, 0°) to (2.5,
 * Compare Phoenix raw fault words and decoded labels against Tuner on the pinned firmware. Bit assignments remain provisional. Verify bus optimization, rates, retries, encoder recovery, steer limits and feedforward on both chassis. A fake exercises the stop mask and timing. Only a bench test can confirm motor behavior.
 * Confirm real DS selection, tag pipelines, calibration, capture timing, headset resets and replay from hardware. QuickBuf 1.4 warns about a deprecated JDK Unsafe method. The desktop Quest client test passed.
 * Inspect the first deployment and retire stale autos. Keep machine IDs, local profiles and logs outside the public repository.
+
+## Clock audit
+
+In [alpha-8](https://github.com/wpilibsuite/allwpilib/tree/v2027.0.0-alpha-8),
+Timer.getMonotonicTimestamp divides RobotController.getMonotonicTime by 1e9.
+Systemcore HAL_GetMonotonicTime calls wpi::util::NowDefault (steady_clock ns).
+ntcore Now uses wpi::util::Now, defaulting to that same clock.
+TimestampedDoubleArray.timestamp is local ns. serverTime is separate.
+AdvantageKit records the same monotonic source and restores loop timestamps on replay.
+No epoch adjustment is needed in this configuration. Phoenix subtracts mean valid
+signal latency in seconds. REV and simulation timestamp the loop endpoint.
+
+The [Limelight NT contract](https://docs.limelightvision.io/docs/docs-limelight/apis/complete-networktables-api)
+puts total capture plus pipeline ms at blue botpose index 6. Subtract it once
+from local publication time. ArrivalSeconds is the polling loop, AgeSeconds is
+arrival minus capture before queue hold. QuestNav 172dc43 FrameDataProto converts
+server_timestamp ns to seconds. The robot must host NT. Older apps without
+capture timestamps fall back to NT server receipt time and lose latency accuracy.
+
+ClockTest checks units with synthetic values. Verify actual firmware, NT sync,
+transport jitter, Phoenix sample ages and Quest capture vs receipt on both robots.
+Compare capture and arrival during motion before trusting field accuracy.

@@ -21,6 +21,11 @@ import org.wpilib.units.measure.*;
  * keeps gyro, wheel positions and latency-corrected time atomic.
  */
 final class DriveIOCTRE implements DriveIO {
+  // Same HAL epoch as Logger. Phoenix supplies elapsed seconds, independent of device epoch.
+  static double sampleTime(double monotonic, double meanLatency) {
+    return monotonic - meanLatency;
+  }
+
   private final CANBus bus;
   private final Pigeon2 gyro;
   private final StatusSignal<Angle> yaw;
@@ -196,12 +201,13 @@ final class DriveIOCTRE implements DriveIO {
           }
           int mask = valid(yaw) ? 16 : 0;
           double time =
-              Timer.getMonotonicTimestamp()
-                  - fast.stream()
+              sampleTime(
+                  Timer.getMonotonicTimestamp(),
+                  fast.stream()
                       .filter(DriveIOCTRE::valid)
                       .mapToDouble(x -> x.getTimestamp().getLatency())
                       .average()
-                      .orElse(0);
+                      .orElse(0));
           var p = new SwerveModulePosition[4];
           for (int i = 0; i < 4; i++) {
             var w = wheels[i];

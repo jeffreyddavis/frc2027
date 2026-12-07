@@ -16,6 +16,11 @@ import org.wpilib.system.RobotController;
 
 /** Test robot. CANcoder magnet calibration and steering SPARK settings live on the devices. */
 final class DriveIORev implements DriveIO {
+  // REV has no synchronized batch timestamp. Use logged loop seconds unchanged.
+  static Sample loopSample(double now, Rotation2d yaw, SwerveModulePosition[] p, int mask) {
+    return new Sample(now, yaw, p, mask);
+  }
+
   record IDs(int drive, int turn, int absolute, int sign) {}
 
   static final IDs[] IDS = {
@@ -159,7 +164,7 @@ final class DriveIORev implements DriveIO {
     in.faults = faults.toArray(String[]::new);
     in.samples(
         List.of(
-            new Sample(
+            loopSample(
                 now,
                 (mask & 16) == 0 ? Rotation2d.ZERO : Rotation2d.fromDegrees(yaw.getValueAsDouble()),
                 p,

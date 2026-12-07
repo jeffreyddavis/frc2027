@@ -45,6 +45,7 @@ final class QuestSource {
           in.tracking = quest.isTracking();
           var frames =
               Arrays.stream(quest.getAllUnreadPoseFrames()).filter(f -> f.isTracking()).toList();
+          // FrameDataProto already converts NT server ns to seconds. The robot hosts NT.
           in.times = frames.stream().mapToDouble(f -> f.dataTimestamp()).toArray();
           in.poses =
               frames.stream().map(f -> toRobot(f.questPose3d(), mount)).toArray(Pose2d[]::new);

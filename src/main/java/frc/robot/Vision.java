@@ -9,7 +9,12 @@ final class Vision implements AutoCloseable {
   record Measurement(double time, Pose2d pose, double xy, double theta) {}
 
   record Frame(
-      String key, Measurement m, boolean absolute, boolean trusted, boolean capturedDisabled) {}
+      String key,
+      Measurement m,
+      boolean absolute,
+      boolean trusted,
+      boolean capturedDisabled,
+      double arrival) {}
 
   @AutoLog
   public static class CameraInputs {
@@ -38,7 +43,8 @@ final class Vision implements AutoCloseable {
       boolean mt2) {
     if (a.length < 11 || Arrays.stream(a).anyMatch(v -> !Double.isFinite(v)))
       return Optional.empty();
-    double t = stamp * 1e-9 - a[6] * .001;
+    // Local NT publication ns minus total capture + pipeline ms, exactly once.
+    double t = Robot.seconds(stamp) - a[6] * .001;
     int tags = (int) a[7];
     if (stamp <= 0
         || a[6] < 0
@@ -218,7 +224,7 @@ final class Vision implements AutoCloseable {
         seen.get(stream).removeIf(stamp -> stamp * 1e-9 < now - 1.1);
         reported |= !mt2;
         boolean trusted = !mt2 && (a[7] >= 2 || (a[9] < 2 && a[17] <= .15));
-        pending.add(new Frame(key, m.get(), !mt2, trusted, disabled));
+        pending.add(new Frame(key, m.get(), !mt2, trusted, disabled, now));
       }
       Notices.warning(
           "NoPose-" + config.name(),
@@ -281,7 +287,7 @@ final class Vision implements AutoCloseable {
           disabled,
           m -> {
             if (m.time() >= now - 1 && m.time() <= now + .02)
-              pending.add(new Frame("Quest", m, false, false, false));
+              pending.add(new Frame("Quest", m, false, false, false, now));
           });
     while (!pending.isEmpty() && pending.peek().m.time() <= now - .06) {
       Frame f = pending.remove();
@@ -295,6 +301,8 @@ final class Vision implements AutoCloseable {
               && PoseSeeder.agree(other.getValue().pose(), m.pose(), .2, 5)) trusted = true;
         recent.put(f.key, m);
       }
+      Logger.recordOutput(f.key + "/ArrivalSeconds", f.arrival);
+      Logger.recordOutput(f.key + "/AgeSeconds", f.arrival - m.time());
       Logger.recordOutput(f.key + "/CaptureSeconds", m.time());
       Logger.recordOutput(f.key + "/Observation", m.pose());
       Logger.recordOutput(f.key + "/StdDev", new double[] {m.xy(), m.xy(), m.theta()});

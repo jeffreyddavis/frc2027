@@ -34,6 +34,11 @@ public final class Robot extends LoggedOpModeRobot {
   private double now, previous;
   private AutoSource.Auto selected;
 
+  // AK captures HAL monotonic nanoseconds once per loop, including the recorded replay loop.
+  static double seconds(long nanos) {
+    return nanos * 1e-9;
+  }
+
   private boolean red() {
     return driver.red;
   }
@@ -180,7 +185,7 @@ public final class Robot extends LoggedOpModeRobot {
     Logger.recordOutput("Configuration/Error", failure);
     if (!failure.isEmpty()) return;
     Logger.processInputs("Setup", setup);
-    now = Logger.getTimestamp() * 1e-9;
+    now = seconds(Logger.getTimestamp());
     boolean enabled = RobotState.isEnabled() && RobotState.isDSAttached();
     try {
       drive.read(now);
