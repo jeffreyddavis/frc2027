@@ -1,0 +1,202 @@
+{
+  "version": 1.0,
+  "grid_size": 96,
+  "tabs": [
+    {
+      "name": "Pre-match",
+      "grid_layout": {
+        "layouts": [],
+        "containers": [
+          {
+            "title": "Selected auto",
+            "type": "Text Display",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 480.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/SelectedAuto",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Readiness",
+            "type": "Text Display",
+            "x": 480.0,
+            "y": 0.0,
+            "width": 192.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/Level",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Reason",
+            "type": "Text Display",
+            "x": 672.0,
+            "y": 0.0,
+            "width": 576.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/Reason",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Alliance",
+            "type": "Text Display",
+            "x": 0.0,
+            "y": 96.0,
+            "width": 192.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/Alliance",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Pose source",
+            "type": "Text Display",
+            "x": 192.0,
+            "y": 96.0,
+            "width": 288.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/SeedState",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Forward (m)",
+            "type": "Text Display",
+            "x": 0.0,
+            "y": 192.0,
+            "width": 240.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/MoveForwardMeters",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Left (m)",
+            "type": "Text Display",
+            "x": 240.0,
+            "y": 192.0,
+            "width": 240.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/MoveLeftMeters",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Distance (m)",
+            "type": "Text Display",
+            "x": 0.0,
+            "y": 288.0,
+            "width": 240.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/ErrorToStartMeters",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Heading error (deg)",
+            "type": "Text Display",
+            "x": 240.0,
+            "y": 288.0,
+            "width": 240.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/HeadingErrorDeg",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Fix age (s)",
+            "type": "Text Display",
+            "x": 0.0,
+            "y": 384.0,
+            "width": 192.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/FixAgeSec",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Last tags",
+            "type": "Text Display",
+            "x": 192.0,
+            "y": 384.0,
+            "width": 144.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/TagCount",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Cameras",
+            "type": "Text Display",
+            "x": 336.0,
+            "y": 384.0,
+            "width": 144.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/CameraCount",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Quest connected",
+            "type": "Text Display",
+            "x": 0.0,
+            "y": 480.0,
+            "width": 480.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/Quest",
+              "period": 0.1,
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Blue origin   /   robot and selected start",
+            "type": "Field",
+            "x": 480.0,
+            "y": 96.0,
+            "width": 768.0,
+            "height": 480.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/Field",
+              "period": 0.1,
+              "field_game": "Rebuilt",
+              "coordinate_system": "wall_blue",
+              "robot_width": 0.85,
+              "robot_length": 0.85,
+              "show_other_objects": true,
+              "show_trajectories": false,
+              "field_rotation": 0.0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

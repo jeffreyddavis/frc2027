@@ -5,8 +5,46 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.*;
 import org.wpilib.math.geometry.*;
 import org.wpilib.math.kinematics.*;
+import org.wpilib.simulation.DriverStationSim;
 
 class AlignTest {
+  @Test
+  void schedulerGatesNextOnSuccessOnly() throws Exception {
+    DriverStationSim.setDsAttached(true);
+    DriverStationSim.setEnabled(true);
+    DriverStationSim.notifyNewData();
+    try {
+      for (var expected :
+          new Align.Outcome[] {
+            Align.Outcome.SUCCESS, Align.Outcome.TIMEOUT, Align.Outcome.INTERRUPTED
+          }) {
+        var scheduler = org.wpilib.command3.Scheduler.createIndependentScheduler();
+        var c = RobotTest.sim();
+        try (var d = new Drive(c, new MigrationTest.Fake())) {
+          var goal = new Pose2d(expected == Align.Outcome.SUCCESS ? 0 : 2, 0, Rotation2d.ZERO);
+          var align = Align.toPose(d, () -> goal, c.align());
+          var ran = new boolean[1];
+          var next = org.wpilib.command3.Command.noRequirements(co -> ran[0] = true).named("test");
+          d.read(1);
+          scheduler.schedule(Align.thenIfAligned(align, next));
+          for (int i = 1; i <= 115; i++) {
+            d.read(1 + .02 * i);
+            scheduler.run();
+            if (i == 3 && expected == Align.Outcome.INTERRUPTED) scheduler.cancel(align);
+          }
+          assertEquals(expected, align.outcome().orElseThrow());
+          assertEquals(expected == Align.Outcome.SUCCESS, ran[0]);
+          assertTrue(scheduler.getRunningCommandsFor(d).isEmpty());
+          scheduler.cancelAll();
+        }
+      }
+    } finally {
+      DriverStationSim.setEnabled(false);
+      DriverStationSim.setDsAttached(false);
+      DriverStationSim.notifyNewData();
+    }
+  }
+
   @BeforeAll
   static void init() {
     assertTrue(org.wpilib.hardware.hal.HAL.initialize());

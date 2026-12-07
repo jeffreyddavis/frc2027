@@ -134,3 +134,22 @@ Verify field length, width, origin and rotational symmetry. Open the matching
 GUI field, regenerate navgrid.json, inspect every path on both alliances and
 repeat validation with updated expectations. The supplied grid checks dimensions
 only. It has no obstacles and is unsuitable for obstacle avoidance.
+
+## Pre-match checklist
+
+1. In the DS OpMode dropdown select the auto while disabled. Verify the alliance,
+   name, drive status and actual placement. Hold has no start. Readiness is advisory.
+2. Check pose source, age, last accepted tag count, connected cameras and Quest.
+   READY requires current disabled vision and placement within tolerance. CHECK
+   calls for a manual check. NOT_READY identifies missing prerequisites. Resolve
+   unexpected warnings before enabling.
+3. MOVE is the translation to start in the driver's view. Positive forward goes
+   away from your wall. Positive left goes to your left. ERROR heading is estimate
+   minus target. With no fix, verify placement physically before using fallback.
+4. Optional Elastic display. Save your layout first. Use Ctrl+O to import
+   [elastic-layout.json](dashboard/elastic-layout.json), connect to team 7768 and
+   select Pre-match. The Field widget reads Pose2d Robot and Pose2d[] Start under
+   /AdvantageKit/RealOutputs/Dashboard/Field. Empty Start means no target.
+   Keep Blue Wall coordinates. Rebuilt is a provisional background and widget
+   dimensions are illustrative. Check the field and bumper sizes on the actual robots.
+   Use the DS for selection. The dashboard also works without planner files.

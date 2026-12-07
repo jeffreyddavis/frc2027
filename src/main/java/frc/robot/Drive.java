@@ -67,6 +67,10 @@ final class Drive implements Mechanism, AutoCloseable {
     estimator = new SwerveDrivePoseEstimator(k, integrated, positions, c.startPose());
   }
 
+  String incomplete() {
+    return inputs.incomplete;
+  }
+
   Pose2d simTruth() {
     return io instanceof DriveIOSim sim ? sim.truth : new Pose2d();
   }

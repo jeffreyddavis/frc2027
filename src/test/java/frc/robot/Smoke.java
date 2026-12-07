@@ -29,27 +29,63 @@ public final class Smoke {
                           && java.util.Arrays.stream(options)
                               .anyMatch(o -> o.name.equals("Test - Forward 0.5m")))
                         throw new AssertionError("Planner still loaded");
+                      boolean align = Boolean.parseBoolean(System.getenv("FRC_ALIGN_DEMO"));
+                      if (align) {
+                        long file =
+                            java.util.Arrays.stream(options)
+                                .filter(o -> o.name.equals("Test - Forward 0.5m"))
+                                .findFirst()
+                                .orElseThrow()
+                                .id;
+                        var panel =
+                            org.wpilib.networktables.NetworkTableInstance.getDefault()
+                                .getTable("Tunables")
+                                .getSubTable("Pose");
+                        try (var preset = panel.getStringTopic("Preset").publish();
+                            var manual = panel.getDoubleArrayTopic("Manual").publish();
+                            var apply = panel.getBooleanTopic("ApplyManual").publish()) {
+                          for (int i = 0; i < 170; i++) {
+                            DriverStationSim.setDsAttached(true);
+                            DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
+                            DriverStationSim.setOpMode(i >= 10 && i < 20 ? 0 : file);
+                            DriverStationSim.setEnabled(false);
+                            DriverStationSim.setJoystickAxesAvailable(0, 7);
+                            DriverStationSim.setJoystickButtonsMaximumIndex(0, 8);
+                            DriverStationSim.setJoystickButtonsAvailable(0, 0x1ff);
+                            DriverStationSim.setJoystickButton(0, 8, i >= 40 && i < 155);
+                            if (i == 22) preset.set("Side");
+                            if (i == 30) {
+                              manual.set(new double[] {3, 3, 0});
+                              apply.set(true);
+                            }
+                            DriverStationDataJNI.notifyNewData();
+                            Thread.sleep(20);
+                          }
+                        }
+                      }
                       for (String name :
-                          off
-                              ? new String[] {"00 Hold", AutoSource.RELATIVE}
-                              : Boolean.parseBoolean(System.getenv("FRC_REPEAT_AUTO"))
-                                  ? new String[] {
-                                    "Test - Forward 0.5m",
-                                    "Test - Forward 0.5m",
-                                    AutoSource.RELATIVE
-                                  }
-                                  : new String[] {"Test - Forward 0.5m", AutoSource.RELATIVE}) {
+                          align
+                              ? new String[] {Align.DEMO}
+                              : off
+                                  ? new String[] {"00 Hold", AutoSource.RELATIVE}
+                                  : Boolean.parseBoolean(System.getenv("FRC_REPEAT_AUTO"))
+                                      ? new String[] {
+                                        "Test - Forward 0.5m",
+                                        "Test - Forward 0.5m",
+                                        AutoSource.RELATIVE
+                                      }
+                                      : new String[] {"Test - Forward 0.5m", AutoSource.RELATIVE}) {
                         long id =
                             java.util.Arrays.stream(options)
                                 .filter(o -> o.name.equals(name))
                                 .findFirst()
                                 .orElseThrow()
                                 .id;
-                        for (int i = 0; i < 230; i++) {
+                        for (int i = 0; i < (align ? 320 : 230); i++) {
                           DriverStationSim.setDsAttached(true);
                           DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
                           DriverStationSim.setOpMode(id);
-                          DriverStationSim.setEnabled(i >= 40 && i < 210);
+                          DriverStationSim.setEnabled(i >= 40 && i < (align ? 300 : 210));
                           DriverStationDataJNI.notifyNewData();
                           Thread.sleep(20);
                         }

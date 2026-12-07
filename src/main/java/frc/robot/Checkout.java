@@ -29,6 +29,8 @@ final class Checkout {
                   var goal = start.interpolate(end, 2 * distance);
                   d.track(goal);
                   var error = goal.getTranslation().minus(d.pose().getTranslation());
+                  double feedX = speed * start.getRotation().getCos(),
+                      feedY = speed * start.getRotation().getSin();
                   var correction =
                       d.feedback.apply(
                           d.config,
@@ -37,9 +39,10 @@ final class Checkout {
                               5 * error.getX(),
                               5 * error.getY(),
                               Math.clamp(
-                                  5 * goal.getRotation().minus(d.heading()).getRadians(), -1, 1)));
-                  double vx = speed * start.getRotation().getCos() + correction.vx,
-                      vy = speed * start.getRotation().getSin() + correction.vy;
+                                  5 * goal.getRotation().minus(d.heading()).getRadians(), -1, 1)),
+                          feedX,
+                          feedY);
+                  double vx = feedX + correction.vx, vy = feedY + correction.vy;
                   double scale = 1 / Math.max(1, Math.hypot(vx, vy) / .5);
                   var v = new ChassisVelocities(vx * scale, vy * scale, correction.omega);
                   d.path(v.toRobotRelative(d.heading()), new double[4]);

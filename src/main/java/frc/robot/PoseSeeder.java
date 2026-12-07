@@ -138,7 +138,7 @@ final class PoseSeeder {
     teleopUnseeded = state == State.UNSEEDED;
   }
 
-  void report(Drive drive, double now, int cameras, Pose2d start, boolean disabled) {
+  void report(Drive drive, double age, int cameras, Readiness.Placement e, boolean disabled) {
     if (disabled) {
       limited = false;
       held = false;
@@ -147,31 +147,23 @@ final class PoseSeeder {
     }
     Logger.recordOutput("Pose/CorrectionLimited", limited);
     Logger.recordOutput("Pose/AutoHeld", held);
-    Logger.recordOutput(
-        "Pose/DistanceToAutoStart",
-        start == null ? -1 : drive.pose().getTranslation().getDistance(start.getTranslation()));
-    Logger.recordOutput(
-        "Pose/HeadingErrorDegrees",
-        start == null ? 0 : drive.heading().minus(start.getRotation()).getDegrees());
+    Logger.recordOutput("Pose/DistanceToAutoStart", e.metres());
+    Logger.recordOutput("Pose/HeadingErrorDegrees", e.degrees());
     Notices.warning(
         "Placement",
         "Check selected auto placement and heading",
-        disabled && start != null && outside(drive, start));
+        disabled
+            && e.metres() >= 0
+            && (e.metres() > drive.config.placement().metres()
+                || Math.abs(e.degrees()) > drive.config.placement().degrees()));
     Logger.recordOutput("Pose/FreshVision", fresh);
     Logger.recordOutput("Pose/SeedState", state.name());
-    Logger.recordOutput(
-        "Pose/LastFixAge", Double.isFinite(lastFix) ? Math.max(0, now - lastFix) : -1);
+    Logger.recordOutput("Pose/LastFixAge", age);
     Logger.recordOutput("Pose/CameraCount", cameras);
-    Logger.recordOutput("Pose/HasAutoStart", start != null);
+    Logger.recordOutput("Pose/HasAutoStart", e.metres() >= 0);
     Logger.recordOutput(
         "Pose/ErrorToAutoStart",
-        start == null
-            ? new double[0]
-            : new double[] {
-              drive.pose().getX() - start.getX(),
-              drive.pose().getY() - start.getY(),
-              drive.heading().minus(start.getRotation()).getDegrees()
-            });
+        e.metres() < 0 ? new double[0] : new double[] {e.dx(), e.dy(), e.degrees()});
     Notices.show("Seed", "Pose " + state + " / cameras " + cameras, disabled, Alert.Level.LOW);
     Notices.show(
         "Unseeded",

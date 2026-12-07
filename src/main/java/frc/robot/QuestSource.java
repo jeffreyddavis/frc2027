@@ -16,7 +16,7 @@ final class QuestSource {
     public Pose2d[] poses = {};
   }
 
-  private final QuestInputsAutoLogged in = new QuestInputsAutoLogged();
+  final QuestInputsAutoLogged in = new QuestInputsAutoLogged();
 
   @AutoLog
   public static class PushInputs {

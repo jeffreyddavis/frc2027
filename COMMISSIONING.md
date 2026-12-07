@@ -97,3 +97,17 @@ coordinates and pulse ApplyManual. Writing a configured name to Preset applies i
 immediately. Actions clear after polling and are ignored while enabled. MANUAL,
 including explicit boot startPose, lasts through this enable for fallback selection.
 Trusted vision can supersede it. A later auto without fresh placement uses its start.
+
+## Pre-match checklist
+
+* Select, deselect and reselect an auto while disabled. Confirm the DS changes
+  without enabling. Verify Hold, no selection and unknown alliance. Check the
+  colored readiness line and verify each incomplete drive device by name.
+* Compare error and MOVE against measured offsets on blue and red. Confirm fix
+  age, last tag count, camera count, Quest and manual state. With no sensors
+  expect CHECK and verify the physical start. Confirm the configured placement guard.
+* In Elastic back up the current layout and import dashboard/elastic-layout.json
+  with Ctrl+O. Check Robot and Start against the blue-origin display. Verify Start
+  disappears on Hold. Set the correct field image and robot dimensions.
+* On enable verify the short mode, pose, warnings and alignment display. Review
+  the recorded selection and placement after replay.

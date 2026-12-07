@@ -365,6 +365,10 @@ final class Vision implements AutoCloseable {
     if (calibration != null) calibration.setDefault(false);
   }
 
+  boolean questConnected() {
+    return quest != null && quest.connected();
+  }
+
   int connected() {
     return (int) cameras.stream().filter(c -> c.in.connected).count();
   }
@@ -390,7 +394,7 @@ final class Vision implements AutoCloseable {
           now,
           disabled,
           (m, absolute) ->
-              pending.add(new Frame("Quest", m, absolute, absolute, disabled, now, 0, false)));
+              queueQuest(new Frame("Quest", m, absolute, absolute, disabled, now, 0, false)));
     while (!pending.isEmpty()) {
       var first = pending.peek();
       if (first.m.time > now - limits.visionHold()) break;
@@ -484,6 +488,7 @@ final class Vision implements AutoCloseable {
   private final Map<String, Disagreement> pairs = new HashMap<>();
 
   private boolean compare(Frame f, boolean disabled, double now) {
+    Frame source = f;
     boolean trust = f.trusted;
     for (var e : recent.entrySet()) {
       if (e.getKey().equals(f.key)) continue;
@@ -498,6 +503,12 @@ final class Vision implements AutoCloseable {
     }
     recent.put(f.key, f.m);
     return trust;
+  }
+
+  private void queueQuest(Frame f) {
+    if (!Double.isFinite(f.m.time)) finish(f, Reason.INVALID, new double[0]);
+    else if (f.m.time > f.arrival + limits.visionFuture()) finish(f, Reason.FUTURE, new double[0]);
+    else pending.add(f);
   }
 
   private void process(Frame f, Drive drive, double now, boolean disabled) {
@@ -517,6 +528,7 @@ final class Vision implements AutoCloseable {
       finish(f, Reason.FILTERED, new double[0]);
       return;
     }
+    Frame source = f;
     boolean trust = f.trusted;
     Measurement m = f.m;
     if (f.key.equals("Quest")) {
@@ -539,7 +551,6 @@ final class Vision implements AutoCloseable {
         history.add(f);
         if (other != null) {
           pending.remove(other);
-          finish(other, Reason.PAIRED, new double[0]);
         }
       }
       Frame primary = f.mt2 ? other : f, secondary = f.mt2 ? f : other;
@@ -563,11 +574,25 @@ final class Vision implements AutoCloseable {
         if (trust && drive.outsideGate(m) && drive.outsideGate(primary.m)) m = primary.m;
         else trust = false;
       }
+      if (other != null) {
+        // Charge the fusion to the stream supplying translation, preserving its capture and
+        // arrival.
+        source = m == primary.m ? primary : secondary;
+        finish(source == f ? other : f, Reason.PAIRED, new double[0]);
+      }
       m = weight(m, drive.spinAt(m.time), now - m.time, limits);
     }
     var result = drive.addVision(m, disabled, trust, f.absolute);
     finish(
-        new Frame(f.key, m, f.absolute, trust, f.capturedDisabled, f.arrival, f.tags, f.mt2),
+        new Frame(
+            source.key,
+            m,
+            source.absolute,
+            trust,
+            source.capturedDisabled,
+            source.arrival,
+            source.tags,
+            source.mt2),
         result,
         drive.residual);
   }

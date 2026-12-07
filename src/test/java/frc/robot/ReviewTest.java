@@ -58,6 +58,13 @@ class ReviewTest {
       assertTrue(q.ready(1.25, old, -1));
       q.align(d, 2, true, true, p -> {});
       assertTrue(q.ready(2.01, new Pose2d(), -1));
+      q.in.epoch = 7;
+      q.align(d, 3, true, true, p -> {});
+      assertFalse(q.ready(3.01, old, 7));
+      assertTrue(q.ready(3.02, old, 8));
+      assertTrue(q.aligned(d));
+      d.resetPose(new Pose2d());
+      assertFalse(q.aligned(d));
     }
   }
 

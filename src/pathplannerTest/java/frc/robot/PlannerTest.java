@@ -12,6 +12,11 @@ import org.wpilib.math.geometry.*;
 import org.wpilib.math.kinematics.*;
 
 class PlannerTest {
+  @Test
+  void emptyAutos(@org.junit.jupiter.api.io.TempDir Path dir) {
+    assertTrue(Paths.discover(dir).isEmpty());
+  }
+
   @BeforeAll
   static void init() {
     assertTrue(HAL.initialize());

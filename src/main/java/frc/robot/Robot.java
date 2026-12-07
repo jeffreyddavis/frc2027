@@ -20,7 +20,7 @@ public final class Robot extends LoggedOpModeRobot {
 
   @AutoLog
   public static class DriverInputs {
-    public boolean connected, red, reset;
+    public boolean connected, red, reset, known;
     public double forward, left, twist;
   }
 
@@ -32,7 +32,8 @@ public final class Robot extends LoggedOpModeRobot {
   private Vision vision;
   private ExampleMotor motor;
   private double now, previous;
-  private AutoSource.Auto selected;
+  private final Dashboard dashboard = new Dashboard();
+  private org.wpilib.math.geometry.Pose2d start;
 
   // AK captures HAL monotonic nanoseconds once per loop, including the recorded replay loop.
   static double seconds(long nanos) {
@@ -111,29 +112,27 @@ public final class Robot extends LoggedOpModeRobot {
     motor = new ExampleMotor(config, replay);
     vision = new Vision(config, replay);
     panel = new PosePanel(replay);
-    addOpMode(RobotMode.TELEOPERATED, "Drive", () -> mode("Drive", null, this::manual, true));
-    addOpMode(RobotMode.AUTONOMOUS, "00 Hold", () -> mode("00 Hold", null, drive::idle, false));
+    addOpMode(RobotMode.TELEOPERATED, "Drive", () -> mode("Drive", this::manual, true));
+    addOpMode(RobotMode.AUTONOMOUS, "00 Hold", () -> mode("00 Hold", drive::idle, false));
     var source = AutoSource.open(drive, this::red);
-    for (var auto : source.autos())
-      addOpMode(
-          RobotMode.AUTONOMOUS, auto.name(), () -> mode(auto.name(), auto, auto::command, false));
+    for (var auto : source.autos()) {
+      dashboard.autos.put(auto.name(), auto);
+      addOpMode(RobotMode.AUTONOMOUS, auto.name(), () -> mode(auto.name(), auto::command, false));
+    }
     if (config.testAuto())
       addOpMode(
           RobotMode.AUTONOMOUS,
           AutoSource.RELATIVE,
-          () -> mode(AutoSource.RELATIVE, null, () -> Checkout.follow(drive), false));
+          () -> mode(AutoSource.RELATIVE, () -> Checkout.follow(drive), false));
     if (config.testAuto())
       addOpMode(
-          RobotMode.AUTONOMOUS,
-          Align.DEMO,
-          () -> mode(Align.DEMO, null, () -> Align.demo(drive), false));
+          RobotMode.AUTONOMOUS, Align.DEMO, () -> mode(Align.DEMO, () -> Align.demo(drive), false));
     publishOpModes();
   }
 
-  private OpMode mode(
-      String name, AutoSource.Auto auto, Supplier<Command> factory, boolean teleop) {
+  private OpMode mode(String name, Supplier<Command> factory, boolean teleop) {
     selectedName = name;
-    selected = auto;
+
     return new OpMode() {
       private Command command;
 
@@ -145,7 +144,7 @@ public final class Robot extends LoggedOpModeRobot {
       private void begin() {
         boolean run = true;
         if (teleop) drive.seed.teleop();
-        else run = drive.seed.autoStart(drive, auto == null ? null : auto.start(red()));
+        else run = drive.seed.autoStart(drive, start);
         try {
           command = run ? factory.get() : drive.idle();
           Notices.warning("AutoLoad", "Auto loaded", false);
@@ -158,7 +157,6 @@ public final class Robot extends LoggedOpModeRobot {
 
       public void close() {
         selectedName = "";
-        selected = null;
       }
 
       public void end() {
@@ -191,6 +189,7 @@ public final class Robot extends LoggedOpModeRobot {
           stick.isConnected()
               && stick.getAxesMaximumIndex() >= 2
               && (stick.getAxesAvailable() & 7) == 7;
+      driver.known = MatchState.getAlliance().isPresent();
       driver.red = MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
       driver.reset =
           driver.connected && stick.getButtonsMaximumIndex() >= 8 && stick.getRawButton(8);
@@ -204,13 +203,17 @@ public final class Robot extends LoggedOpModeRobot {
   @Override
   public void robotPeriodic() {
     Logger.recordOutput("Configuration/Error", failure);
-    if (!failure.isEmpty()) return;
+    if (!failure.isEmpty()) {
+      Dashboard.failure(failure, replay);
+      return;
+    }
     Logger.processInputs("Setup", setup);
     now = seconds(Logger.getTimestamp());
     boolean enabled = RobotState.isEnabled() && RobotState.isDSAttached();
     try {
       drive.read(now);
       controls();
+      start = dashboard.read(selectedName, replay, driver.red);
       if (enabled && pendingStart != null) {
         var begin = pendingStart;
         pendingStart = null;
@@ -222,18 +225,12 @@ public final class Robot extends LoggedOpModeRobot {
           RobotState.isDisabled(),
           driver.reset,
           driver.red,
-          selectedName,
-          selected == null ? null : selected.start(driver.red));
+          dashboard.in.selectedAuto,
+          start);
       vision.update(drive, now, !enabled);
-      Logger.recordOutput("Pose/SelectedAuto", selected == null ? "" : selected.name());
-      drive.seed.report(
-          drive,
-          now,
-          vision.connected(),
-          selected == null ? null : selected.start(driver.red),
-          !enabled);
       motor.read();
       scheduler.run();
+      dashboard.report(drive, vision, start, driver.known, driver.red, !enabled, replay);
       drive.commit(enabled, now - previous);
       motor.commit(enabled && now > previous && now - previous <= 0.1);
       previous = now;

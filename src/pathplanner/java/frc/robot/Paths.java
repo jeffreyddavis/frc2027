@@ -140,14 +140,17 @@ final class Paths implements AutoSource {
   }
 
   static List<Auto> discover() {
+    return discover(root().resolve("autos"));
+  }
+
+  static List<Auto> discover(Path dir) {
     List<Auto> autos = new ArrayList<>();
-    var dir = root().resolve("autos");
     try (var files = Files.walk(dir)) {
       for (var file : files.filter(f -> f.toString().endsWith(".auto")).sorted().toList()) {
         String name =
             dir.relativize(file).toString().replace('\\', '/').replaceFirst("\\.auto$", "");
         try {
-          if (name.equals("00 Hold") || name.equals(RELATIVE))
+          if (name.equals("00 Hold") || name.equals(RELATIVE) || name.equals(Align.DEMO))
             throw new IllegalArgumentException("Reserved OpMode name");
           autos.add(load(name));
         } catch (Exception | LinkageError e) {

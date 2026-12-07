@@ -12,6 +12,8 @@ public final class CheckLog {
     Map<Integer, String> names = new HashMap<>();
     String root = prefix.substring(0, prefix.length() - "Drive/".length());
     boolean sawPath = false, sawTarget = false, selectedDisabled = false, enabled = false;
+    boolean aligned = false, preset = false, manual = false;
+    List<String> selections = new ArrayList<>();
     String seed = "";
     boolean repeat = Boolean.parseBoolean(System.getenv("FRC_REPEAT_AUTO"));
     double repeatStart = Double.NaN, repeatEnd = Double.NaN;
@@ -37,6 +39,9 @@ public final class CheckLog {
           repeatEnd = result.pose.lastEntry().getValue()[0];
         enabled = next;
       }
+      if ((root + "Dashboard/SelectedAuto").equals(name)) selections.add(record.getString());
+      if ((root + "Align/Outcome").equals(name) && record.getString().equals("SUCCESS"))
+        aligned = true;
       if ((root + "Pose/SelectedAuto").equals(name)
           && !enabled
           && record.getString().equals("Test - Forward 0.5m")) selectedDisabled = true;
@@ -51,6 +56,10 @@ public final class CheckLog {
       // Pose2d and ChassisVelocities each serialize three little-endian SI doubles.
       ByteBuffer b = ByteBuffer.wrap(record.getRaw()).order(ByteOrder.LITTLE_ENDIAN);
       double[] xyz = {b.getDouble(), b.getDouble(), b.getDouble()};
+      if (name.endsWith("Pose")) {
+        preset |= Math.abs(xyz[1] - 4) < 1e-6;
+        manual |= Math.abs(xyz[1] - 3) < 1e-6;
+      }
       if (repeat && enables == 2 && enabled && name.endsWith("Pose") && Double.isNaN(repeatStart))
         repeatStart = xyz[0];
       if (b.hasRemaining() || !Arrays.stream(xyz).allMatch(Double::isFinite))
@@ -78,6 +87,28 @@ public final class CheckLog {
             + firstEnd
             + ", disabled selection "
             + selectedDisabled);
+    if (Boolean.parseBoolean(System.getenv("FRC_ALIGN_DEMO"))) {
+      String file = "Test - Forward 0.5m";
+      System.out.println(
+          "Selections "
+              + selections
+              + " aligned "
+              + aligned
+              + " preset "
+              + preset
+              + " manual "
+              + manual);
+      if (!String.join("|", selections).contains(file + "||" + file)
+          || !aligned
+          || !preset
+          || !manual
+          || !seed.equals("MANUAL")
+          || Math.abs(firstEnd - 2.5) > .04
+          || Math.abs(pose[1] - 2) > .04
+          || Arrays.stream(v).anyMatch(x -> x != 0))
+        throw new AssertionError("Selection, placement or alignment failed");
+      return result;
+    }
     if (Boolean.parseBoolean(System.getenv("FRC_SIM_OFFSET"))) {
       System.out.println("Cross-track Y " + startY + " -> " + endY);
       if (!(Math.abs(startY - 2.3) < .03 && Math.abs(endY - 2) < .035))
@@ -139,6 +170,17 @@ public final class CheckLog {
     System.out.println(name + " matched at " + times.size() + " change timestamps");
   }
 
+  static Map<Long, String> selection(String path, String root) throws Exception {
+    var result = new TreeMap<Long, String>();
+    int entry = -1;
+    for (var r : new DataLogReader(path)) {
+      if (r.isStart() && r.getStartData().name.equals(root + "Dashboard/SelectedAuto"))
+        entry = r.getStartData().entry;
+      else if (r.getEntry() == entry) result.put(r.getTimestamp(), r.getString());
+    }
+    return result;
+  }
+
   static long lastCycle(String path) throws Exception {
     int stamp = -1;
     long last = -1;
@@ -153,6 +195,9 @@ public final class CheckLog {
   public static void main(String[] args) throws Exception {
     if (lastCycle(args[0]) != lastCycle(args[1]))
       throw new AssertionError("Replay lost the final cycle");
+    var names = selection(args[0], "/RealOutputs/");
+    if (names.isEmpty() || !names.equals(selection(args[1], "/ReplayOutputs/")))
+      throw new AssertionError("Dashboard selection diverged");
     Result a = read(args[0], "/RealOutputs/Drive/"), b = read(args[1], "/ReplayOutputs/Drive/");
     compare("pose", a.pose, b.pose);
     compare("velocity", a.velocity, b.velocity);

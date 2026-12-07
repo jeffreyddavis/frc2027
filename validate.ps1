@@ -1,6 +1,7 @@
 # Finite desktop check. Run from PowerShell with JDK 25 selected.
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
+$oldAlign=$env:FRC_ALIGN_DEMO
 $oldRepeat=$env:FRC_REPEAT_AUTO
 $oldOff=$env:FRC_NO_PLANNER
 $planner="true"
@@ -18,11 +19,19 @@ try {
     $env:AKIT_LOG_PATH = $null
     $localJdk = Join-Path $PSScriptRoot ".tools\jdk-25.0.5.1+2"
     if (Test-Path "$localJdk\bin\java.exe") { $env:JAVA_HOME = $localJdk }
+    $layout = Get-Content dashboard/elastic-layout.json -Raw | ConvertFrom-Json
+    $tab=$layout.tabs[0]
+    $field=@($tab.grid_layout.containers | Where-Object type -eq 'Field')
+    if ($layout.version -ne 1 -or $tab.name -ne 'Pre-match' -or $field.Count -ne 1 -or
+        $field[0].properties.topic -ne '/AdvantageKit/RealOutputs/Dashboard/Field' -or
+        $field[0].properties.coordinate_system -ne 'wall_blue') { throw 'Unexpected Elastic layout' }
+
     Gradle clean build verifySystemcore '-Pquestnav=off'
     Gradle clean build verifySystemcore listDeployFiles
     Gradle deploy --dry-run
     $env:FRC_SIM_CONFIG = (Resolve-Path config/SIM.properties).Path
-    foreach ($scenario in 'blue','vision','offset','red','standalone') {
+    foreach ($scenario in 'align','blue','vision','offset','red','standalone') {
+        $env:FRC_ALIGN_DEMO = ($scenario -eq 'align').ToString().ToLowerInvariant()
         $env:FRC_REPEAT_AUTO = ($scenario -eq 'blue').ToString().ToLowerInvariant()
         $env:FRC_NO_PLANNER = ($scenario -eq 'standalone').ToString().ToLowerInvariant()
         if ($scenario -eq 'standalone') {
@@ -53,6 +62,7 @@ try {
     $env:FRC_SIM_VISION=$oldVision
     $env:FRC_SIM_OFFSET=$oldOffset
     $env:FRC_NO_PLANNER=$oldOff
+    $env:FRC_ALIGN_DEMO=$oldAlign
     $env:FRC_REPEAT_AUTO=$oldRepeat
     Pop-Location
 }

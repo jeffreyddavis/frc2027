@@ -7,6 +7,12 @@ import org.wpilib.math.kinematics.ChassisVelocities;
 
 class CorrectionTest {
   @Test
+  void feedbackMayCancelFeedforwardImmediately() throws Exception {
+    var v = new Correction().apply(RobotTest.sim(), 1, new ChassisVelocities(-.5, 0, 0), .5, 0);
+    assertEquals(0, .5 + v.vx, 1e-10);
+  }
+
+  @Test
   void brakingDistance() throws Exception {
     var c = RobotConfig.parse(RobotConfig.SIM + "\nacceleration=2\nbraking=8", null);
     var v = new ChassisVelocities();

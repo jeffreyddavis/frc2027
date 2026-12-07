@@ -17,14 +17,20 @@ final class Correction {
   }
 
   ChassisVelocities apply(RobotConfig c, double now, ChassisVelocities goal) {
+    return apply(c, now, goal, 0, 0);
+  }
+
+  // Keep feedforward intact. Feedback opposing it may brake all the way to zero immediately.
+  ChassisVelocities apply(
+      RobotConfig c, double now, ChassisVelocities goal, double feedX, double feedY) {
     double dt = now - last;
     last = now;
     if (!Double.isFinite(dt) || dt < 0 || dt > .1) {
       previous = new ChassisVelocities();
       dt = .02;
     }
-    double x = retained(previous.vx, goal.vx),
-        y = retained(previous.vy, goal.vy),
+    double x = retained(previous.vx + feedX, goal.vx + feedX) - feedX,
+        y = retained(previous.vy + feedY, goal.vy + feedY) - feedY,
         w = retained(previous.omega, goal.omega);
     double dx = goal.vx - x, dy = goal.vy - y, d = Math.hypot(dx, dy);
     double scale = d == 0 ? 1 : Math.min(1, c.correctionAcceleration() * dt / d);

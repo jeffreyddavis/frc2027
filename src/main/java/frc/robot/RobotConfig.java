@@ -24,6 +24,7 @@ record RobotConfig(
     boolean quest,
     double correctionAcceleration,
     double correctionAngularAcceleration,
+    ReadyConfig ready,
     AlignConfig align,
     VisionConfig vision,
     double questWait,
@@ -169,6 +170,7 @@ record RobotConfig(
     require(scale >= 0 && scale <= 1, "pathFeedforwardScale must be between 0 and 1");
     double ca = positive(p, "correctionAcceleration", 3),
         cw = positive(p, "correctionAngularAcceleration", 6);
+    var ready = ReadyConfig.parse(p);
     var align = AlignConfig.parse(p);
     var vision = VisionConfig.parse(p);
     double wait = positive(p, "questResetWait", .25);
@@ -191,6 +193,7 @@ record RobotConfig(
         quest.equals("on"),
         ca,
         cw,
+        ready,
         align,
         vision,
         wait,
