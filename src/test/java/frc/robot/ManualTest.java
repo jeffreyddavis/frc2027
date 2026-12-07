@@ -136,4 +136,34 @@ class ManualTest {
       assertThrows(IllegalArgumentException.class, () -> Controls.labelToBit(65));
     }
   }
+
+  @Test
+  void manualHeadingChangeRequiresNewPlacement() throws Exception {
+    var c = RobotConfig.parse(RobotConfig.SIM + "\nstartPose=1,2,90", null);
+    try (var d = new Drive(c, new MigrationTest.Fake());
+        var panel = new PosePanel(true)) {
+      var stick = new DriverControls(d, panel);
+      stick.in.connected = true;
+      stick.in.availableAxes = 7;
+      var start = new Pose2d(5, 2, Rotation2d.PI);
+      assertTrue(d.seed.manualFresh);
+      stick.in.buttons = 128;
+      stick.update(true, false, false, "File", start);
+      stick.in.buttons = 0;
+      stick.update(true, false, false, "File", start);
+      assertFalse(d.seed.manualFresh);
+      assertEquals(PoseSeeder.State.MANUAL, d.seed.state);
+      d.seed.autoStart(d, start);
+      assertEquals(start, d.pose());
+      d.seed.manual();
+      stick.in.buttons = 128;
+      stick.update(true, false, true, "File", start);
+      stick.in.buttons = 0;
+      stick.update(true, false, true, "File", start);
+      assertTrue(d.seed.manualFresh);
+      MigrationTest.seed(d, 4, 5);
+      assertFalse(d.seed.manualFresh);
+      assertEquals(PoseSeeder.State.VISION, d.seed.state);
+    }
+  }
 }

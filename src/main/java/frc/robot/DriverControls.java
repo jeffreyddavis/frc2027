@@ -119,7 +119,8 @@ final class DriverControls {
             Math.abs(angle.minus(drive.heading()).getDegrees())
                 > drive.config.vision().reseedDegrees();
         drive.resetHeading(angle);
-        if (moved && drive.seed.fresh) {
+        if (moved && (drive.seed.fresh || drive.seed.manualFresh)) {
+          drive.seed.manualFresh = false;
           drive.seed.clearFreshVision();
           drive.seed.lastFix = Double.NEGATIVE_INFINITY;
           waiting = true;

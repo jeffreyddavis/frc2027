@@ -40,7 +40,8 @@ final class Dashboard {
       boolean known,
       boolean red,
       boolean disabled,
-      boolean replay) {
+      boolean replay,
+      boolean fms) {
     String name = in.selectedAuto;
     var seed = d.seed;
     int count = vision.connected();
@@ -51,6 +52,7 @@ final class Dashboard {
             new Readiness.Inputs(
                 name,
                 known,
+                fms,
                 d.incomplete(),
                 d.config.hasCameras(),
                 seed.state,

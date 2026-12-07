@@ -28,6 +28,7 @@ record Readiness(Level level, String reason) {
   record Inputs(
       String name,
       boolean known,
+      boolean fms,
       String incomplete,
       boolean cameras,
       PoseSeeder.State state,
@@ -37,10 +38,14 @@ record Readiness(Level level, String reason) {
       ReadyConfig limits) {}
 
   static Readiness evaluate(Inputs i) {
-    if (i.name.isEmpty() || i.name.equals("Drive"))
-      return new Readiness(Level.TELEOP, "teleop selected, pose " + i.state);
     if (!i.incomplete.isBlank())
       return new Readiness(Level.NOT_READY, "drive configuration incomplete - " + i.incomplete);
+    boolean utility = i.name.equals(TestControls.MODE);
+    if (i.name.isEmpty() || i.name.equals("Drive") || utility) {
+      if (i.fms) return new Readiness(Level.NOT_READY, "FMS attached, no auto selected");
+      return new Readiness(
+          Level.TELEOP, (utility ? "test controls" : "teleop selected") + ", pose " + i.state);
+    }
     if (!i.known) return new Readiness(Level.NOT_READY, "alliance unknown");
     if (i.name.equals("00 Hold")) return new Readiness(Level.CHECK, "NO AUTO POSE");
     if (i.error.metres < 0) return new Readiness(Level.NOT_READY, "no auto start pose");

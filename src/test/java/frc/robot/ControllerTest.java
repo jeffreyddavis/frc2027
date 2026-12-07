@@ -149,6 +149,13 @@ class ControllerTest {
       pad.update(true, false, false);
       s.run();
       assertEquals(14.54, d.pose().getX(), 1e-8);
+      assertEquals(180, Math.abs(d.heading().getDegrees()), 1e-8);
+      pad.in.buttons = 0;
+      pad.update(true, false, false);
+      pad.in.buttons = (1L << Button.VIEW.value) | (1L << Button.MENU.value);
+      pad.update(true, false, false);
+      s.run();
+      assertEquals(0, d.heading().getDegrees(), 1e-8);
       pad.in.buttons = 0;
       pad.update(true, false, false);
       pad.in.buttons = 1L << Button.Y.value;
@@ -188,11 +195,11 @@ class ControllerTest {
         in.availableAxes = 7;
         in.axes = new double[] {0, -1, 0};
         in.gamepad = true;
-        in.type = "OTHER";
+        in.type = "STANDARD";
         in.recorded = true;
         in.printedLabels = true;
         stick.read(true, new DriverInputsAutoLogged());
-        assertTrue(Notices.warnings().contains("type=OTHER, gamepad=true"));
+        assertTrue(Notices.warnings().contains("type=STANDARD, gamepad=true"));
         assertTrue(Notices.warnings().contains(strict ? "blocked" : "allowed"));
         assertDrive(stick, d, io, !strict);
         in.type = "UNKNOWN";

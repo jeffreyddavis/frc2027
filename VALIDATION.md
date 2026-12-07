@@ -10,10 +10,10 @@ official field comparison pending kickoff. There were no failures.
 
 | PathPlanner | QuestNav | Passing JUnit tests |
 |---|---|---:|
-| On | Vendored | 78 |
-| Off | Vendored | 73 |
-| On | Off | 76 |
-| Off | Off | 71 |
+| On | Vendored | 85 |
+| Off | Vendored | 79 |
+| On | Off | 83 |
+| Off | Off | 77 |
 
 The validator resolves Systemcore release dependencies. Planner tests check the
 documented binary SHA-256, public controller and Target method descriptors,
@@ -39,13 +39,14 @@ blue-frame metres. Timing and change counts vary between live runs.
 | Scenario | First auto end X | Final X | Final Y | Matched pose / velocity change times |
 |---|---:|---:|---:|---:|
 | Manual placement and alignment | 2.500 | 2.500 | 2.000 | 229 / 193 |
-| Blue fallback, file twice | 2.480 | 2.980 | 2.000 | 270 / 236 |
-| Blue vision | 2.481 | 2.971 | 1.991 | 320 / 177 |
-| Blue vision, 0.30 m lateral offset | 2.477 | 2.970 | 1.999 | 331 / 189 |
-| Red fallback | 14.060 | 13.560 | 6.070 | 210 / 178 |
-| Planner off, Hold then checkout | 0.000 | 0.500 | 0.000 | 150 / 116 |
+| Blue fallback, file twice | 2.480 | 2.980 | 2.000 | 269 / 236 |
+| Blue vision | 2.481 | 2.984 | 2.000 | 317 / 177 |
+| Blue vision, 0.30 m lateral offset | 2.478 | 2.981 | 2.001 | 380 / 190 |
+| Red fallback, rotational | 14.059 | 13.559 | 6.070 | 209 / 178 |
+| Red fallback, mirrored | 14.060 | 13.560 | 2.000 | 209 / 177 |
+| Planner off, Hold then checkout | 0.000 | 0.500 | 0.000 | 149 / 116 |
 
-The offset run moved from Y = 2.299 to 2.004 during the file auto. The manual
+The offset run moved from Y = 2.308 to 2.004 during the file auto. The manual
 run exercised a preset, typed coordinates and a disabled button hold, then
 reported alignment SUCCESS. Scheduler tests check the next command runs only
 after success. The braking test integrates requested speed under the configured
@@ -59,7 +60,26 @@ Replay matches pose and robot-relative limited velocity to 1e-9 at every change 
 
 The original 22-21-56 vision log recorded a trajectory from (2, 2, 0°) to (2.5, 2, 0°). The target stayed at the endpoint. Measured X finished at 2.492 m. The apparent four-metre error came from comparing two frames. The editor stores (6.27, 2.035, 180°) in a rotated centre-origin frame. Subtracting its coordinates from (8.27, 4.035) and rotating 180° gives the blue start (2, 2, 0°). The old graph controller already used pose feedback. The replacement tracks the active segment with the requested holonomic controller. Compare the new moving `Auto/TargetPose` and `Auto/Waypoint` with `Drive/Pose`.
 
+## Field symmetry and replay
+
+The validator runs the same red file auto with both transforms. Rotational
+flipping changes both coordinates. Mirroring preserves Y and reflects the
+heading. Both recordings must contain the expected setup symmetry. The
+replay uses that recorded value. Unit tests compare a nonzero heading with
+the pinned planner and exercise provider selection and the property override.
+Driver-relative directions remain tied to the station wall.
+
 ## Controller and guide checks
+
+The simulated printed-8 gesture recorded Joystick/Buttons as 0, 128, 0.
+The binding test rejects 256. A round-five alignment recording using the old
+button mapping also replayed with all 228 pose and 193 velocity changes matching.
+The current buttonDocs task reproduced all three protected guides in a separate
+copy. See [commissioning](COMMISSIONING.md#controller-checkout) for current
+button numbering and classification policy while the guides are revised.
+Readiness tests cover incomplete drive, Utility and FMS without an auto.
+Selection tests close older instances after choosing a different or identical name.
+
 
 The alignment simulation also entered **Test controls** in alpha-8 Utility,
 held Xbox B and attached simulated FMS. In the recording and replay, Test/Active
@@ -113,7 +133,7 @@ Compare capture and arrival during motion before trusting field accuracy.
 and the installed AdvantageKit LoggedOpModeRobot construct on selection and close
 on deselection or teardown. LoggedDriverStation replays the numeric OpModeId.
 The name is separately recorded in Selection inputs for start lookup, including
-empty selection. Keep the matching autos with a log. All six runs matched every
+empty selection. Keep the matching autos with a log. All seven runs matched every
 Dashboard/SelectedAuto change and timestamp. The manual scenario explicitly
 selected, cleared and reselected the file while disabled.
 

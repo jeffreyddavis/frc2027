@@ -17,7 +17,7 @@ public final class CheckLog {
     var active = new TreeMap<Long, Boolean>();
     var held = new TreeMap<Long, Boolean>();
     List<String> selections = new ArrayList<>();
-    String seed = "";
+    String seed = "", symmetry = "";
     boolean repeat = Boolean.parseBoolean(System.getenv("FRC_REPEAT_AUTO"));
     double repeatStart = Double.NaN, repeatEnd = Double.NaN;
     int enables = 0;
@@ -30,6 +30,7 @@ public final class CheckLog {
         continue;
       }
       String name = names.get(record.getEntry());
+      if ("/Setup/Symmetry".equals(name)) symmetry = record.getString();
       if ("/DriverStation/FMSAttached".equals(name))
         fms.put(record.getTimestamp(), record.getBoolean());
       if ((root + "Test/Active").equals(name))
@@ -86,6 +87,13 @@ public final class CheckLog {
             + " final velocity "
             + Arrays.toString(v));
     boolean red = Boolean.parseBoolean(System.getenv("FRC_SIM_RED"));
+    // Older recordings predate the setup field and always used rotational symmetry.
+    if (symmetry.isEmpty() && System.getProperty("expectedSymmetry") == null)
+      symmetry = "ROTATIONAL";
+    boolean mirrored = symmetry.equals("MIRRORED");
+    if (!symmetry.equals(System.getProperty("expectedSymmetry", symmetry)))
+      throw new AssertionError("Unexpected field symmetry " + symmetry);
+    System.out.println("Recorded field symmetry " + symmetry);
     double turn = Math.IEEEremainder(pose[2] - (red ? Math.PI : 0), 2 * Math.PI);
     String expected =
         Boolean.parseBoolean(System.getenv("FRC_SIM_VISION")) ? "VISION" : "AUTO_FALLBACK";
@@ -159,7 +167,7 @@ public final class CheckLog {
         || !Double.isFinite(firstEnd)
         || Math.abs(firstEnd - (red ? 14.04 : 2.5)) > .04
         || Math.abs(pose[0] - firstEnd - (red ? -.5 : .5)) > .04
-        || Math.abs(pose[1] - (red ? 6.07 : 2)) > .04
+        || Math.abs(pose[1] - (red && !mirrored ? 6.07 : 2)) > .04
         || turn < .1
         || peak < .2
         || Arrays.stream(v).anyMatch(x -> x != 0)) throw new AssertionError("Checkout failed");

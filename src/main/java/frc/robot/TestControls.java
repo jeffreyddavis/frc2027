@@ -148,6 +148,7 @@ final class TestControls {
     return once(() -> vision.testCalibration = !vision.testCalibration);
   }
 
+  // Calibration reference: face blue +X at the same tape mark on either alliance.
   private Command zero() {
     return once(() -> drive.resetHeading(Rotation2d.ZERO));
   }

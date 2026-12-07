@@ -112,16 +112,18 @@ Xbox buttons on port 1 use the pinned WPILib zero-based values directly.
 | A / B | Bits 0 / 1 | Point modules straight / sideways |
 | X / Y | Bits 2 / 3 | Relative checkout / checkout with alignment |
 | LB / RB | Bits 9 / 10 | Set remembered auto start / toggle calibration |
-| View + Menu (Back + Start) | Bits 4 and 6 together | Zero heading |
+| View + Menu (Back + Start) | Bits 4 and 6 together | Set blue zero for calibration |
 | Left trigger and left stick | Axis 4 above halfway, axes 0 and 1 | Hold for slow robot-relative translation |
 
+
+For the Xbox calibration check, face blue +X at a surveyed mark. View + Menu must read 0° on either alliance. Compare camera and Quest orientation there. The driver’s printed 8 resets to alliance forward instead. A large disabled tap clears current manual or vision placement. Verify the start again.
 
 Verify USB 0 exposes axes 0–2. The default `driverStick=any` warns and permits driving for an unexpected type or gamepad flag. Use `driverStick=strict` to require UNKNOWN and gamepad=false. Both policies reject recognized Xbox controllers. Verify USB 1 reports Xbox 360 or One. Check raw button numbers, wrong-port warnings and replay. On blocks select Utility / Test controls. Verify neutral arming, steering, cancellation, mode exit and calibration restore. Test travel only on a clear floor. Check teleop lockout, deliberate opt-in, speed cap and deadman release. Restore testController=false and unplug the pad before matches. Verify field lockout in simulation. See the [developer guide](docs/DEVELOPER.md).
 
 ## Pre-match checklist
 
 * Select, deselect and reselect an auto while disabled. Confirm the DS changes
-  without enabling. Verify Hold, neutral TELEOP with no selection and unknown alliance with a file auto. Check the
+  without enabling. Verify Hold and unknown alliance with a file auto. With a complete drive and no FMS, Drive, Test controls and an empty selection show neutral TELEOP. Under FMS those selections must show red until an auto is selected. Incomplete drive always takes priority. Check the
   colored readiness line and verify each incomplete drive device by name.
 * Compare error and MOVE against measured offsets on blue and red. Confirm fix
   age, last tag count, camera count, Quest and manual state. With no sensors

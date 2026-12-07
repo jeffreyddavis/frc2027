@@ -10,6 +10,7 @@ $oldRed=$env:FRC_SIM_RED
 $oldVision=$env:FRC_SIM_VISION
 $oldConfig=$env:FRC_SIM_CONFIG
 $oldJava = $env:JAVA_HOME
+$mirrorConfig=$null
 $oldReplay = $env:AKIT_LOG_PATH
 function Gradle {
     & .\gradlew.bat --console plain "-Ppathplanner=$planner" @args
@@ -34,8 +35,12 @@ try {
     Gradle clean build verifySystemcore '-Pquestnav=off'
     Gradle clean build verifySystemcore listDeployFiles
     Gradle deploy --dry-run
-    $env:FRC_SIM_CONFIG = (Resolve-Path config/SIM.properties).Path
-    foreach ($scenario in 'align','blue','vision','offset','red','standalone') {
+    $simConfig = (Resolve-Path config/SIM.properties).Path
+    $mirrorConfig = [IO.Path]::GetTempFileName()
+    $mirrorText = (Get-Content -Raw $simConfig) -replace '(?m)^\s*fieldSymmetry\s*=.*$', ''
+    [IO.File]::WriteAllText($mirrorConfig, $mirrorText + "`nfieldSymmetry=mirrored`n")
+    foreach ($scenario in 'align','blue','vision','offset','red','mirrored','standalone') {
+        $env:FRC_SIM_CONFIG = if ($scenario -eq 'mirrored') { $mirrorConfig } else { $simConfig }
         $env:FRC_ALIGN_DEMO = ($scenario -eq 'align').ToString().ToLowerInvariant()
         $env:FRC_REPEAT_AUTO = ($scenario -eq 'blue').ToString().ToLowerInvariant()
         $env:FRC_NO_PLANNER = ($scenario -eq 'standalone').ToString().ToLowerInvariant()
@@ -44,7 +49,7 @@ try {
             Gradle build verifySystemcore listDeployFiles
             Gradle deploy --dry-run
         }
-        $env:FRC_SIM_RED = ($scenario -eq 'red').ToString().ToLowerInvariant()
+        $env:FRC_SIM_RED = ($scenario -in 'red','mirrored').ToString().ToLowerInvariant()
         $env:FRC_SIM_OFFSET = ($scenario -eq 'offset').ToString().ToLowerInvariant()
         $env:FRC_SIM_VISION = ($scenario -in 'vision','offset').ToString().ToLowerInvariant()
         Write-Host "Simulation and replay ($scenario)"
@@ -57,7 +62,8 @@ try {
         $replayed = Join-Path $new[0].DirectoryName ($new[0].BaseName + '_replay.wpilog')
         $env:AKIT_LOG_PATH = $original
         Gradle run
-        Gradle checkLog "-Poriginal=$original" "-Preplayed=$replayed"
+        $expectedSymmetry = if ($scenario -eq 'mirrored') { 'MIRRORED' } else { 'ROTATIONAL' }
+        Gradle checkLog "-Poriginal=$original" "-Preplayed=$replayed" "-PexpectedSymmetry=$expectedSymmetry"
     }
 } finally {
     $env:AKIT_LOG_PATH = $oldReplay
@@ -70,5 +76,6 @@ try {
     $env:FRC_ALIGN_DEMO=$oldAlign
     $env:FRC_REPEAT_AUTO=$oldRepeat
     Pop-Location
+    if ($mirrorConfig) { Remove-Item -LiteralPath $mirrorConfig }
 }
 

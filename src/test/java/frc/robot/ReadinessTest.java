@@ -37,7 +37,9 @@ class ReadinessTest {
           new Row("a", true, "module", true, VISION, 1, ok, NOT_READY, "incomplete"),
           new Row("00 Hold", true, "", false, UNSEEDED, -1, none, CHECK, "NO AUTO POSE"),
           new Row("", true, "", true, VISION, 1, none, TELEOP, "teleop selected, pose VISION"),
-          new Row("Drive", false, "module", false, MANUAL, -1, none, TELEOP, "pose MANUAL"),
+          new Row("Drive", false, "module", false, MANUAL, -1, none, NOT_READY, "incomplete"),
+          new Row("Drive", false, "", false, MANUAL, -1, none, TELEOP, "pose MANUAL"),
+          new Row(TestControls.MODE, false, "", false, MANUAL, -1, none, TELEOP, "test controls"),
           new Row("relative", true, "", true, VISION, 1, none, NOT_READY, "no auto"),
           new Row("a", true, "", false, UNSEEDED, -1, ok, CHECK, "no cameras"),
           new Row("a", true, "", true, MANUAL, -1, ok, CHECK, "manual"),
@@ -60,6 +62,7 @@ class ReadinessTest {
               new Readiness.Inputs(
                   row.name,
                   row.known,
+                  false,
                   row.fault,
                   row.cameras,
                   row.state,
@@ -70,5 +73,46 @@ class ReadinessTest {
       assertEquals(row.level, r.level());
       assertTrue(r.reason().contains(row.reason));
     }
+  }
+
+  @Test
+  void fieldRequiresAnAutoAndDriveFaultsTakePriority() throws Exception {
+    var limits = RobotTest.sim().ready();
+    var none = Readiness.Placement.of(new Pose2d(), null, false);
+    for (String name : new String[] {"", "Drive", TestControls.MODE}) {
+      var r =
+          Readiness.evaluate(
+              new Readiness.Inputs(name, true, true, "", false, UNSEEDED, false, -1, none, limits));
+      assertEquals(NOT_READY, r.level());
+      assertTrue(r.reason().contains("no auto selected"));
+      for (boolean fms : new boolean[] {true, false}) {
+        r =
+            Readiness.evaluate(
+                new Readiness.Inputs(
+                    name, true, fms, "gyro", false, UNSEEDED, false, -1, none, limits));
+        assertEquals(NOT_READY, r.level());
+        assertTrue(r.reason().contains("gyro"));
+      }
+    }
+    assertEquals(
+        CHECK,
+        Readiness.evaluate(
+                new Readiness.Inputs(
+                    "00 Hold", true, true, "", false, UNSEEDED, false, -1, none, limits))
+            .level());
+  }
+
+  @Test
+  void closingAnOldOpModeCannotClearItsReplacement() {
+    var selection = new Robot.Selection();
+    var old = selection.new Mode("Drive");
+    var newer = selection.new Mode("File");
+    old.close();
+    assertEquals("File", selection.name());
+    var sameName = selection.new Mode("File");
+    newer.close();
+    assertEquals("File", selection.name());
+    sameName.close();
+    assertEquals("", selection.name());
   }
 }

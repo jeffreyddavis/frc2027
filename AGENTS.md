@@ -31,6 +31,11 @@ time. Check Quest server seconds and the actual clocks on hardware after upgrade
 
 Keep controller bindings in DriverControls and TestControls. Run .\gradlew.bat buttonDocs after changing tables or moving linked declarations. Review the generated guide changes. Keep field elements inside the field package.
 
+## Upgrade checks
+
+* Recheck the internal WPILib `DriverStationBackend` calls in Controls on every upgrade. Verify the gamepad flag, HID types, available axes, 64-bit button mask, zero-based Xbox indices and printed joystick label conversion against the real DS. Repeat the commissioning checks and replay.
+* Check the fork for per-waypoint linear acceleration support. Today `correctionAcceleration` limits translation increases for the whole graph path because the entire command is feedback. Deceleration toward zero is unrestricted by this guard. Verify `Auto/CorrectionLimited` and both alliance transforms.
+
 ## Verification and publication
 
 Run .\gradlew.bat test and .\validate.ps1 from the root in PowerShell with the

@@ -45,6 +45,8 @@ final class Correction {
         y = retained(previous.vy + feedY, goal.vy + feedY) - feedY,
         w = retained(previous.omega, goal.omega);
     double dx = goal.vx - x, dy = goal.vy - y, d = Math.hypot(dx, dy);
+    // The fork exposes no per-waypoint linear acceleration. Its graph output is all
+    // feedback, so this limits translation increases for the entire path.
     double scale = d == 0 ? 1 : Math.min(1, c.correctionAcceleration() * dt / d);
     // Match the fork's nominal step even on a slightly early scheduler tick.
     double turn =

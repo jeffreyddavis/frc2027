@@ -51,7 +51,7 @@ public final class Robot extends LoggedOpModeRobot {
   private DriverControls joystick;
   private TestControls tests;
   private Command normal;
-  private String selectedName = "";
+  private final Selection selection = new Selection();
   private String failure = "";
 
   public Robot() {
@@ -142,9 +142,7 @@ public final class Robot extends LoggedOpModeRobot {
   }
 
   private OpMode mode(String name, Supplier<Command> factory, boolean teleop) {
-    selectedName = name;
-
-    return new OpMode() {
+    return selection.new Mode(name) {
       private Command command;
 
       public void start() {
@@ -165,10 +163,6 @@ public final class Robot extends LoggedOpModeRobot {
         }
         normal = command;
         scheduler.schedule(command);
-      }
-
-      public void close() {
-        selectedName = "";
       }
 
       public void end() {
@@ -194,6 +188,12 @@ public final class Robot extends LoggedOpModeRobot {
     Controls.read(1, "Xbox", tests.in, replay);
   }
 
+  // A mode can end during partial startup, before both outputs exist.
+  private void stop() {
+    if (drive != null) drive.stop();
+    if (motor != null) motor.stop();
+  }
+
   @Override
   public void robotPeriodic() {
     Logger.recordOutput("Configuration/Error", failure);
@@ -207,7 +207,7 @@ public final class Robot extends LoggedOpModeRobot {
     try {
       drive.read(now);
       controls();
-      start = dashboard.read(selectedName, replay, driver.red);
+      start = dashboard.read(selection.name(), replay, driver.red);
       if (enabled && pendingStart != null) {
         var begin = pendingStart;
         pendingStart = null;
@@ -219,7 +219,8 @@ public final class Robot extends LoggedOpModeRobot {
       boolean utility = enabled && RobotState.isUtilityEnabled() && name.equals(TestControls.MODE);
       joystick.update(RobotState.isDisabled(), teleop, driver.red, name, start);
       tests.remember(name, dashboard.autos.get(name), driver.red, driver.known);
-      boolean testing = tests.update(utility, teleop, RobotState.isFMSAttached());
+      boolean fms = RobotState.isFMSAttached();
+      boolean testing = tests.update(utility, teleop, fms);
       if (!testing
           && (teleop || utility)
           && normal != null
@@ -229,7 +230,7 @@ public final class Robot extends LoggedOpModeRobot {
       vision.update(drive, now, !enabled);
       motor.read();
       scheduler.run();
-      dashboard.report(drive, vision, start, driver.known, driver.red, !enabled, replay);
+      dashboard.report(drive, vision, start, driver.known, driver.red, !enabled, replay, fms);
       drive.commit(enabled, now - previous);
       motor.commit(enabled && now > previous && now - previous <= 0.1);
       previous = now;
@@ -237,11 +238,6 @@ public final class Robot extends LoggedOpModeRobot {
       stop();
       throw e;
     }
-  }
-
-  private void stop() {
-    if (drive != null) drive.stop();
-    if (motor != null) motor.stop();
   }
 
   @Override
@@ -279,5 +275,29 @@ public final class Robot extends LoggedOpModeRobot {
         setup.layoutJson,
         setup.fieldWarning,
         setup.symmetry);
+  }
+
+  // The DS can construct a replacement before closing the previous instance.
+  // Compare ownership by identity so reselecting even the same name is safe.
+  static final class Selection {
+    private Mode current;
+
+    String name() {
+      return current == null ? "" : current.label;
+    }
+
+    class Mode implements OpMode {
+      private final String label;
+
+      Mode(String label) {
+        this.label = label;
+        current = this;
+      }
+
+      @Override
+      public final void close() {
+        if (current == this) current = null;
+      }
+    }
   }
 }

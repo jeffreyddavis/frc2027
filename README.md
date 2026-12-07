@@ -20,7 +20,7 @@ $env:JAVA_HOME = (Resolve-Path '.tools\jdk-25.0.5.1+2').Path
 
 The default build enables PathPlanner when the [pinned local binary](third_party/pathplanner/README.md) is present. Force either mode with `-Ppathplanner=true` or `-Ppathplanner=false` on build, run or deploy. The wrapper never fetches the fork. Other dependencies still need a populated cache. Optional Java and tests live under `src/pathplanner` and `src/pathplannerTest`. Without the adapter, an alert reports PathPlanner is off. Drive, **00 Hold**, vision, logging and the gated relative checkout remain available.
 
-`validate.ps1` selects the private JDK when present. It builds and tests all four combinations of planner and QuestNav support, lists deployment destinations, runs deployment dry runs, simulates six scenarios including alignment and manual placement and compares every pose and velocity change against replay. It never deploys. See [results and the original target plot](VALIDATION.md).
+`validate.ps1` selects the private JDK when present. It builds and tests all four combinations of planner and QuestNav support, lists deployment destinations, runs deployment dry runs, simulates seven scenarios including alignment and manual placement and compares every pose and velocity change against replay. It never deploys. See [results and the original target plot](VALIDATION.md).
 
 Use `.\gradlew.bat run` for continuous desktop operation or add `-PsimGui` to request the simulation GUI. This GradleRIO removed `simulateJava`. Keep extensions off for replay. Clear `AKIT_LOG_PATH` to return to SIM.
 
@@ -74,16 +74,18 @@ Select **Drive** for teleop and **00 Hold** for a stationary auto. Use USB 0. Ne
 
 ## Pit controls
 
+Driver bindings use printed labels. Pressing only 8 should log 128. USB 0 accepts connected devices with axes 0–2 except recognized Xbox controllers. Unusual classifications warn. Set `driverStick=strict` to require UNKNOWN and gamepad=false.
+
 Alpha 8 uses Utility for the **Test controls** OpMode. A recognized Xbox on USB 1
 can interrupt Drive only with explicit teleop opt-in. FMS blocks all Xbox actions.
-Release controls to arm and hold one binding at a time. See the [binding tables](docs/DEVELOPER.md#joystick-and-xbox-reference).
+Release controls to arm and hold one binding at a time. See the [Xbox controls](docs/DEVELOPER.md#part-10-the-xbox-test-controller) and [joystick bindings](docs/DRIVER.md#joystick-buttons).
 Run `.\gradlew.bat buttonDocs` to refresh bindings and source lines after edits.
 
 ## Pre-match pose
 
 Select the auto and alliance while disabled. Inspect `Pose/SelectedAuto`, `FreshVision`, `LastFixAge` (seconds, −1 if none), `CameraCount`, `HasAutoStart`, `DistanceToAutoStart` (metres), `HeadingErrorDegrees` and `ErrorToAutoStart` (estimated minus start, X/Y/yaw). Recorded outputs appear under `RealOutputs`.
 
-1. **UNSEEDED** starts at the origin. Teleop keeps odometry. The notice is informational with no cameras. Button 8 sets driver-forward heading on a teleop press or a disabled tap released before two seconds. Enabling before release loses the tap. A large disabled change clears fresh vision while preserving the seed label.
+1. **UNSEEDED** starts at the origin. Teleop keeps odometry. The notice is informational with no cameras. Button 8 sets driver-forward heading on a teleop press or a disabled tap released before two seconds. Enabling before release loses the tap. A large disabled change clears fresh vision or manual placement while preserving the seed label.
 2. **MANUAL** comes from explicit blue `startPose=x,y,yawDegrees` at boot, a two-second disabled hold of button 8 at the selected auto start, or [disabled dashboard actions](COMMISSIONING.md#move-cameras-and-quest-between-robots). It protects this placement through the next enable. A hold with no start leaves pose alone.
 3. **VISION** takes precedence. Trust multi-tag MT1, a close single tag (under 2 m and ambiguity at most 0.15) while disabled, or disabled cameras agreeing within 150 ms, 0.2 m and 5°. Initial seeding needs five mutually agreeing capture-time offsets in one second. Their circular heading mean handles wrap. Later agreeing observations renew freshness without a reset. Five trusted fixes can replace MANUAL. At rest (all measured wheels below 0.05 m/s), a mean beyond the refinement thresholds can correct small placement errors only with close tags and after the cooldown.
 4. **AUTO_FALLBACK** uses the selected alliance start when this enable has neither fresh disabled vision nor a current manual placement. Check placement physically. A retained state label alone grants no freshness. Hold and both relative checkouts lack a fixed start. PathPlanner reset requests only write `Auto/Reset`.
@@ -153,7 +155,7 @@ contains no obstacles. Update the simulation expectations and rerun validation.
 2. Check pose source, age, last accepted tag count (clears after 0.5 s), connected cameras and Quest.
    READY requires current disabled vision and placement within tolerance. CHECK
    calls for a manual check. NOT_READY identifies missing prerequisites. Resolve
-   unexpected warnings before enabling. Drive or no selection shows neutral TELEOP. The Elastic Ready box is green only for READY. Read the DS reason for all other states.
+   unexpected warnings before enabling. With a complete drive away from FMS, Drive, Test controls or no selection shows neutral TELEOP. FMS requires an auto selection. Incomplete drive always shows NOT_READY. The Elastic Ready box is green only for READY. Read the DS reason for all other states.
 3. MOVE is the translation to start in the driver's view. Positive forward goes
    away from your wall. Positive left goes to your left. ERROR heading is estimate
    minus target. With no fix, verify placement physically before using fallback.

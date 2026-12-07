@@ -184,4 +184,5 @@ tasks.register("checkLog", JavaExec) {
     mainClass = "frc.robot.CheckLog"
     if (project.hasProperty("original")) args project.property("original")
     if (project.hasProperty("replayed")) args project.property("replayed")
+    if (project.hasProperty("expectedSymmetry")) systemProperty "expectedSymmetry", project.property("expectedSymmetry")
 }
