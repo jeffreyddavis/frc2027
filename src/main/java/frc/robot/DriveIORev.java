@@ -90,6 +90,7 @@ final class DriveIORev implements DriveIO {
         in.measured[i] = new SwerveModuleVelocity(0, in.measured[i].angle);
         return false;
       }
+      in.absoluteValid |= 1 << i;
       var heading = Rotation2d.fromRotations(a.getValueAsDouble());
       angle = heading.getRadians();
       if (!rotations.isValid() || !Double.isFinite(rotations.get())) {
@@ -113,6 +114,7 @@ final class DriveIORev implements DriveIO {
   }
 
   public void read(DriveInputs in, double now) {
+    in.absoluteValid = 0;
     in.fault = outputError;
     outputError = "";
     in.incomplete = retry.remaining();
@@ -155,27 +157,32 @@ final class DriveIORev implements DriveIO {
                 mask)));
   }
 
-  public void write(SwerveModuleVelocity[] v, double[] ff) {
+  public void write(SwerveModuleVelocity[] v, double[] ff, int stopped) {
     for (int i = 0; i < 4; i++)
       try {
-        wheels[i].write(v[i], ff[i]);
+        if ((stopped & (1 << i)) != 0) {
+          stopWheel(wheels[i]);
+          wheels[i].pid.reset();
+        } else wheels[i].write(v[i], ff[i]);
       } catch (RuntimeException e) {
         outputError += " " + IDS[i] + " " + e;
       }
   }
 
   public void stop() {
-    for (var w : wheels) {
-      try {
-        w.drive.stopMotor();
-      } catch (RuntimeException e) {
-        outputError += " drive " + w.ids.drive() + " " + e;
-      }
-      try {
-        w.turn.stopMotor();
-      } catch (RuntimeException e) {
-        outputError += " steer " + w.ids.turn() + " " + e;
-      }
+    for (var w : wheels) stopWheel(w);
+  }
+
+  private void stopWheel(Wheel w) {
+    try {
+      w.drive.stopMotor();
+    } catch (RuntimeException e) {
+      outputError += " drive " + w.ids.drive() + " " + e;
+    }
+    try {
+      w.turn.stopMotor();
+    } catch (RuntimeException e) {
+      outputError += " steer " + w.ids.turn() + " " + e;
     }
   }
 

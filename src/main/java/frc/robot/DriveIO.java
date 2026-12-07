@@ -16,6 +16,7 @@ interface DriveIO extends AutoCloseable {
   @AutoLog
   class DriveInputs {
     public boolean healthy;
+    public int absoluteValid;
     public String fault = "", can = "", incomplete = "";
     public String[] faults = {};
     public long dropped, busErrors, busOff, txFull;
@@ -53,6 +54,10 @@ interface DriveIO extends AutoCloseable {
 
   default void write(SwerveModuleVelocity[] targets, double[] volts) {
     write(targets);
+  }
+
+  default void write(SwerveModuleVelocity[] targets, double[] volts, int stopped) {
+    write(targets, volts);
   }
 
   default void stop() {}

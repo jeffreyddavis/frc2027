@@ -19,6 +19,7 @@ final class RecoveringDrive implements DriveIO {
   }
 
   public void read(DriveInputs in, double now) {
+    in.absoluteValid = 0;
     var io = hardware;
     if (io == null) {
       in.incomplete = retry.remaining();
@@ -35,9 +36,9 @@ final class RecoveringDrive implements DriveIO {
       }
   }
 
-  public void write(SwerveModuleVelocity[] v, double[] ff) {
+  public void write(SwerveModuleVelocity[] v, double[] ff, int stopped) {
     var io = hardware;
-    if (io != null) io.write(v, ff);
+    if (io != null) io.write(v, ff, stopped);
   }
 
   public void stop() {

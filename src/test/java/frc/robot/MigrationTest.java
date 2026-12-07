@@ -290,6 +290,34 @@ class MigrationTest {
   }
 
   @Test
+  void revLossAndRecoveryBothRequireHalfASecond() throws Exception {
+    class Modules implements DriveIO {
+      int valid = 15, running;
+
+      public void read(DriveInputs in, double now) {
+        in.absoluteValid = valid;
+      }
+
+      public void write(SwerveModuleVelocity[] v, double[] ff, int stopped) {
+        running = 15 & ~stopped;
+      }
+    }
+    var io = new Modules();
+    var c = RobotConfig.parse(RobotTest.profile("TEST"), RobotTest.ID);
+    try (var d = new Drive(c, io)) {
+      double[] times = {1, 1.49, 1.5, 2, 2.3, 2.4, 2.89, 2.91};
+      int[] good = {13, 13, 13, 15, 13, 15, 15, 15}, expected = {15, 15, 13, 13, 13, 13, 13, 15};
+      for (int i = 0; i < times.length; i++) {
+        io.valid = good[i];
+        d.read(times[i]);
+        d.robotRelative(new ChassisVelocities(1, 0, 0));
+        d.commit(true, .02);
+        assertEquals(expected[i], io.running);
+      }
+    }
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();

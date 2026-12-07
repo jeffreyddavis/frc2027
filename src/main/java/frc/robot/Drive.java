@@ -24,7 +24,28 @@ final class Drive implements Mechanism, AutoCloseable {
     new SwerveModulePosition()
   };
   private final double[] previousDistance = new double[4];
-  private int previousMask;
+  private int previousMask, stopped;
+  private final double[] transition = {Double.NaN, Double.NaN, Double.NaN, Double.NaN};
+
+  private void protectSteering(double now) {
+    if (config.id() != RobotConfig.Id.TEST) return;
+    for (int i = 0; i < 4; i++) {
+      int bit = 1 << i;
+      boolean good = (inputs.absoluteValid & bit) != 0, blocked = (stopped & bit) != 0;
+      if (good != blocked) transition[i] = Double.NaN;
+      else if (Double.isNaN(transition[i])) transition[i] = now;
+      else if (now - transition[i] >= LOSS_SECONDS) {
+        stopped ^= bit;
+        transition[i] = Double.NaN;
+      }
+      Notices.warning(
+          "SteerEncoder" + i,
+          "REV module stopped, check CANcoder " + DriveIORev.IDS[i].absolute(),
+          (stopped & bit) != 0);
+    }
+    Logger.recordOutput("Drive/StoppedModules", stopped);
+  }
+
   private final Translation2d[] locations;
   private static final double LOSS_SECONDS = .5;
   private double first = Double.POSITIVE_INFINITY, last = Double.NEGATIVE_INFINITY;
@@ -80,6 +101,7 @@ final class Drive implements Mechanism, AutoCloseable {
   void read(double now) {
     io.read(inputs, now);
     Logger.processInputs("Drive", inputs);
+    protectSteering(now);
     for (int i = 0; i < inputs.times.length; i++) integrate(i);
     boolean stale = now - last > .1;
     String[] names = {
@@ -338,7 +360,7 @@ final class Drive implements Mechanism, AutoCloseable {
         targets[i] = original.optimize(angle).cosineScale(angle);
         volts[i] = ff[i] * original.angle.minus(angle).getCos();
       }
-      io.write(targets, volts);
+      io.write(targets, volts, stopped);
     }
     Logger.recordOutput("Drive/FeedforwardVolts", volts);
     Logger.recordOutput("Drive/Targets", targets);
