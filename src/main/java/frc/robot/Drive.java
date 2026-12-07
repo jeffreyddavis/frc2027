@@ -188,16 +188,28 @@ final class Drive implements Mechanism, AutoCloseable {
     boolean moved =
         disabled && trusted && absolute && !initial && !PoseSeeder.agree(h.get(), m.pose(), .3, 10);
     if (moved && !seed.rescue(m)) return "checking disabled relocation";
-    if (!disabled && outlier && (!absolute || !seed.rescue(m))) return "innovation";
-    if (initial || moved || (!disabled && outlier)) {
-      // Preserve motion since capture when replacing the estimator's reference.
-      resetPose(m.pose().transformBy(pose().minus(h.get())));
+    // Compare errors in common field axes. The robot can translate or rotate between frames.
+    var offset =
+        new Pose2d(
+            m.pose().getTranslation().minus(h.get().getTranslation()),
+            m.pose().getRotation().minus(h.get().getRotation()));
+    boolean monitor = !disabled && absolute && !PoseSeeder.agree(h.get(), m.pose(), .3, 10);
+    boolean recovered =
+        monitor && seed.rescue(new Vision.Measurement(t, offset, m.xy(), m.theta()));
+    if (!disabled && outlier && !recovered) return "innovation";
+    if (initial || moved || recovered) {
+      resetPose(
+          recovered
+              ? new Pose2d(
+                  pose().getTranslation().plus(offset.getTranslation()),
+                  heading().plus(offset.getRotation()))
+              : m.pose().transformBy(pose().minus(h.get())));
       seed.vision(t);
       seed.fresh = disabled;
       return initial ? "vision seed" : "vision re-seed";
     }
     if (absolute) {
-      seed.clear();
+      if (!monitor) seed.clear();
       seed.lastFix = t;
     }
     estimator.addVisionMeasurement(m.pose(), t, VecBuilder.fill(m.xy(), m.xy(), m.theta()));

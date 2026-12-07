@@ -206,6 +206,27 @@ class MigrationTest {
   }
 
   @Test
+  void movingRecoveryPreservesTravelAfterCapture() throws Exception {
+    for (double error : new double[] {1, 4}) {
+      var io = new Fake();
+      try (var d = new Drive(RobotTest.sim(), io)) {
+        d.read(1);
+        for (int i = 1; i <= 5; i++) {
+          double now = 1 + i * .1;
+          io.distance = .2 * i;
+          d.read(now);
+          var frame =
+              new Vision.Measurement(
+                  now - .05, new Pose2d(io.distance - .1 + error, 0, Rotation2d.ZERO), 27, 81);
+          var result = d.addVision(frame);
+          if (i == 5) assertEquals("vision re-seed", result);
+        }
+        assertEquals(1 + error, d.pose().getX(), .01);
+      }
+    }
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();
