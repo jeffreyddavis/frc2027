@@ -346,6 +346,17 @@ class MigrationTest {
   }
 
   @Test
+  void cameraWatchRequiresContinuousDisabledConnection() {
+    var watch = new Vision.PoseWatch();
+    assertFalse(watch.missing(0, true, true, false));
+    assertTrue(watch.missing(10, true, true, false));
+    assertFalse(watch.missing(11, true, true, true));
+    assertFalse(watch.missing(20, true, true, false));
+    assertFalse(watch.missing(21, false, true, false));
+    assertFalse(watch.missing(33, true, true, false));
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();
@@ -363,7 +374,7 @@ class MigrationTest {
                     + "camera.one=1,device\n"
                     + "camera.two=1,device\n"
                     + "mt2.one=true\n"
-                    + "switchModes.one=true"),
+                    + "switchModes.one=true\ndisabledPipeline.one=3"),
             null);
     var nt = org.wpilib.networktables.NetworkTableInstance.getDefault();
     var one = nt.getTable("one");
@@ -376,7 +387,10 @@ class MigrationTest {
         var imu = one.getDoubleTopic("imumode_set").subscribe(-1);
         var yaw = one.getDoubleArrayTopic("robot_orientation_set").subscribe(new double[0]);
         var calibration =
-            nt.getTable("SmartDashboard").getBooleanTopic("Calibrate Limelights").publish()) {
+            nt.getTable("Tunables")
+                .getSubTable("Vision")
+                .getBooleanTopic("CalibrateLimelights")
+                .publish()) {
       d.read(9.5);
       d.read(10);
       var packet = RobotTest.packet();
@@ -385,7 +399,7 @@ class MigrationTest {
       orb.set(packet, 9990000000L);
       a.set(packet, 10000000000L);
       vision.update(d, 10, true);
-      assertEquals(1, pipeline.get());
+      assertEquals(3, pipeline.get());
       assertEquals(PoseSeeder.State.UNSEEDED, d.seed.state);
       calibration.set(true);
       b.set(packet, 10010000000L);

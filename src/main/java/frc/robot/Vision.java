@@ -66,6 +66,19 @@ final class Vision implements AutoCloseable {
             mt2 ? Double.POSITIVE_INFINITY : angular * scale));
   }
 
+  static final class PoseWatch {
+    double since = Double.NaN;
+
+    boolean missing(double now, boolean disabled, boolean connected, boolean pose) {
+      if (!disabled || !connected) {
+        since = Double.NaN;
+        return false;
+      }
+      if (pose || Double.isNaN(since)) since = now;
+      return now - since >= 10;
+    }
+  }
+
   private static final class Camera implements AutoCloseable {
     final RobotConfig.Camera config;
     final CameraInputsAutoLogged in = new CameraInputsAutoLogged();
@@ -164,7 +177,7 @@ final class Vision implements AutoCloseable {
               drive.heading().getDegrees(), Math.toDegrees(drive.measured().omega), 0, 0, 0, 0
             });
       if (pipeline != null) {
-        pipeline.set(disabled && !calibrate ? 1 : 0);
+        pipeline.set(disabled && !calibrate ? config.disabledPipeline() : 0);
         imu.set(disabled && calibrate ? 1 : 0);
       }
       var a = poses.readQueue();
@@ -184,10 +197,13 @@ final class Vision implements AutoCloseable {
       }
     }
 
+    private final PoseWatch watch = new PoseWatch();
+
     void collect(double now, boolean disabled, Queue<Frame> pending) {
       String key = "Vision/" + config.name();
       Logger.processInputs(key, in);
       int rejected = 0;
+      boolean reported = false;
       for (int i = 0; i < in.timestamps.length; i++) {
         boolean mt2 = i < in.secondary.length && in.secondary[i];
         int stream = mt2 ? 1 : 0;
@@ -200,9 +216,14 @@ final class Vision implements AutoCloseable {
           continue;
         }
         seen.get(stream).removeIf(stamp -> stamp * 1e-9 < now - 1.1);
+        reported |= !mt2;
         boolean trusted = !mt2 && (a[7] >= 2 || (a[9] < 2 && a[17] <= .15));
         pending.add(new Frame(key, m.get(), !mt2, trusted, disabled));
       }
+      Notices.warning(
+          "NoPose-" + config.name(),
+          config.name() + " connected but no valid disabled pose for 10 s. Check tags and pipeline",
+          watch.missing(now, disabled, in.connected, reported));
       Logger.recordOutput(key + "/InvalidPackets", rejected);
     }
 
@@ -216,7 +237,7 @@ final class Vision implements AutoCloseable {
       new PriorityQueue<>(Comparator.comparingDouble(f -> f.m.time()));
   private final Map<String, Measurement> recent = new HashMap<>();
   private final QuestSource quest;
-  private final BooleanSubscriber calibration;
+  private final BooleanEntry calibration;
   private final VisionControlsAutoLogged controls = new VisionControlsAutoLogged();
 
   Vision(RobotConfig c, boolean replay) {
@@ -224,7 +245,7 @@ final class Vision implements AutoCloseable {
     if (c.simVision())
       cameras.add(
           new Camera(
-              new RobotConfig.Camera("sim", 1, new double[0], .02, .04, false, false),
+              new RobotConfig.Camera("sim", 1, new double[0], .02, .04, false, false, 0),
               replay,
               true));
     quest = c.quest() ? new QuestSource(c, replay) : null;
@@ -232,9 +253,11 @@ final class Vision implements AutoCloseable {
         replay
             ? null
             : NetworkTableInstance.getDefault()
-                .getTable("SmartDashboard")
-                .getBooleanTopic("Calibrate Limelights")
-                .subscribe(false);
+                .getTable("Tunables")
+                .getSubTable("Vision")
+                .getBooleanTopic("CalibrateLimelights")
+                .getEntry(false);
+    if (calibration != null) calibration.setDefault(false);
   }
 
   int connected() {
