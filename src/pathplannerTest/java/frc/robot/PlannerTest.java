@@ -155,4 +155,51 @@ class PlannerTest {
       AutoBuilder.resetForTesting();
     }
   }
+
+  @Test
+  void replayedSymmetryMatchesPlannerAndFileStart() throws Exception {
+    var old = frc.robot.field.FieldGeometry.current();
+    var previous = com.pathplanner.lib.util.FlippingUtil.symmetryType;
+    AutoBuilder.resetForTesting();
+    try (var d = new Drive(RobotTest.sim(), new MigrationTest.Fake())) {
+      assertTrue(RobotTest.sim().fieldSymmetry().isEmpty());
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> RobotConfig.parse(RobotConfig.SIM + "\nfieldSymmetry=other", null));
+      for (String mode : List.of("mirrored", "rotational")) {
+        var c = RobotConfig.parse(RobotConfig.SIM + "\nfieldSymmetry=" + mode, null);
+        var chosen = old.withSymmetry(c.fieldSymmetry());
+        var live = new SetupInputsAutoLogged();
+        live.symmetry = chosen.symmetry().name();
+        var table = new org.littletonrobotics.junction.LogTable(0);
+        live.toLog(table);
+        var replay = new SetupInputsAutoLogged();
+        replay.fromLog(table);
+        frc.robot.field.FieldGeometry.install(
+            old.length(),
+            old.width(),
+            old.source(),
+            old.layoutJson(),
+            old.warning(),
+            replay.symmetry);
+        AutoBuilder.resetForTesting();
+        Paths.configure(d, () -> true);
+        var auto = Paths.load("Test - Forward 0.5m");
+        assertEquals(mode.equals("mirrored") ? 2 : 6.07, auto.start(true).getY(), 1e-9);
+        var p = new Pose2d(2, 3, Rotation2d.fromDegrees(35));
+        assertEquals(
+            chosen.alliance(p, true), com.pathplanner.lib.util.FlippingUtil.flipFieldPose(p));
+      }
+    } finally {
+      AutoBuilder.resetForTesting();
+      frc.robot.field.FieldGeometry.install(
+          old.length(),
+          old.width(),
+          old.source(),
+          old.layoutJson(),
+          old.warning(),
+          old.symmetry().name());
+      com.pathplanner.lib.util.FlippingUtil.symmetryType = previous;
+    }
+  }
 }

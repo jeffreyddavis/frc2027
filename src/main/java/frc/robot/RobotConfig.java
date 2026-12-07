@@ -1,5 +1,6 @@
 package frc.robot;
 
+import frc.robot.field.FieldGeometry.Symmetry;
 import java.io.*;
 import java.util.*;
 import org.wpilib.hardware.bus.CANPort;
@@ -14,6 +15,7 @@ record RobotConfig(
     Integer motor,
     List<Camera> cameras,
     boolean testAuto,
+    Optional<Symmetry> fieldSymmetry,
     boolean strictStick,
     boolean testController,
     double testSpeedFraction,
@@ -177,6 +179,18 @@ record RobotConfig(
     require(scale >= 0 && scale <= 1, "pathFeedforwardScale must be between 0 and 1");
     double ca = positive(p, "correctionAcceleration", 3),
         cw = positive(p, "correctionAngularAcceleration", 6);
+    Optional<Symmetry> symmetry = Optional.empty();
+    if (p.containsKey("fieldSymmetry")) {
+      symmetry =
+          Optional.of(
+              switch (take(p, "fieldSymmetry")) {
+                case "rotational" -> Symmetry.ROTATIONAL;
+                case "mirrored" -> Symmetry.MIRRORED;
+                default ->
+                    throw new IllegalArgumentException(
+                        "fieldSymmetry must be rotational or mirrored");
+              });
+    }
     String stick = p.containsKey("driverStick") ? take(p, "driverStick") : "any";
     require(Set.of("any", "strict").contains(stick), "driverStick must be any or strict");
     boolean testController = flag(p, "testController");
@@ -195,6 +209,7 @@ record RobotConfig(
         motor,
         List.copyOf(cameras),
         Boolean.parseBoolean(auto),
+        symmetry,
         stick.equals("strict"),
         testController,
         testSpeed,

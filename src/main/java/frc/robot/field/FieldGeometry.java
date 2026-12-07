@@ -8,25 +8,25 @@ import org.wpilib.fields.Field;
 import org.wpilib.math.geometry.*;
 
 public record FieldGeometry(
-    double length, double width, String source, Optional<Field> layout, String warning) {
+    double length,
+    double width,
+    String source,
+    Optional<Field> layout,
+    String warning,
+    Symmetry symmetry) {
   public static final FieldGeometry PRACTICE =
       new FieldGeometry(16.54, 8.07, "2026 fallback", Optional.empty(), "");
   private static FieldGeometry active = PRACTICE;
 
-  public static FieldGeometry current() {
-    return active;
-  }
-
-  public FieldGeometry {
-    if (!(length > 0 && width > 0 && Double.isFinite(length + width)))
-      throw new IllegalArgumentException("Invalid field dimensions");
-  }
-
+  // Both transforms use blue-origin coordinates. Reflection reverses the
+  // sense of rotation. Driver-relative stick and MOVE directions depend
+  // only on the station wall and never pass through this transform.
   public Pose2d alliance(Pose2d blue, boolean red) {
-    return red
-        ? new Pose2d(
-            length - blue.getX(), width - blue.getY(), blue.getRotation().plus(Rotation2d.PI))
-        : blue;
+    if (!red) return blue;
+    var yaw = blue.getRotation();
+    return symmetry == Symmetry.MIRRORED
+        ? new Pose2d(length - blue.getX(), blue.getY(), Rotation2d.PI.minus(yaw))
+        : new Pose2d(length - blue.getX(), width - blue.getY(), yaw.plus(Rotation2d.PI));
   }
 
   public static FieldGeometry season(Field layout) {
@@ -40,9 +40,8 @@ public record FieldGeometry(
         .orElse("");
   }
 
-  // Restore even on the live robot from the exact same logged snapshot used by replay.
   public static void install(
-      double length, double width, String source, String json, String warning) {
+      double length, double width, String source, String json, String warning, String symmetry) {
     active =
         new FieldGeometry(
             length,
@@ -51,7 +50,8 @@ public record FieldGeometry(
             json.isBlank()
                 ? Optional.empty()
                 : Optional.of(Jsonb.instance().type(Field.class).fromJson(json)),
-            warning);
+            warning,
+            Symmetry.valueOf(symmetry));
   }
 
   public static FieldGeometry load(Path deploy) throws IOException {
@@ -68,6 +68,29 @@ public record FieldGeometry(
       throw new IOException("Cannot initialize FieldConstantsProvider", e);
     }
     return select(deploy, provider);
+  }
+
+  public FieldGeometry {
+    if (!(length > 0 && width > 0 && Double.isFinite(length + width)))
+      throw new IllegalArgumentException("Invalid field dimensions");
+  }
+
+  public enum Symmetry {
+    ROTATIONAL,
+    MIRRORED
+  }
+
+  public static FieldGeometry current() {
+    return active;
+  }
+
+  FieldGeometry(
+      double length, double width, String source, Optional<Field> layout, String warning) {
+    this(length, width, source, layout, warning, Symmetry.ROTATIONAL);
+  }
+
+  public FieldGeometry withSymmetry(Optional<Symmetry> override) {
+    return new FieldGeometry(length, width, source, layout, warning, override.orElse(symmetry));
   }
 
   static FieldGeometry select(Path deploy, FieldProvider provider) throws IOException {
@@ -88,7 +111,8 @@ public record FieldGeometry(
               + " x "
               + grid.width
               + " m";
-    return new FieldGeometry(season.length, season.width, season.source, season.layout, warning);
+    return new FieldGeometry(
+        season.length, season.width, season.source, season.layout, warning, provider.symmetry());
   }
 }
 

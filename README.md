@@ -142,7 +142,7 @@ FieldGeometry selects the season provider, then navgrid field_size, then the
 After kickoff install the provider and independent reference layout. Follow
 [geometry validation](VALIDATION.md#field-geometry). Update each Limelight’s own
 field map because botpose uses the map on the camera. Swap the Elastic Field
-background and verify Blue Wall coordinates. Check rotational symmetry, regenerate
+background and verify Blue Wall coordinates. Check provider symmetry and any `fieldSymmetry` override (rotational or mirrored), regenerate
 the navgrid in the GUI and inspect every path on both alliances. The shipped grid
 contains no obstacles. Update the simulation expectations and rerun validation.
 

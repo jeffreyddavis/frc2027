@@ -74,4 +74,30 @@ class FieldConstantsValidationTest {
             + " and Elastic background.");
     assertTrue(errors.isEmpty(), errors.toString());
   }
+
+  @Test
+  void mirroredProviderAndOverride(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+    FieldProvider provider =
+        new FieldProvider() {
+          public FieldGeometry load(Path deploy) {
+            return FieldGeometry.PRACTICE;
+          }
+
+          public FieldGeometry.Symmetry symmetry() {
+            return FieldGeometry.Symmetry.MIRRORED;
+          }
+        };
+    var g = FieldGeometry.select(dir, provider).withSymmetry(Optional.empty());
+    var blue = new Pose2d(2, 3, Rotation2d.fromDegrees(35));
+    assertEquals(blue, g.alliance(blue, false));
+    var red = g.alliance(blue, true);
+    assertEquals(14.54, red.getX(), 1e-9);
+    assertEquals(3, red.getY(), 1e-9);
+    assertEquals(145, red.getRotation().getDegrees(), 1e-9);
+    assertEquals(blue, g.alliance(red, true));
+    var rotated =
+        g.withSymmetry(Optional.of(FieldGeometry.Symmetry.ROTATIONAL)).alliance(blue, true);
+    assertEquals(5.07, rotated.getY(), 1e-9);
+    assertEquals(-145, rotated.getRotation().getDegrees(), 1e-9);
+  }
 }

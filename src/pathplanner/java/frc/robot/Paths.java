@@ -74,8 +74,14 @@ final class Paths implements AutoSource {
   }
 
   static void configure(Drive drive, BooleanSupplier red) {
-    FlippingUtil.fieldSizeX = FieldGeometry.current().length();
-    FlippingUtil.fieldSizeY = FieldGeometry.current().width();
+    var field = FieldGeometry.current();
+    FlippingUtil.fieldSizeX = field.length();
+    FlippingUtil.fieldSizeY = field.width();
+    FlippingUtil.symmetryType =
+        switch (field.symmetry()) {
+          case ROTATIONAL -> FlippingUtil.FieldSymmetry.kRotational;
+          case MIRRORED -> FlippingUtil.FieldSymmetry.kMirrored;
+        };
     registerNamedCommands();
     double resistance = motor(drive.config).R;
     AutoBuilder.configure(

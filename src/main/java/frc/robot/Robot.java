@@ -15,7 +15,7 @@ import org.wpilib.opmode.OpMode;
 public final class Robot extends LoggedOpModeRobot {
   @AutoLog
   public static class SetupInputs {
-    public String properties = "";
+    public String properties = "", symmetry = "ROTATIONAL";
     public double length = FieldGeometry.PRACTICE.length(), width = FieldGeometry.PRACTICE.width();
     public String fieldSource = "recorded dimensions", layoutJson = "", fieldWarning = "";
   }
@@ -83,20 +83,20 @@ public final class Robot extends LoggedOpModeRobot {
                   + "\nsimVision="
                   + System.getenv("FRC_SIM_VISION");
       }
+      // Replay restores the effective symmetry even when a different provider is installed.
+      if (replay) Logger.processInputs("Setup", setup);
+      config = RobotConfig.parse(setup.properties, physical);
       if (!replay) {
-        var field = FieldGeometry.load(org.wpilib.system.Filesystem.getDeployDirectory().toPath());
-        setup.length = field.length();
-        setup.width = field.width();
-        setup.fieldSource = field.source();
-        setup.layoutJson = field.layoutJson();
-        setup.fieldWarning = field.warning();
+        var field =
+            FieldGeometry.load(org.wpilib.system.Filesystem.getDeployDirectory().toPath())
+                .withSymmetry(config.fieldSymmetry());
+        captureField(field);
+        Logger.processInputs("Setup", setup);
       }
-      Logger.processInputs("Setup", setup);
-      FieldGeometry.install(
-          setup.length, setup.width, setup.fieldSource, setup.layoutJson, setup.fieldWarning);
+      installField();
+      Logger.recordOutput("Field/Symmetry", setup.symmetry);
       Logger.recordOutput("Field/Source", setup.fieldSource);
       Notices.warning("FieldSize", setup.fieldWarning, !setup.fieldWarning.isBlank());
-      config = RobotConfig.parse(setup.properties, physical);
       if (isSimulation() && !replay && config.id() != RobotConfig.Id.SIM)
         throw new IllegalArgumentException("Desktop requires SIM");
     } catch (java.io.IOException | RuntimeException e) {
@@ -260,5 +260,24 @@ public final class Robot extends LoggedOpModeRobot {
     if (motor != null) motor.close();
     if (drive != null) drive.close();
     super.close();
+  }
+
+  private void captureField(FieldGeometry field) {
+    setup.symmetry = field.symmetry().name();
+    setup.length = field.length();
+    setup.width = field.width();
+    setup.fieldSource = field.source();
+    setup.layoutJson = field.layoutJson();
+    setup.fieldWarning = field.warning();
+  }
+
+  private void installField() {
+    FieldGeometry.install(
+        setup.length,
+        setup.width,
+        setup.fieldSource,
+        setup.layoutJson,
+        setup.fieldWarning,
+        setup.symmetry);
   }
 }
