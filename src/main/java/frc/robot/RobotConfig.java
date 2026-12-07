@@ -53,7 +53,8 @@ record RobotConfig(
       boolean mt2,
       boolean switchModes,
       int disabledPipeline,
-      int enabledPipeline) {}
+      int enabledPipeline,
+      int calibrationPipeline) {}
 
   static final String SIM =
       "robot=SIM\ndriveBus=SIM\nmechanismBus=NONE\nmotor=OFF\ncameras=\ntestAuto=true";
@@ -123,7 +124,8 @@ record RobotConfig(
                 flag(p, "mt2." + name),
                 flag(p, "switchModes." + name),
                 pipeline(p, "disabledPipeline." + name),
-                pipeline(p, "enabledPipeline." + name)));
+                pipeline(p, "enabledPipeline." + name),
+                pipeline(p, "calibrationPipeline." + name)));
       }
     boolean hasStart = p.containsKey("startPose");
     Pose2d start = hasStart ? pose(take(p, "startPose")) : new Pose2d();

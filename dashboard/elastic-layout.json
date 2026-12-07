@@ -168,7 +168,7 @@
             "type": "Text Display",
             "x": 0.0,
             "y": 480.0,
-            "width": 480.0,
+            "width": 288.0,
             "height": 96.0,
             "properties": {
               "topic": "/AdvantageKit/RealOutputs/Dashboard/Quest",
@@ -193,6 +193,22 @@
               "show_other_objects": true,
               "show_trajectories": false,
               "field_rotation": 0.0
+            }
+          },
+          {
+            "title": "Ready for auto",
+            "type": "Boolean Box",
+            "x": 288.0,
+            "y": 480.0,
+            "width": 192.0,
+            "height": 96.0,
+            "properties": {
+              "topic": "/AdvantageKit/RealOutputs/Dashboard/Ready",
+              "period": 0.1,
+              "true_color": 4283215696,
+              "false_color": 4294198070,
+              "true_icon": "None",
+              "false_icon": "None"
             }
           }
         ]

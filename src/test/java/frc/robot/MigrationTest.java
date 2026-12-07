@@ -453,7 +453,10 @@ class MigrationTest {
                     + "camera.one=1,device\n"
                     + "camera.two=1,device\n"
                     + "mt2.one=true\n"
-                    + "switchModes.one=true\ndisabledPipeline.one=3\nenabledPipeline.one=4"),
+                    + "switchModes.one=true\n"
+                    + "disabledPipeline.one=3\n"
+                    + "enabledPipeline.one=4\n"
+                    + "calibrationPipeline.one=5"),
             null);
     var nt = org.wpilib.networktables.NetworkTableInstance.getDefault();
     var one = nt.getTable("one");
@@ -484,7 +487,7 @@ class MigrationTest {
       b.set(packet, 10010000000L);
       d.read(10.02);
       vision.update(d, 10.02, true);
-      assertEquals(0, pipeline.get());
+      assertEquals(5, pipeline.get());
       assertEquals(1, imu.get());
       for (int i = 1; i <= 5; i++) {
         double now = 10.02 + .04 * i;

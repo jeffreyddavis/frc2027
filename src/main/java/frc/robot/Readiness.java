@@ -4,6 +4,7 @@ import org.wpilib.math.geometry.Pose2d;
 
 record Readiness(Level level, String reason) {
   enum Level {
+    TELEOP,
     READY,
     CHECK,
     NOT_READY
@@ -36,6 +37,8 @@ record Readiness(Level level, String reason) {
       ReadyConfig limits) {}
 
   static Readiness evaluate(Inputs i) {
+    if (i.name.isEmpty() || i.name.equals("Drive"))
+      return new Readiness(Level.TELEOP, "teleop selected, pose " + i.state);
     if (!i.incomplete.isBlank())
       return new Readiness(Level.NOT_READY, "drive configuration incomplete - " + i.incomplete);
     if (!i.known) return new Readiness(Level.NOT_READY, "alliance unknown");

@@ -212,6 +212,8 @@ class DelayedTest {
       hb2.set(1, 10000000000L);
       v.update(d, 10);
       assertEquals(1, v.count(k, ACCEPTED));
+      assertEquals(1, v.tags(10.49));
+      assertEquals(0, v.tags(10.5));
       assertEquals(1, v.count(k, PAIRED));
       assertEquals(1, v.count(k, DUPLICATE));
       assertTrue(d.pose().getX() > 0);

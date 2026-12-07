@@ -23,6 +23,7 @@ final class Dashboard {
   }
 
   static void failure(String message, boolean replay) {
+    Logger.recordOutput("Dashboard/Ready", false);
     Logger.recordOutput("Dashboard/Level", "NOT_READY");
     Logger.recordOutput("Dashboard/Reason", message);
     if (!replay) {
@@ -60,11 +61,12 @@ final class Dashboard {
     seed.report(d, age, count, e, disabled);
     Logger.recordOutput("Pose/SelectedAuto", name);
     Logger.recordOutput("Dashboard/SelectedAuto", name);
+    Logger.recordOutput("Dashboard/Ready", r.level() == Readiness.Level.READY);
     Logger.recordOutput("Dashboard/Level", r.level().name());
     Logger.recordOutput("Dashboard/Reason", r.reason());
     Logger.recordOutput("Dashboard/SeedState", seed.state.name());
     Logger.recordOutput("Dashboard/FixAgeSec", age);
-    Logger.recordOutput("Dashboard/TagCount", vision.tags);
+    Logger.recordOutput("Dashboard/TagCount", vision.tags(d.now));
     Logger.recordOutput("Dashboard/CameraCount", count);
     Logger.recordOutput("Dashboard/ErrorToStartMeters", e.metres());
     Logger.recordOutput("Dashboard/HeadingErrorDeg", e.degrees());
@@ -84,6 +86,7 @@ final class Dashboard {
       addData("AUTO", name.isEmpty() ? "none" : name + (start == null ? " - no start pose" : ""));
       String color =
           switch (r.level()) {
+            case TELEOP -> "";
             case READY -> "\033[32m";
             case CHECK -> "\033[33m";
             case NOT_READY -> "\033[31m";
@@ -96,7 +99,7 @@ final class Dashboard {
               "%s fix %s tags %d cameras %d Quest %s",
               seed.state,
               age < 0 ? "--" : String.format(Locale.ROOT, "%.2fs", age),
-              vision.tags,
+              vision.tags(d.now),
               count,
               vision.questConnected() ? "yes" : "no"));
       addData(

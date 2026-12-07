@@ -237,11 +237,12 @@ final class Vision implements AutoCloseable {
               drive.heading().getDegrees(), Math.toDegrees(drive.measured().omega), 0, 0, 0, 0
             });
       if (pipeline != null) {
+        boolean calibrationActive = testCalibration || disabled && calibrate;
         pipeline.set(
-            !(testCalibration || disabled && calibrate) && disabled
-                ? config.disabledPipeline()
-                : disabled || testCalibration ? 0 : config.enabledPipeline());
-        imu.set(testCalibration || disabled && calibrate ? 1 : 0);
+            calibrationActive
+                ? config.calibrationPipeline()
+                : disabled ? config.disabledPipeline() : config.enabledPipeline());
+        imu.set(calibrationActive ? 1 : 0);
       }
       var a = poses.readQueue();
       var b = orb == null ? new TimestampedDoubleArray[0] : orb.readQueue();
@@ -364,7 +365,7 @@ final class Vision implements AutoCloseable {
     if (c.simVision())
       cameras.add(
           new Camera(
-              new RobotConfig.Camera("sim", 1, new double[0], .02, .04, 1, false, false, 0, 0),
+              new RobotConfig.Camera("sim", 1, new double[0], .02, .04, 1, false, false, 0, 0, 0),
               replay,
               true));
     quest = c.quest() ? new QuestSource(c, replay) : null;
@@ -442,7 +443,12 @@ final class Vision implements AutoCloseable {
     return batches.computeIfAbsent(key, k -> new Batch()).counts.getOrDefault(reason, 0L);
   }
 
-  int tags;
+  private int tags;
+  private double acceptedAt = Double.NEGATIVE_INFINITY;
+
+  int tags(double now) {
+    return now - acceptedAt < .5 ? tags : 0;
+  }
 
   private void finish(Frame f, Reason r, double[] residual) {
     String k = f.key;
@@ -471,11 +477,6 @@ final class Vision implements AutoCloseable {
           residual.length == 3 ? residual[1] : Double.NaN,
           residual.length == 3 ? residual[2] : Double.NaN
         });
-    if (f.absolute
-        && (r == Reason.ACCEPTED
-            || r == Reason.SEED
-            || r == Reason.RESEED_DISABLED
-            || r == Reason.RESEED_ENABLED)) tags = f.tags;
   }
 
   private boolean previousDisabled;
@@ -602,6 +603,14 @@ final class Vision implements AutoCloseable {
       m = weight(m, drive.spinAt(m.time), now - m.time, limits);
     }
     var result = drive.addVision(m, disabled, trust, f.absolute, fixTime);
+    if (!source.key.equals("Quest")
+        && (result == Reason.ACCEPTED
+            || result == Reason.SEED
+            || result == Reason.RESEED_DISABLED
+            || result == Reason.RESEED_ENABLED)) {
+      tags = source.tags;
+      acceptedAt = now;
+    }
     finish(
         new Frame(
             source.key,
