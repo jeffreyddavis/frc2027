@@ -119,17 +119,25 @@ class MigrationTest {
   }
 
   @Test
-  void fallbackAndManualHaveDistinctPrecedence() throws Exception {
+  void headingResetAllowsVision() throws Exception {
     try (var d = new Drive(RobotTest.sim(), new Fake())) {
       d.read(1);
+      d.resetHeading(Rotation2d.PI);
+      d.read(1.02);
+      assertEquals("vision seed", d.addVision(fix(1.02, 5), true, true, true));
+      assertEquals(5, d.pose().getX());
+    }
+  }
+
+  @Test
+  void headingResetAllowsFallback() throws Exception {
+    try (var d = new Drive(RobotTest.sim(), new Fake())) {
+      d.read(1);
+      d.resetHeading(Rotation2d.ZERO);
       var start = new Pose2d(2, 3, Rotation2d.PI);
       d.seed.autoStart(d, start);
       assertEquals(start, d.pose());
       assertEquals(PoseSeeder.State.AUTO_FALLBACK, d.seed.state);
-      d.resetHeading(Rotation2d.ZERO);
-      d.seed.autoStart(d, start);
-      assertEquals(PoseSeeder.State.MANUAL, d.seed.state);
-      assertEquals(0, d.heading().getRadians(), 1e-9);
     }
   }
 

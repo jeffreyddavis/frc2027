@@ -9,8 +9,7 @@ final class PoseSeeder {
   enum State {
     UNSEEDED,
     VISION,
-    AUTO_FALLBACK,
-    MANUAL
+    AUTO_FALLBACK
   }
 
   State state = State.UNSEEDED;
@@ -29,12 +28,6 @@ final class PoseSeeder {
   void clear() {
     candidate = null;
     count = 0;
-  }
-
-  void manual() {
-    state = State.MANUAL;
-    clear();
-    teleopUnseeded = false;
   }
 
   boolean rescue(Vision.Measurement m) {

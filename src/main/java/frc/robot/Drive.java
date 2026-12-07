@@ -79,7 +79,6 @@ final class Drive implements Mechanism, AutoCloseable {
 
   void resetHeading(Rotation2d angle) {
     resetPose(new Pose2d(pose().getTranslation(), angle));
-    seed.manual();
   }
 
   void read(double now) {
