@@ -117,7 +117,7 @@ public final class Robot extends LoggedOpModeRobot {
 
       public void start() {
         if (teleop) drive.seed.teleop();
-        else if (auto != null) drive.seed.autoStart(drive, auto.start(red()));
+        else drive.seed.autoStart(drive, auto == null ? null : auto.start(red()));
         command = factory.get();
         scheduler.schedule(command);
       }
@@ -204,6 +204,7 @@ public final class Robot extends LoggedOpModeRobot {
 
   @Override
   public void disabledInit() {
+    if (drive != null) drive.seed.enabled();
     scheduler.cancelAll();
     stop();
   }

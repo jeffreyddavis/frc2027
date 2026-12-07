@@ -12,6 +12,13 @@ final class PoseSeeder {
     AUTO_FALLBACK
   }
 
+  boolean fresh;
+
+  void enabled() {
+    fresh = false;
+    clear();
+  }
+
   State state = State.UNSEEDED;
   double lastFix = Double.NEGATIVE_INFINITY;
   private Vision.Measurement candidate;
@@ -53,11 +60,13 @@ final class PoseSeeder {
   }
 
   void autoStart(Drive drive, Pose2d start) {
+    boolean useVision = fresh;
+    enabled();
     if (start == null) return;
     Logger.recordOutput(
         "Pose/DistanceAtAutoStart",
         drive.pose().getTranslation().getDistance(start.getTranslation()));
-    if (state == State.UNSEEDED) {
+    if (!useVision) {
       drive.resetPose(start);
       state = State.AUTO_FALLBACK;
       clear();
@@ -65,11 +74,13 @@ final class PoseSeeder {
   }
 
   void teleop() {
+    enabled();
     teleopUnseeded = state == State.UNSEEDED;
   }
 
   void report(Drive drive, double now, int cameras, Pose2d start, boolean disabled) {
     if (disabled) teleopUnseeded = false;
+    Logger.recordOutput("Pose/FreshVision", fresh);
     Logger.recordOutput("Pose/SeedState", state.name());
     Logger.recordOutput(
         "Pose/LastFixAge", Double.isFinite(lastFix) ? Math.max(0, now - lastFix) : -1);

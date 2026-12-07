@@ -142,6 +142,28 @@ class MigrationTest {
   }
 
   @Test
+  void eachRunUsesOnlyFreshDisabledVision() throws Exception {
+    try (var d = new Drive(RobotTest.sim(), new Fake())) {
+      var start = new Pose2d(2, 3, Rotation2d.PI);
+      for (int i = 0; i < 2; i++) {
+        d.resetPose(new Pose2d());
+        d.seed.autoStart(d, start);
+        assertEquals(start, d.pose());
+      }
+      d.read(1);
+      d.addVision(fix(1, 6), true, true, true);
+      d.seed.autoStart(d, start);
+      assertEquals(6, d.pose().getX());
+      d.seed.autoStart(d, start);
+      assertEquals(start, d.pose());
+      d.read(2);
+      d.addVision(fix(2, 5), true, true, true);
+      d.seed.autoStart(d, start);
+      assertEquals(5, d.pose().getX());
+    }
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();
