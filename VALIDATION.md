@@ -1,18 +1,19 @@
-# Desktop validation · December 6, 2026
+# Desktop validation · December 7, 2026
 
 Run `.\validate.ps1` on Windows with JDK 25. The [README](README.md) covers setup. Both chassis still require [physical commissioning](COMMISSIONING.md). No deployment or hardware test was performed.
 
 ## Builds and tests
 
 The full PowerShell validator passed. Counts overlap because each build reruns
-the common suite. The last row was an additional independent build.
+the common suite. Each combination also skips the one deliberately disabled
+official field comparison pending kickoff. There were no failures.
 
 | PathPlanner | QuestNav | Passing JUnit tests |
 |---|---|---:|
-| On | Vendored | 68 |
-| Off | Vendored | 64 |
-| On | Off | 66 |
-| Off | Off | 62 |
+| On | Vendored | 78 |
+| Off | Vendored | 73 |
+| On | Off | 76 |
+| Off | Off | 71 |
 
 The validator resolves Systemcore release dependencies. Planner tests check the
 documented binary SHA-256, public controller and Target method descriptors,
@@ -37,14 +38,14 @@ blue-frame metres. Timing and change counts vary between live runs.
 
 | Scenario | First auto end X | Final X | Final Y | Matched pose / velocity change times |
 |---|---:|---:|---:|---:|
-| Manual placement and alignment | 2.500 | 2.500 | 2.000 | 228 / 193 |
-| Blue fallback, file twice | 2.480 | 2.980 | 2.000 | 269 / 236 |
-| Blue vision | 2.479 | 2.973 | 2.011 | 315 / 176 |
-| Blue vision, 0.30 m lateral offset | 2.474 | 2.972 | 2.014 | 326 / 190 |
-| Red fallback | 14.060 | 13.560 | 6.070 | 209 / 178 |
+| Manual placement and alignment | 2.500 | 2.500 | 2.000 | 229 / 193 |
+| Blue fallback, file twice | 2.480 | 2.980 | 2.000 | 270 / 236 |
+| Blue vision | 2.481 | 2.971 | 1.991 | 320 / 177 |
+| Blue vision, 0.30 m lateral offset | 2.477 | 2.970 | 1.999 | 331 / 189 |
+| Red fallback | 14.060 | 13.560 | 6.070 | 210 / 178 |
 | Planner off, Hold then checkout | 0.000 | 0.500 | 0.000 | 150 / 116 |
 
-The offset run moved from Y = 2.299 to 1.996 during the file auto. The manual
+The offset run moved from Y = 2.299 to 2.004 during the file auto. The manual
 run exercised a preset, typed coordinates and a disabled button hold, then
 reported alignment SUCCESS. Scheduler tests check the next command runs only
 after success. The braking test integrates requested speed under the configured
@@ -58,7 +59,26 @@ Replay matches pose and robot-relative limited velocity to 1e-9 at every change 
 
 The original 22-21-56 vision log recorded a trajectory from (2, 2, 0°) to (2.5, 2, 0°). The target stayed at the endpoint. Measured X finished at 2.492 m. The apparent four-metre error came from comparing two frames. The editor stores (6.27, 2.035, 180°) in a rotated centre-origin frame. Subtracting its coordinates from (8.27, 4.035) and rotating 180° gives the blue start (2, 2, 0°). The old graph controller already used pose feedback. The replacement tracks the active segment with the requested holonomic controller. Compare the new moving `Auto/TargetPose` and `Auto/Waypoint` with `Drive/Pose`.
 
+## Controller and guide checks
+
+The alignment simulation also entered **Test controls** in alpha-8 Utility,
+held Xbox B and attached simulated FMS. In the recording and replay, Test/Active
+cleared on the attachment timestamp with B still down. The validator compares
+cycle timestamps because WPILOG can store same-cycle changes in either order.
+Scheduler tests exercise interruption, release, lockout and neutral rearming.
+Raw HID tests cover button masks, axes and wrong-port diagnostics.
+
+The guide tests compare both generated binding tables, resolve repository links
+and check source locations against parsed Java declarations and property keys.
+Run `.\gradlew.bat buttonDocs` after moving definitions. In a separate desktop
+copy the documented Mark auto event and both button examples compiled together.
+All eight focused controller, manual and guide tests passed there. The adapter
+example compiled with a stand-in bridge. Its season data remains unverified.
+
 ## Remaining checks
+
+* Verify actual USB types, indices, axis signs, disconnects and wrong-port warnings. Confirm Utility selection, interruption, deadman release, steering, caps and mode exit on the real DS. Verify LB remembers the intended file and RB restores the correct camera mode. Leave teleop opt-in off for matches.
+* Upload the event map to every camera. Verify MT1 age, paired MT2 weights, stationary reset frequency, calibration indices and agreement on both chassis. Check the DS display and Elastic box, field image and alliance directions. Run the [practice trials](PRACTICE.md).
 
 * The empty practice grid supplies a dimension check only. Confirm season dimensions, symmetry, drawings, clearances and the TEST planning assumptions. Verify editor save and reopen and AdvantageScope rendering visually.
 * Compare Phoenix raw fault words and decoded labels against Tuner on the pinned firmware. Bit assignments remain provisional. Verify bus optimization, rates, retries, encoder recovery, steer limits and feedforward on both chassis. A fake exercises the stop mask and timing. Only a bench test can confirm motor behavior.
@@ -108,7 +128,7 @@ selects Elastic v2027.0.0-alpha10. Compared the layout with that version's
 and [Field reader](https://github.com/Gold872/elastic-dashboard/blob/v2027.0.0-alpha10/lib/widgets/nt_widgets/multi_topic/field_widget/field_widget_model.dart).
 The reader supports struct:Pose2d at Robot and an array of pose structs for Start.
 The validator parses the layout and checks the tab, Field topic and blue wall
-coordinates. Import, rendering and physical placement remain practice checks.
+coordinates plus the Dashboard/Ready Boolean Box. Import, rendering and physical placement remain practice checks.
 
 ## Round four change summary
 
@@ -125,7 +145,7 @@ coordinates. Import, rendering and physical placement remain practice checks.
 | 5 | Kept both identities configurable. Added heartbeat notices, mount provenance, defense instructions and replayable manual placement. |
 | 6 | Split device access from Quest policy, logged absolute provenance and added an off build. |
 | 7 | Kept the DS selector. Shared readiness and placement across logs, display and optional Elastic. |
-| 8 | Added [practice trials](PRACTICE.md) and updated [defaults and tuning guidance](README.md#round-four-settings). |
+| 8 | Added [practice trials](PRACTICE.md) and updated [defaults and tuning guidance](README.md#practice-settings). |
 
 The original 2027 sample dimensions remain the single fallback until an actual
 season field layout is installed. Current camera pairing uses a timing tolerance

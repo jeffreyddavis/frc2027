@@ -190,7 +190,6 @@ public final class Robot extends LoggedOpModeRobot {
       driver.known = MatchState.getAlliance().isPresent();
       driver.red = MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
     }
-    Logger.processInputs("Driver", driver);
     joystick.read(replay, driver);
     Controls.read(1, "Xbox", tests.in, replay);
   }

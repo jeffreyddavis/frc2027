@@ -11,7 +11,7 @@ import org.wpilib.math.geometry.*;
 class FieldConstantsValidationTest {
   @Test
   void precedenceMismatchAndFlip(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
-    assertEquals(FieldGeometry.PRACTICE, FieldGeometry.load(dir));
+    assertEquals(FieldGeometry.PRACTICE, FieldGeometry.select(dir, null));
     Path grid = dir.resolve("pathplanner/navgrid.json");
     Files.createDirectories(grid.getParent());
     Files.writeString(
@@ -19,7 +19,7 @@ class FieldConstantsValidationTest {
         """
         {"field_size":{"x":14.2,"y":7.4}}
         """);
-    var g = FieldGeometry.load(dir);
+    var g = FieldGeometry.select(dir, null);
     assertEquals("navgrid", g.source());
     assertEquals(14.2, g.length());
     assertEquals(7.4, g.width());
@@ -47,7 +47,7 @@ class FieldConstantsValidationTest {
         """);
     assertTrue(FieldGeometry.select(dir, provider).warning().contains("mismatch"));
     Files.writeString(grid, "{}");
-    assertFalse(FieldGeometry.load(dir).warning().isBlank());
+    assertFalse(FieldGeometry.select(dir, null).warning().isBlank());
   }
 
   @Test

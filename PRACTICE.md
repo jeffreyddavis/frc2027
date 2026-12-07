@@ -9,7 +9,7 @@ controller logs or identities.
 
 Desktop tests exercise synthetic timing, gates, command outcomes and replay.
 They cannot measure slip, real latency, mount accuracy or stopping distance.
-Use the [settings table](README.md#round-four-settings) as a starting point.
+Use the [settings table](README.md#practice-settings) as a starting point.
 
 ## Reading one observation
 

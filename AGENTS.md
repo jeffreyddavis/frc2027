@@ -1,5 +1,7 @@
 # Team 7768 robot code
 
+[Developer guide](docs/DEVELOPER.md) · [Printable field setup](docs/FIELD_SETUP.md) · [Driver guide](docs/DRIVER.md) · [Season field package](src/main/java/frc/robot/field/README.md)
+
 Read README.md, COMMISSIONING.md and VALIDATION.md before changing robot behavior.
 Use the pinned WPILib alpha, Commands v3, AdvantageKit and vendor sources.
 Check APIs against those versions. Preserve hardware constants unless explicitly asked.
@@ -26,6 +28,8 @@ Use monotonic robot seconds for estimator and control. Convert logger and local 
 nanoseconds once. Subtract total camera latency in seconds once. Preserve capture
 and receipt separately. CTRE samples subtract signal latency. REV and sim use loop
 time. Check Quest server seconds and the actual clocks on hardware after upgrades.
+
+Keep controller bindings in DriverControls and TestControls. Run .\gradlew.bat buttonDocs after changing tables or moving linked declarations. Review the generated guide changes. Keep field elements inside the field package.
 
 ## Verification and publication
 

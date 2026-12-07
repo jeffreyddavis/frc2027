@@ -54,7 +54,7 @@ final class PosePanel implements AutoCloseable {
 
   void actions(Drive d, boolean disabled, String name, Pose2d start) {
     if (!disabled) {
-      Notices.show("ManualPose", "Manual pose", false, Alert.Level.LOW);
+      if (!d.testing) Notices.show("ManualPose", "Manual pose", false, Alert.Level.LOW);
       return;
     }
     Pose2d pose;

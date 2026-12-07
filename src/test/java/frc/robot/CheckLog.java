@@ -13,6 +13,9 @@ public final class CheckLog {
     String root = prefix.substring(0, prefix.length() - "Drive/".length());
     boolean sawPath = false, sawTarget = false, selectedDisabled = false, enabled = false;
     boolean aligned = false, preset = false, manual = false;
+    var fms = new TreeMap<Long, Boolean>();
+    var active = new TreeMap<Long, Boolean>();
+    var held = new TreeMap<Long, Boolean>();
     List<String> selections = new ArrayList<>();
     String seed = "";
     boolean repeat = Boolean.parseBoolean(System.getenv("FRC_REPEAT_AUTO"));
@@ -27,6 +30,12 @@ public final class CheckLog {
         continue;
       }
       String name = names.get(record.getEntry());
+      if ("/DriverStation/FMSAttached".equals(name))
+        fms.put(record.getTimestamp(), record.getBoolean());
+      if ((root + "Test/Active").equals(name))
+        active.put(record.getTimestamp(), record.getBoolean());
+      if ("/Xbox/Buttons".equals(name))
+        held.put(record.getTimestamp(), (record.getInteger() & 2) != 0);
       if ("/DriverStation/Enabled".equals(name)) {
         boolean next = record.getBoolean();
         if (next && !enabled) {
@@ -88,6 +97,18 @@ public final class CheckLog {
             + ", disabled selection "
             + selectedDisabled);
     if (Boolean.parseBoolean(System.getenv("FRC_ALIGN_DEMO"))) {
+      // WPILOG can write changes in either order within a cycle.
+      boolean locked = false;
+      var times = new TreeSet<>(fms.keySet());
+      times.addAll(active.keySet());
+      times.addAll(held.keySet());
+      for (long time : times) {
+        if (!fms.floorEntry(time).getValue()) continue;
+        if (active.floorEntry(time).getValue()) throw new AssertionError("Test active under FMS");
+        var before = active.lowerEntry(time);
+        if (before != null && before.getValue() && held.floorEntry(time).getValue()) locked = true;
+      }
+      if (!locked) throw new AssertionError("Expected Utility to stop on FMS attach with B held");
       String file = "Test - Forward 0.5m";
       System.out.println(
           "Selections "

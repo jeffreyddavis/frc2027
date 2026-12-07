@@ -26,6 +26,11 @@ try {
         $field[0].properties.topic -ne '/AdvantageKit/RealOutputs/Dashboard/Field' -or
         $field[0].properties.coordinate_system -ne 'wall_blue') { throw 'Unexpected Elastic layout' }
 
+    $ready=@($tab.grid_layout.containers | Where-Object { $_.type -eq 'Boolean Box' -and $_.properties.topic -eq '/AdvantageKit/RealOutputs/Dashboard/Ready' })
+    if ($ready.Count -ne 1) { throw 'Missing Elastic readiness indicator' }
+    $planner='false'
+    Gradle clean build verifySystemcore '-Pquestnav=off'
+    $planner='true'
     Gradle clean build verifySystemcore '-Pquestnav=off'
     Gradle clean build verifySystemcore listDeployFiles
     Gradle deploy --dry-run

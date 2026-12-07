@@ -50,8 +50,16 @@ final class DriverControls {
     return "";
   }
 
-  void read(boolean replay, Robot.DriverInputs legacy) {
+  void read(boolean replay, DriverInputsAutoLogged legacy) {
     Controls.read(0, "Joystick", in, replay);
+    if (!replay) {
+      legacy.connected = in.joystick();
+      legacy.reset = legacy.connected && in.button(8);
+      legacy.forward = legacy.connected ? -in.axis(1) : 0;
+      legacy.left = legacy.connected ? -in.axis(0) : 0;
+      legacy.twist = legacy.connected ? -in.axis(2) : 0;
+    }
+    org.littletonrobotics.junction.Logger.processInputs("Driver", legacy);
     // Round-four recordings only carried the three mapped axes and button 8.
     if (!in.recorded) {
       in.connected = legacy.connected;
@@ -102,7 +110,7 @@ final class DriverControls {
         since = drive.now;
         held = false;
       }
-      if (button.down && !held && drive.now - since >= 2) {
+      if ((button.down || button.released) && !held && drive.now - since >= 2) {
         held = true;
         panel.setStart(drive, name, start);
       }

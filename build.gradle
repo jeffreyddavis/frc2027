@@ -124,6 +124,12 @@ dependencies {
 }
 
 test {
+    inputs.files('docs/DRIVER.md', 'docs/DEVELOPER.md', 'docs/FIELD_SETUP.md',
+        'config/TEST.properties', 'config/COMPETITION.properties', 'VALIDATION.md',
+        'README.md', 'AGENTS.md', 'COMMISSIONING.md', 'PRACTICE.md', 'validate.ps1',
+        'dashboard/elastic-layout.json', 'third_party/questnav/README.md', 'gradlew.bat')
+    inputs.files(fileTree('src/main/deploy'))
+    inputs.files(fileTree('src') { include '**/*.java' })
     useJUnitPlatform()
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
 }

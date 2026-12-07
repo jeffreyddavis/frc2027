@@ -90,6 +90,28 @@ public final class Smoke {
                           Thread.sleep(20);
                         }
                       }
+                      if (align) {
+                        long utility =
+                            java.util.Arrays.stream(options)
+                                .filter(o -> o.name.equals(TestControls.MODE))
+                                .findFirst()
+                                .orElseThrow()
+                                .id;
+                        DriverStationSim.setJoystickIsGamepad(1, true);
+                        DriverStationSim.setJoystickGamepadType(1, 3);
+                        DriverStationSim.setJoystickButtonsAvailable(1, 3);
+                        for (int i = 0; i < 65; i++) {
+                          DriverStationSim.setDsAttached(true);
+                          DriverStationSim.setRobotMode(RobotMode.UTILITY);
+                          DriverStationSim.setOpMode(utility);
+                          DriverStationSim.setEnabled(i >= 10 && i < 55);
+                          DriverStationSim.setJoystickButton(1, 1, i >= 20 && i < 50);
+                          DriverStationSim.setFmsAttached(i >= 35 && i < 48);
+                          DriverStationDataJNI.notifyNewData();
+                          Thread.sleep(20);
+                        }
+                        DriverStationSim.setJoystickButtonsAvailable(1, 0);
+                      }
                       long teleop =
                           java.util.Arrays.stream(options)
                               .filter(o -> o.name.equals("Drive"))

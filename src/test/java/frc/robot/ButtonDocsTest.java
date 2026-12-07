@@ -33,6 +33,7 @@ public class ButtonDocsTest {
 
   public static void main(String[] args) throws Exception {
     render(true);
+    GuideTest.check(true);
   }
 
   @Test

@@ -1,5 +1,7 @@
 # Team 7768 · 2027 Systemcore robot
 
+[Developer guide](docs/DEVELOPER.md) · [Printable field setup](docs/FIELD_SETUP.md) · [Driver guide](docs/DRIVER.md) · [Season field package](src/main/java/frc/robot/field/README.md)
+
 One Java application runs the REV test chassis and the CTRE competition chassis. The controller keeps its own identity and wiring file across code deployments. Desktop simulation starts without hardware.
 
 **[Desktop validation passed](VALIDATION.md). Both chassis still need [commissioning](COMMISSIONING.md).** Start with wheels clear, optional devices off and **00 Hold** selected. A fault alert can appear while the robot continues driving.
@@ -18,7 +20,7 @@ $env:JAVA_HOME = (Resolve-Path '.tools\jdk-25.0.5.1+2').Path
 
 The default build enables PathPlanner when the [pinned local binary](third_party/pathplanner/README.md) is present. Force either mode with `-Ppathplanner=true` or `-Ppathplanner=false` on build, run or deploy. The wrapper never fetches the fork. Other dependencies still need a populated cache. Optional Java and tests live under `src/pathplanner` and `src/pathplannerTest`. Without the adapter, an alert reports PathPlanner is off. Drive, **00 Hold**, vision, logging and the gated relative checkout remain available.
 
-`validate.ps1` selects the private JDK when present. It builds and tests both planner modes plus QuestNav off, lists deployment destinations, runs deployment dry runs, simulates six scenarios including alignment and manual placement and compares every pose and velocity change against replay. It never deploys. See [results and the original target plot](VALIDATION.md).
+`validate.ps1` selects the private JDK when present. It builds and tests all four combinations of planner and QuestNav support, lists deployment destinations, runs deployment dry runs, simulates six scenarios including alignment and manual placement and compares every pose and velocity change against replay. It never deploys. See [results and the original target plot](VALIDATION.md).
 
 Use `.\gradlew.bat run` for continuous desktop operation or add `-PsimGui` to request the simulation GUI. This GradleRIO removed `simulateJava`. Keep extensions off for replay. Clear `AKIT_LOG_PATH` to return to SIM.
 
@@ -70,11 +72,18 @@ Select **Drive** for teleop and **00 Hold** for a stationary auto. Use USB 0. Ne
 
 * TEST uses WPILib native bus diagnostics. The pinned REVLib alpha 9 still exposes `getOutputCurrent()`. The two callers use `Sparks.getMotorCurrent()`, which isolates that vendor spelling. CTRE bus diagnostics enter the shared log as plain values.
 
+## Pit controls
+
+Alpha 8 uses Utility for the **Test controls** OpMode. A recognized Xbox on USB 1
+can interrupt Drive only with explicit teleop opt-in. FMS blocks all Xbox actions.
+Release controls to arm and hold one binding at a time. See the [binding tables](docs/DEVELOPER.md#joystick-and-xbox-reference).
+Run `.\gradlew.bat buttonDocs` to refresh bindings and source lines after edits.
+
 ## Pre-match pose
 
 Select the auto and alliance while disabled. Inspect `Pose/SelectedAuto`, `FreshVision`, `LastFixAge` (seconds, −1 if none), `CameraCount`, `HasAutoStart`, `DistanceToAutoStart` (metres), `HeadingErrorDegrees` and `ErrorToAutoStart` (estimated minus start, X/Y/yaw). Recorded outputs appear under `RealOutputs`.
 
-1. **UNSEEDED** starts at the origin. Teleop keeps odometry. The notice is informational with no cameras. Button 8 sets driver-forward heading only on an enabled press or a disabled tap released before two seconds.
+1. **UNSEEDED** starts at the origin. Teleop keeps odometry. The notice is informational with no cameras. Button 8 sets driver-forward heading on a teleop press or a disabled tap released before two seconds. Enabling before release loses the tap. A large disabled change clears fresh vision while preserving the seed label.
 2. **MANUAL** comes from explicit blue `startPose=x,y,yawDegrees` at boot, a two-second disabled hold of button 8 at the selected auto start, or [disabled dashboard actions](COMMISSIONING.md#move-cameras-and-quest-between-robots). It protects this placement through the next enable. A hold with no start leaves pose alone.
 3. **VISION** takes precedence. Trust multi-tag MT1, a close single tag (under 2 m and ambiguity at most 0.15) while disabled, or disabled cameras agreeing within 150 ms, 0.2 m and 5°. Initial seeding needs five mutually agreeing capture-time offsets in one second. Their circular heading mean handles wrap. Later agreeing observations renew freshness without a reset. Five trusted fixes can replace MANUAL. At rest (all measured wheels below 0.05 m/s), a mean beyond the refinement thresholds can correct small placement errors only with close tags and after the cooldown.
 4. **AUTO_FALLBACK** uses the selected alliance start when this enable has neither fresh disabled vision nor a current manual placement. Check placement physically. A retained state label alone grants no freshness. Hold and both relative checkouts lack a fixed start. PathPlanner reset requests only write `Auto/Reset`.
@@ -103,8 +112,8 @@ Both real templates ship with sensors optional and off. TEST used two active Lim
 
 * Use `camera.NAME=factor,forward,left,up,roll,pitch,yaw` (metres, degrees) for each fixed mount. `device` uses the stored camera transform and raises an informational notice. See `MountSource`. Missing heartbeat warns after two seconds. A connected camera without a usable disabled pose warns after ten seconds.
 * Both templates show the former TEST tuning (300, 0.02, 0.06). The former COMPETITION definitions used 60, 0.02, 0.04. Measure on each chassis. Start with `cameras=` empty and `quest=off` if needed.
-* `mt2.NAME=true` publishes orientation. Enabled matching prefers orbital translation during slow turns and MT1 during fast turns. One update uses MT1 heading when available. Orbital yaw always has zero independent weight. See [practice checks](PRACTICE.md) for association limits.
-* `switchModes.NAME` defaults false. When enabled, set both pipeline indices. `/Tunables/Vision/CalibrateLimelights` requests disabled pipeline 0 and IMU mode 1. Clear it after calibration. Enabling selects the configured enabled pipeline and IMU mode 0.
+* `mt2.NAME=true` publishes orientation. Enabled matching prefers orbital translation during slow turns and MT1 during fast turns. One update uses MT1 heading when available. Orbital yaw always has zero independent weight. Only MT1 supplies independent fix time. See [practice checks](PRACTICE.md) for association limits.
+* `switchModes.NAME` defaults false. When enabled, verify all three indices. `/Tunables/Vision/CalibrateLimelights` requests the configured calibration pipeline while disabled and IMU mode 1. Clear it after calibration. Enabling selects the configured enabled pipeline and IMU mode 0.
 * `quest=on` enables the [pinned QuestNav source](third_party/questnav/README.md). [Upstream Systemcore guidance](https://questnav.gg/docs/next/getting-started/systemcore-2027/) describes alpha-compatible source. We found no published matching vendordep. Verify headset compatibility on hardware. Default `questMount=0.254,0.0254,0.1651,0,0,180` is robot to headset in metres and degrees. Disabled pushes the transformed estimate at 4 Hz. Every estimator reset, including repeated heading changes and enabled vision recovery, triggers alignment on the next connected cycle. Watch `Quest/AlignedReset`. Enabled tracking supplies timestamped robot poses through the inverse mount with standard deviations 0.02 m, 0.02 m and 0.035 rad. Inspect `Quest/Mode`, `Push`, tracking and fusion results.
 * In [SIM.properties](config/SIM.properties), `simVision=true` generates noisy multi-tag observations from independently integrated truth starting at the blue checkout pose. Use blue for this example. With vision off, verify `AUTO_FALLBACK` on either alliance. Restart between scenarios. Ideal wheel motion does not model traction, latency or current limits.
 
@@ -141,10 +150,10 @@ contains no obstacles. Update the simulation expectations and rerun validation.
 
 1. In the DS OpMode dropdown select the auto while disabled. Verify the alliance,
    name, drive status and actual placement. Hold has no start. Readiness is advisory.
-2. Check pose source, age, last accepted tag count, connected cameras and Quest.
+2. Check pose source, age, last accepted tag count (clears after 0.5 s), connected cameras and Quest.
    READY requires current disabled vision and placement within tolerance. CHECK
    calls for a manual check. NOT_READY identifies missing prerequisites. Resolve
-   unexpected warnings before enabling.
+   unexpected warnings before enabling. Drive or no selection shows neutral TELEOP. The Elastic Ready box is green only for READY. Read the DS reason for all other states.
 3. MOVE is the translation to start in the driver's view. Positive forward goes
    away from your wall. Positive left goes to your left. ERROR heading is estimate
    minus target. With no fix, verify placement physically before using fallback.
@@ -178,7 +187,7 @@ the total speed cap. Reductions toward zero pass immediately. Align uses the sam
 helper. The fused pose stays unsmoothed. Driver shaping, speed ceilings and optional
 teleop slew are unchanged.
 
-## Round four settings
+## Practice settings
 
 Optional local properties apply to both robots. Values below are **starting points
 for practice tuning**. Check units, timing, mounts and measured errors before
@@ -196,6 +205,10 @@ removing the corresponding name.
 | `visionSpinGain`, `visionAgeGain` | 0.25 per rad/s, 1 per s | Additive uncertainty inflation above unity |
 | `singleTagHeading`, `mt2MatchSeconds` | 3, 0.010 s | Single-tag MT1 heading multiplier and same-camera matching tolerance |
 | `questLinear`, `questAngular`, `questResetWait` | 0.02 m, 0.035 rad, 0.25 s | Relative noise and reset guard. Unconfirmed alignment increases both deviations fivefold |
+| `mt2Linear.NAME` | 1.0 | Tune MT2 translation deviation multiplier |
+| `calibrationPipeline.NAME` | 0 | Verify the device index when switching |
+| `testController` | false | Explicit Xbox opt-in for Drive teleop away from FMS |
+| `testSpeedFraction` | 0.25 | Tune test speed ceiling in (0, 1] |
 | `enabledPipeline.NAME` | 0 | Camera pipeline index 0–9 when switching |
 | `correctionAcceleration`, `correctionAngularAcceleration` | 3 m/s², 6 rad/s² | Autonomous feedback increases |
 | `alignTranslationP`, `alignHeadingP` | 5, 5 per s | Field translation and wrapped heading gains |
