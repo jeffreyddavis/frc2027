@@ -25,12 +25,7 @@ final class Drive implements Mechanism, AutoCloseable {
   };
   private final double[] previousDistance = new double[4];
   private int previousMask;
-  private final double[] lastWheel = {
-    Double.NEGATIVE_INFINITY,
-    Double.NEGATIVE_INFINITY,
-    Double.NEGATIVE_INFINITY,
-    Double.NEGATIVE_INFINITY
-  };
+  private final Translation2d[] locations;
   private static final double LOSS_SECONDS = .5;
   private double first = Double.POSITIVE_INFINITY, last = Double.NEGATIVE_INFINITY;
   private final double[] badSince = {
@@ -45,6 +40,7 @@ final class Drive implements Mechanism, AutoCloseable {
     config = c;
     this.io = io;
     k = c.kinematics();
+    locations = k.getModules();
     estimator = new SwerveDrivePoseEstimator(k, integrated, positions, c.startPose());
   }
 
@@ -103,7 +99,7 @@ final class Drive implements Mechanism, AutoCloseable {
       if (!lost) stable |= 1 << i;
       Notices.warning(
           "Signal" + i,
-          names[i] + (i < 4 ? " module signal unavailable, holding position" : ""),
+          names[i] + (i < 4 ? " module signal unavailable, estimating travel" : ""),
           lost);
     }
     // A sustained gap with no samples also needs a fresh encoder and yaw baseline.
@@ -127,6 +123,40 @@ final class Drive implements Mechanism, AutoCloseable {
     Logger.recordOutput("Drive/OdometryYaw", integrated);
   }
 
+  // Fit wheel displacement = (dx - yaw*y, dy + yaw*x) about the centroid of
+  // valid modules. Supply virtual deltas for absent corners to the four-wheel estimator.
+  private void inferMissing(SwerveModulePosition[] next, int usable) {
+    int n = Integer.bitCount(usable);
+    double cx = 0, cy = 0, mx = 0, my = 0;
+    double[] x = new double[4], y = new double[4];
+    for (int i = 0; i < 4; i++)
+      if ((usable & (1 << i)) != 0) {
+        double distance = next[i].distance - positions[i].distance;
+        x[i] = distance * next[i].angle.getCos();
+        y[i] = distance * next[i].angle.getSin();
+        cx += locations[i].getX() / n;
+        cy += locations[i].getY() / n;
+        mx += x[i] / n;
+        my += y[i] / n;
+      }
+    double numerator = 0, denominator = 0;
+    for (int i = 0; i < 4; i++)
+      if ((usable & (1 << i)) != 0) {
+        double rx = locations[i].getX() - cx, ry = locations[i].getY() - cy;
+        numerator += rx * (y[i] - my) - ry * (x[i] - mx);
+        denominator += rx * rx + ry * ry;
+      }
+    double yaw = numerator / denominator;
+    for (int i = 0; i < 4; i++)
+      if ((usable & (1 << i)) == 0) {
+        double dx = mx - yaw * (locations[i].getY() - cy),
+            dy = my + yaw * (locations[i].getX() - cx);
+        next[i] =
+            new SwerveModulePosition(
+                positions[i].distance + Math.hypot(dx, dy), new Rotation2d(Math.atan2(dy, dx)));
+      }
+  }
+
   private void integrate(int i) {
     double time = inputs.times[i];
     if (!Double.isFinite(time) || time <= last) return;
@@ -137,15 +167,14 @@ final class Drive implements Mechanism, AutoCloseable {
       var p = inputs.positions[4 * i + j];
       if (!Double.isFinite(p.distance + p.angle.getRadians())) mask &= ~bit;
       if ((mask & bit) == 0) continue;
-      // Hold bad samples. Bridge a brief gap only if the returning distance is physically
-      // plausible. After sustained loss rebase, since a reboot can zero the encoder.
-      double gap = time - lastWheel[j], delta = p.distance - previousDistance[j];
-      if ((previousMask & bit) == 0 && (gap >= LOSS_SECONDS || Math.abs(delta) > 7 * gap + .02))
-        delta = 0;
-      lastWheel[j] = time;
+      double delta = p.distance - previousDistance[j];
       previousDistance[j] = p.distance;
-      next[j] = new SwerveModulePosition(positions[j].distance + delta, p.angle);
+      // The first good reading after a gap is a baseline. Estimated travel already covered the gap.
+      if ((previousMask & bit) != 0)
+        next[j] = new SwerveModulePosition(positions[j].distance + delta, p.angle);
     }
+    int usable = mask & previousMask & 15;
+    if (usable != 15 && Integer.bitCount(usable) >= 2) inferMissing(next, usable);
     if (!Double.isFinite(inputs.yaw[i].getRadians())) mask &= ~16;
     if (mask == 0) {
       previousMask = 0;

@@ -61,24 +61,24 @@ class MigrationTest {
   }
 
   @Test
-  void missingWheelHeldAndRemainingModulesStillCommanded() throws Exception {
+  void missingWheelEstimatedAndRemainingModulesStillCommanded() throws Exception {
     var io = new Fake();
     try (var d = new Drive(RobotTest.sim(), io)) {
       d.read(1);
       io.distance = 1;
       io.mask = 30;
       d.read(1.02);
-      assertEquals(.75, d.pose().getX(), 1e-8);
+      assertEquals(1, d.pose().getX(), 1e-8);
       d.robotRelative(new ChassisVelocities(1, 0, 0));
       d.commit(true, .02);
       assertEquals(1, io.writes);
       assertEquals(4, io.output.length);
       io.mask = 31;
       d.read(1.04);
-      assertEquals(.75, d.pose().getX(), 1e-8);
+      assertEquals(1, d.pose().getX(), 1e-8);
       io.distance = 2;
       d.read(1.06);
-      assertEquals(1.75, d.pose().getX(), 1e-8);
+      assertEquals(2, d.pose().getX(), 1e-8);
       d.robotRelative(new ChassisVelocities(Double.NaN, 0, 0));
       d.commit(true, .02);
       assertEquals(1, io.writes);
@@ -267,6 +267,29 @@ class MigrationTest {
   }
 
   @Test
+  void missingWheelAndGyroRecoverStraightAndRotationalMotion() throws Exception {
+    var c = RobotTest.sim();
+    for (int missing = 0; missing < 4; missing++) {
+      var io = new Fake();
+      try (var d = new Drive(c, io)) {
+        d.read(1);
+        io.mask = 15 ^ (1 << missing);
+        io.distance = 1;
+        d.read(1.02);
+        assertEquals(1, d.pose().getX(), 1e-8);
+        assertEquals(0, d.heading().getRadians(), 1e-8);
+        io.custom =
+            Arrays.stream(c.kinematics().toWheelVelocities(new ChassisVelocities(0, 0, .2)))
+                .map(w -> new SwerveModulePosition(1 + w.velocity, w.angle))
+                .toArray(SwerveModulePosition[]::new);
+        d.read(1.04);
+        assertEquals(.2, d.heading().getRadians(), 1e-8);
+        assertEquals(1, d.pose().getX(), 1e-8);
+      }
+    }
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();
@@ -330,7 +353,7 @@ class MigrationTest {
   }
 
   @Test
-  void briefWheelGapBridgesButSustainedLossRebases() throws Exception {
+  void shortAndLongWheelLossRebaseWithoutDoubleCounting() throws Exception {
     var io = new Fake();
     try (var d = new Drive(RobotTest.sim(), io)) {
       d.read(1);
@@ -346,7 +369,7 @@ class MigrationTest {
       io.mask = 31;
       io.distance = .08;
       d.read(1.62);
-      assertEquals(.07, d.pose().getX(), 1e-9);
+      assertEquals(.08, d.pose().getX(), 1e-9);
     }
   }
 
