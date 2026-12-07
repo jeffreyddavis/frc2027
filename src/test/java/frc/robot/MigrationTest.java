@@ -545,14 +545,6 @@ class MigrationTest {
   }
 
   @Test
-  void questClientLoadsAndPublishesOnDesktop() {
-    var client = new gg.questnav.questnav.QuestNav();
-    client.setPose(new Pose3d());
-    client.commandPeriodic();
-    assertNotNull(client.getAllUnreadPoseFrames());
-  }
-
-  @Test
   void lateHardwareAndTransientReadRecoverWithoutRestart() throws Exception {
     var calls = new java.util.concurrent.atomic.AtomicInteger();
 

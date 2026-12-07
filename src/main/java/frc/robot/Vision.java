@@ -389,7 +389,8 @@ final class Vision implements AutoCloseable {
       quest.read(
           now,
           disabled,
-          m -> pending.add(new Frame("Quest", m, false, false, disabled, now, 0, false)));
+          (m, absolute) ->
+              pending.add(new Frame("Quest", m, absolute, absolute, disabled, now, 0, false)));
     while (!pending.isEmpty()) {
       var first = pending.peek();
       if (first.m.time > now - limits.visionHold()) break;

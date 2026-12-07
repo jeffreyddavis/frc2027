@@ -1,15 +1,15 @@
 package frc.robot;
 
-import gg.questnav.questnav.QuestNav;
 import java.util.*;
 import org.littletonrobotics.junction.*;
 import org.wpilib.math.geometry.*;
 
-/** The Quest is relative tracking. It cannot establish an absolute field origin. */
+/** Only independently field-referenced frames may establish an origin. */
 final class QuestSource {
   @AutoLog
   public static class QuestInputs {
     public boolean connected, tracking;
+    public boolean[] absolute = {};
     public int epoch = -1;
     public int[] epochs = {};
     public double[] times = {};
@@ -30,9 +30,7 @@ final class QuestSource {
   private Pose2d origin;
   private boolean acknowledged;
   private final Transform3d mount;
-  private final boolean live;
-  private QuestNav quest;
-  private double retryAt;
+  private final QuestIO io;
   private double lastPush = Double.NEGATIVE_INFINITY;
   private long pushed = -1;
 
@@ -40,7 +38,7 @@ final class QuestSource {
     config = c.vision();
     wait = c.questWait();
     mount = c.questMount();
-    live = !replay && c.id() != RobotConfig.Id.SIM;
+    io = replay || c.id() == RobotConfig.Id.SIM ? new QuestIODisconnected() : QuestIO.open();
   }
 
   static Pose3d toQuest(Pose2d robot, Transform3d mount) {
@@ -51,44 +49,42 @@ final class QuestSource {
     return pose.transformBy(mount.inverse()).toPose2d();
   }
 
-  void read(double now, boolean disabled, java.util.function.Consumer<Vision.Measurement> sink) {
-    if (live)
-      try {
-        if (quest == null && now >= retryAt) quest = new QuestNav();
-        if (quest != null) {
-          quest.commandPeriodic();
-          in.connected = quest.isConnected();
-          in.tracking = quest.isTracking();
-          var frames =
-              Arrays.stream(quest.getAllUnreadPoseFrames()).filter(f -> f.isTracking()).toList();
-          // FrameDataProto already converts NT server ns to seconds. The robot hosts NT.
-          in.epoch = quest.getResetEpoch().orElse(-1);
-          in.epochs = frames.stream().mapToInt(f -> f.resetEpoch()).toArray();
-          in.times = frames.stream().mapToDouble(f -> f.dataTimestamp()).toArray();
-          in.poses =
-              frames.stream().map(f -> toRobot(f.questPose3d(), mount)).toArray(Pose2d[]::new);
-        }
-      } catch (RuntimeException | LinkageError e) {
-        retryAt = now + 1;
-        quest = null;
-        in.connected = false;
-        in.tracking = false;
-        in.times = new double[0];
-        in.poses = new Pose2d[0];
-        System.err.println(e);
-      }
+  void read(
+      double now,
+      boolean disabled,
+      java.util.function.BiConsumer<Vision.Measurement, Boolean> sink) {
+    io.read(in, now, mount);
     Logger.processInputs("Quest", in);
     Notices.warning(
         "Quest",
         "QuestNav disconnected or tracking lost",
         !in.connected || (!disabled && !in.tracking));
     Logger.recordOutput("Quest/Mode", disabled ? "RECEIVING_FROM_ROBOT" : "SENDING_TO_ROBOT");
-    if (!disabled && in.connected && in.tracking)
-      for (int i = 0; i < in.times.length; i++)
-        if (ready(in.times[i], in.poses[i], i < in.epochs.length ? in.epochs[i] : -1))
-          sink.accept(
-              new Vision.Measurement(
-                  in.times[i], in.poses[i], config.questLinear(), config.questAngular()));
+    emit(in, disabled, sink);
+  }
+
+  boolean connected() {
+    return in.connected;
+  }
+
+  void emit(
+      QuestInputs frames,
+      boolean disabled,
+      java.util.function.BiConsumer<Vision.Measurement, Boolean> sink) {
+    if (!frames.connected || !frames.tracking) return;
+    for (int i = 0; i < frames.times.length; i++) {
+      boolean absolute = i < frames.absolute.length && frames.absolute[i];
+      if (absolute
+          || (!disabled
+              && ready(
+                  frames.times[i],
+                  frames.poses[i],
+                  i < frames.epochs.length ? frames.epochs[i] : -1)))
+        sink.accept(
+            new Vision.Measurement(
+                frames.times[i], frames.poses[i], config.questLinear(), config.questAngular()),
+            absolute);
+    }
   }
 
   boolean afterPush(double t) {
@@ -108,14 +104,7 @@ final class QuestSource {
   }
 
   void align(Drive drive, double now, boolean disabled) {
-    align(
-        drive,
-        now,
-        disabled,
-        in.connected,
-        p -> {
-          if (quest != null) quest.setPose(p);
-        });
+    align(drive, now, disabled, in.connected, io::push);
   }
 
   void align(

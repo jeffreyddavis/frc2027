@@ -18,6 +18,7 @@ try {
     $env:AKIT_LOG_PATH = $null
     $localJdk = Join-Path $PSScriptRoot ".tools\jdk-25.0.5.1+2"
     if (Test-Path "$localJdk\bin\java.exe") { $env:JAVA_HOME = $localJdk }
+    Gradle clean build verifySystemcore '-Pquestnav=off'
     Gradle clean build verifySystemcore listDeployFiles
     Gradle deploy --dry-run
     $env:FRC_SIM_CONFIG = (Resolve-Path config/SIM.properties).Path

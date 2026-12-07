@@ -19,13 +19,4 @@ class ClockTest {
     double[] packet = {1, 2, 0, 0, 0, 0, 40, 1, 0, 1, 1, 1, 0, 0, 0, 1, 1, .1};
     assertEquals(12.30, Vision.decode(12340000000L, packet, 12.5, 1).orElseThrow().time(), 1e-10);
   }
-
-  @Test
-  void questServerNanos() {
-    var proto = new gg.questnav.questnav.protos.wpilib.FrameDataProto();
-    var msg = proto.createMessage();
-    Pose3d.proto.pack(msg.getMutablePose3D(), new Pose3d());
-    msg.setServerTimestamp(12340000000L);
-    assertEquals(12.34, proto.unpack(msg).dataTimestamp(), 1e-10);
-  }
 }

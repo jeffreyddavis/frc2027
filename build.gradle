@@ -10,7 +10,20 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
-sourceSets.main.java.srcDir 'third_party/questnav/java'
+def questMode = providers.gradleProperty('questnav').getOrElse('vendored')
+switch (questMode) {
+    case 'vendored':
+        sourceSets.main.java.srcDirs 'third_party/questnav/java', 'src/questnav/java'
+        sourceSets.test.java.srcDir 'src/questnavTest/java'
+        break
+    case 'vendordep':
+        if (!file('src/questVendordep/java/frc/robot/QuestIOVendordep.java').exists())
+            throw new GradleException('Install the compatible vendordep and implement QuestIOVendordep first. See third_party/questnav/README.md')
+        sourceSets.main.java.srcDir 'src/questVendordep/java'
+        break
+    case 'off': break
+    default: throw new GradleException('Use -Pquestnav=vendored, vendordep or off')
+}
 
 def ROBOT_MAIN_CLASS = "frc.robot.Main"
 
@@ -131,7 +144,7 @@ wpi.java.configureTestTasks(test)
 
 jar {
     from('src') { into 'backup/src' }
-    from('third_party/questnav') { into 'backup/third_party/questnav' }
+    if (questMode == 'vendored') from('third_party/questnav') { into 'backup/third_party/questnav' }
     from('vendordeps') { into 'backup/vendordeps' }
     from('build.gradle') { into 'backup' }
 }

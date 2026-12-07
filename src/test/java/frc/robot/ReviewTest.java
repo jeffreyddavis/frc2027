@@ -7,6 +7,25 @@ import org.wpilib.math.geometry.*;
 
 class ReviewTest {
   @Test
+  void onlyIndependentQuestPosesCanSeed() throws Exception {
+    var q = new QuestSource(RobotTest.sim(), true);
+    var in = new QuestSource.QuestInputs();
+    in.connected = in.tracking = true;
+    in.times = new double[] {1, 2};
+    in.poses = new Pose2d[] {new Pose2d(), new Pose2d()};
+    in.absolute = new boolean[] {false, true};
+    var times = new java.util.ArrayList<Double>();
+    q.emit(
+        in,
+        true,
+        (m, a) -> {
+          assertTrue(a);
+          times.add(m.time());
+        });
+    assertEquals(java.util.List.of(2.0), times);
+  }
+
+  @Test
   void namedDeviceFaults() {
     assertTrue(FaultNames.ENCODER_SIGNALS.containsKey("BadMagnet"));
     assertFalse(FaultNames.ENCODER_SIGNALS.containsKey("ProcTemp"));
