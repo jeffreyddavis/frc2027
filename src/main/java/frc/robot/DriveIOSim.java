@@ -9,7 +9,8 @@ final class DriveIOSim implements DriveIO {
   private final SwerveDriveKinematics k;
   private final double[] distance = new double[4];
   org.wpilib.math.geometry.Pose2d truth =
-      new org.wpilib.math.geometry.Pose2d(2, 2, Rotation2d.ZERO);
+      new org.wpilib.math.geometry.Pose2d(
+          2, Boolean.parseBoolean(System.getenv("FRC_SIM_OFFSET")) ? 2.3 : 2, Rotation2d.ZERO);
   private double yaw, last = Double.NaN;
   private SwerveModuleVelocity[] wheels;
 

@@ -54,7 +54,16 @@ def deployArtifact = deploy.targets.systemcore.artifacts.wpilibJava
 // Set to true to use debug for simulation including JNI
 wpi.java.runSimWithDebugJni = false
 
+// Keep one GraphController definition on every runtime classpath, including Systemcore.
+def plannerRuntime = tasks.register('plannerRuntime', Jar) {
+    archiveFileName = 'planner-runtime.jar'
+    destinationDirectory = layout.buildDirectory.dir('planner')
+    from zipTree(file('third_party/pathplanner/PathplannerLib-java-2027.0.0-alpha-7-commandsv3-2.jar'))
+    exclude 'com/pathplanner/lib/path2/GraphController*.class'
+    from('third_party/pathplanner') { include 'LICENSE*'; into 'META-INF/pathplanner' }
+}
 dependencies {
+    implementation files(plannerRuntime)
     annotationProcessor wpi.java.deps.wpilibAnnotations()
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()

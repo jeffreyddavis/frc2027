@@ -1,6 +1,7 @@
 # Finite desktop check. Run from PowerShell with JDK 25 selected.
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
+$oldOffset=$env:FRC_SIM_OFFSET
 $oldRed=$env:FRC_SIM_RED
 $oldVision=$env:FRC_SIM_VISION
 $oldConfig=$env:FRC_SIM_CONFIG
@@ -17,9 +18,10 @@ try {
     Gradle clean build verifySystemcore
     Gradle deploy --dry-run
     $env:FRC_SIM_CONFIG = (Resolve-Path config/SIM.properties).Path
-    foreach ($scenario in 'blue','vision','red') {
+    foreach ($scenario in 'blue','vision','offset','red') {
         $env:FRC_SIM_RED = ($scenario -eq 'red').ToString().ToLowerInvariant()
-        $env:FRC_SIM_VISION = ($scenario -eq 'vision').ToString().ToLowerInvariant()
+        $env:FRC_SIM_OFFSET = ($scenario -eq 'offset').ToString().ToLowerInvariant()
+        $env:FRC_SIM_VISION = ($scenario -in 'vision','offset').ToString().ToLowerInvariant()
         Write-Host "Simulation and replay ($scenario)"
         $env:AKIT_LOG_PATH = $null
         $before = @(Get-ChildItem logs -File -Filter '*.wpilog' -ErrorAction SilentlyContinue | ForEach-Object FullName)
@@ -38,6 +40,7 @@ try {
     $env:FRC_SIM_CONFIG=$oldConfig
     $env:FRC_SIM_RED=$oldRed
     $env:FRC_SIM_VISION=$oldVision
+    $env:FRC_SIM_OFFSET=$oldOffset
     Pop-Location
 }
 

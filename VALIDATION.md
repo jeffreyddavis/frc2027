@@ -32,3 +32,9 @@ In a disposable copy, a malformed `Broken.auto` produced a logged skip alert and
 * PathPlanner warns about the absent navgrid. Confirm the actual field dimensions and symmetry before absolute field use. Measure bumper clearance and TEST dynamics. Tune GUI graph tracking separately from the P = 5 standard controller.
 * QuickBuf 1.4 emits a JDK 25 warning about a deprecated Unsafe method. The QuestNav client test passed. Recheck before upgrading Java or the library.
 * Verify controller identity, firmware, bus recovery and timing, licensing, the applied 60 A steer limit, encoder calibration, direction and stopping on each chassis. Check real DS selection, camera timestamps, pipelines, headset alignment and replay from hardware. No desktop result establishes physical readiness.
+
+## Original blue run investigation
+
+![Measured pose and target](docs/blue-vision.svg)
+
+The original vision log (22-21-56) showed a constant waypoint target (2.5, 2, 0°) and a measured endpoint X of 2.492 m. The editor rotates the centre-origin frame by 180°. Subtracting (6.27, 2.035) from half the field dimensions and adding 180° gives the blue start (2, 2, 0°). The original graph controller already used pose feedback. The new controller tracks a moving point on the active segment with P = 5 on translation and yaw. The offset scenario tests convergence independently.

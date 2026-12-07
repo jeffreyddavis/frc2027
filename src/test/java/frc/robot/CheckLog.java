@@ -14,7 +14,7 @@ public final class CheckLog {
     boolean sawPath = false, sawTarget = false, selectedDisabled = false, enabled = false;
     String seed = "";
     int enables = 0;
-    double firstEnd = Double.NaN;
+    double firstEnd = Double.NaN, startY = Double.NaN, endY = Double.NaN;
     Result result = new Result(new TreeMap<>(), new TreeMap<>());
     for (var record : new DataLogReader(path)) {
       if (record.isStart()) {
@@ -25,7 +25,11 @@ public final class CheckLog {
       String name = names.get(record.getEntry());
       if ("/DriverStation/Enabled".equals(name)) {
         boolean next = record.getBoolean();
-        if (next && !enabled) enables++;
+        if (next && !enabled) {
+          if (enables == 0) startY = result.pose.lastEntry().getValue()[1];
+          enables++;
+        }
+        if (enabled && !next && enables == 1) endY = result.pose.lastEntry().getValue()[1];
         if (enabled && !next && enables == 1) firstEnd = result.pose.lastEntry().getValue()[0];
         enabled = next;
       }
@@ -68,6 +72,11 @@ public final class CheckLog {
             + firstEnd
             + ", disabled selection "
             + selectedDisabled);
+    if (Boolean.parseBoolean(System.getenv("FRC_SIM_OFFSET"))) {
+      System.out.println("Cross-track Y " + startY + " -> " + endY);
+      if (!(Math.abs(startY - 2.3) < .03 && Math.abs(endY - 2) < .035))
+        throw new AssertionError("No lateral convergence");
+    }
     if (!sawPath
         || !sawTarget
         || !selectedDisabled
