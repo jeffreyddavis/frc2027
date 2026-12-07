@@ -439,7 +439,7 @@ class MigrationTest {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();
     assertEquals(Double.POSITIVE_INFINITY, m.theta());
-    assertEquals(1200, m.xy(), 1e-8);
+    assertEquals(24, m.xy(), 1e-8);
   }
 
   @Test

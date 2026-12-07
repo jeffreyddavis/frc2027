@@ -10,6 +10,57 @@ import org.wpilib.math.kinematics.*;
 import org.wpilib.networktables.*;
 
 class DelayedTest {
+  private double convergence(boolean paired) throws Exception {
+    String name = paired ? "pairWeight" : "singleWeight";
+    var c =
+        RobotConfig.parse(
+            RobotConfig.SIM.replace(
+                "cameras=",
+                "cameras=" + name + "\ncamera." + name + "=1,device\nmt2." + name + "=" + paired),
+            null);
+    var table = NetworkTableInstance.getDefault().getTable(name);
+    try (var d = new Drive(c, new MigrationTest.Fake());
+        var v = new Vision(c, false);
+        var mt1 =
+            table.getDoubleArrayTopic("botpose_wpiblue").publish(PubSubOption.KEEP_DUPLICATES);
+        var mt2 =
+            table
+                .getDoubleArrayTopic("botpose_orb_wpiblue")
+                .publish(PubSubOption.KEEP_DUPLICATES)) {
+      var packet = RobotTest.packet();
+      packet[0] = .5;
+      d.read(1);
+      for (int i = 1; i <= 12; i++) {
+        double now = 1 + i * .1;
+        long stamp = Math.round(now * 1e9);
+        d.read(now);
+        mt1.set(packet, stamp);
+        if (paired) mt2.set(packet, stamp);
+        v.update(d, now);
+      }
+      assertEquals(12, v.count("Vision/" + name, ACCEPTED));
+      assertEquals(2.12, d.seed.lastFix, 1e-8);
+      double error = .5 - d.pose().getX();
+      if (paired) {
+        mt2.set(packet, 2300000000L);
+        d.read(2.3);
+        v.update(d, 2.3);
+        d.read(2.4);
+        v.update(d, 2.4);
+        assertEquals(13, v.count("Vision/" + name, ACCEPTED));
+        assertEquals(2.12, d.seed.lastFix, 1e-8);
+      }
+      return Math.abs(error);
+    }
+  }
+
+  @Test
+  void pairedConvergesAtLeastAsFast() throws Exception {
+    double single = convergence(false);
+    assertTrue(single < .5);
+    assertTrue(convergence(true) <= single + 1e-9);
+  }
+
   @BeforeAll
   static void init() {
     assertTrue(org.wpilib.hardware.hal.HAL.initialize());

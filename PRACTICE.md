@@ -30,8 +30,7 @@ computing tag separation. Use the published span at index 8. For multiple tags
 the provisional penalty falls from 2 to 1 as reported span rises from 0 to 1.
 Base deviations scale with factor × mean distance squared / tag count. Multiply
 by 1 + spin gain × absolute measured rad/s at capture + age gain × processing
-age in seconds. Single-tag MT1 inflates yaw. MT2 retains the previous 50×
-translation penalty. Check the installed firmware against this contract.
+age in seconds. Single-tag MT1 inflates yaw. MT2 translation uses mt2Linear.NAME, default 1.0. A lone MT2 update cannot refresh the independent fix age. Check the installed firmware against this contract.
 
 ## 1. Stationary references
 

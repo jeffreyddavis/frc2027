@@ -107,7 +107,7 @@ final class Vision implements AutoCloseable {
         new Measurement(
             t,
             new Pose2d(a[0], a[1], Rotation2d.fromDegrees(a[5])),
-            linear * scale * (mt2 ? 50 : 1),
+            linear * scale,
             mt2
                 ? Double.POSITIVE_INFINITY
                 : angular * scale * (tags == 1 ? c.singleTagHeading() : 1)),
@@ -295,7 +295,15 @@ final class Vision implements AutoCloseable {
         long stamp = in.timestamps[i];
         double[] a = in.packets[i];
         var parsed =
-            parse(stamp, a, now, config.factor(), config.linear(), config.angular(), mt2, limits);
+            parse(
+                stamp,
+                a,
+                now,
+                config.factor(),
+                config.linear() * (mt2 ? config.mt2Linear() : 1),
+                config.angular(),
+                mt2,
+                limits);
         var stamps = seen.get(mt2 ? 1 : 0);
         stamps.removeIf(
             s ->
@@ -350,7 +358,7 @@ final class Vision implements AutoCloseable {
     if (c.simVision())
       cameras.add(
           new Camera(
-              new RobotConfig.Camera("sim", 1, new double[0], .02, .04, false, false, 0, 0),
+              new RobotConfig.Camera("sim", 1, new double[0], .02, .04, 1, false, false, 0, 0),
               replay,
               true));
     quest = c.quest() ? new QuestSource(c, replay) : null;
@@ -488,6 +496,7 @@ final class Vision implements AutoCloseable {
   private final Map<String, Disagreement> pairs = new HashMap<>();
 
   private boolean compare(Frame f, boolean disabled, double now) {
+    double fixTime = Double.NEGATIVE_INFINITY;
     Frame source = f;
     boolean trust = f.trusted;
     for (var e : recent.entrySet()) {
@@ -528,6 +537,7 @@ final class Vision implements AutoCloseable {
       finish(f, Reason.FILTERED, new double[0]);
       return;
     }
+    double fixTime = Double.NEGATIVE_INFINITY;
     Frame source = f;
     boolean trust = f.trusted;
     Measurement m = f.m;
@@ -555,7 +565,10 @@ final class Vision implements AutoCloseable {
       }
       Frame primary = f.mt2 ? other : f, secondary = f.mt2 ? f : other;
       trust = primary != null && compare(primary, disabled, now) && (disabled || primary.tags >= 2);
-      if (primary != null) m = primary.m;
+      if (primary != null) {
+        m = primary.m;
+        fixTime = primary.m.time;
+      }
       if (secondary != null
           && (primary == null
               || Math.toDegrees(drive.spinAt(m.time)) <= limits.reseedMaxDegPerSec())) {
@@ -582,7 +595,7 @@ final class Vision implements AutoCloseable {
       }
       m = weight(m, drive.spinAt(m.time), now - m.time, limits);
     }
-    var result = drive.addVision(m, disabled, trust, f.absolute);
+    var result = drive.addVision(m, disabled, trust, f.absolute, fixTime);
     finish(
         new Frame(
             source.key,

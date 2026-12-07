@@ -270,6 +270,20 @@ final class Drive implements Mechanism, AutoCloseable {
   }
 
   Reason addVision(Vision.Measurement m, boolean disabled, boolean trusted, boolean absolute) {
+    return addVision(
+        m,
+        disabled,
+        trusted,
+        absolute,
+        absolute && Double.isFinite(m.theta()) ? m.time() : Double.NEGATIVE_INFINITY);
+  }
+
+  Reason addVision(
+      Vision.Measurement m,
+      boolean disabled,
+      boolean trusted,
+      boolean absolute,
+      double independentFixTime) {
     residual = new double[0];
     var c = config.vision();
     double t = m.time();
@@ -333,7 +347,7 @@ final class Drive implements Mechanism, AutoCloseable {
     }
     if (outlier) return Reason.INNOVATION;
     if (!disabled && trusted && absolute) seed.clear();
-    if (absolute) seed.lastFix = Math.max(seed.lastFix, t);
+    if (absolute) seed.lastFix = Math.max(seed.lastFix, independentFixTime);
     estimator.addVisionMeasurement(m.pose(), t, VecBuilder.fill(m.xy(), m.xy(), m.theta()));
     return Reason.ACCEPTED;
   }
