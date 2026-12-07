@@ -20,6 +20,18 @@ final class Sparks {
       out.add(name + "disconnected");
       return;
     }
+    var warnings = motor.getWarnings();
+    if (warnings.isValid()) {
+      var w = warnings.get();
+      if (w.brownout) out.add(name + "brownout");
+      if (w.overcurrent) out.add(name + "overcurrent");
+      if (w.sensor) out.add(name + "sensor");
+      if (w.escEeprom) out.add(name + "escEeprom");
+      if (w.extEeprom) out.add(name + "extEeprom");
+      if (w.stall) out.add(name + "stall");
+      if (w.hasReset) out.add(name + "hasReset");
+      if (w.other) out.add(name + "otherWarning");
+    }
     var bits = signal.get();
     if (bits.other) out.add(name + "other");
     if (bits.motorType) out.add(name + "motorType");

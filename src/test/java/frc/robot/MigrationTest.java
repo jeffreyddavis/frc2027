@@ -318,6 +318,34 @@ class MigrationTest {
   }
 
   @Test
+  void hardwareAlertsDebounceAndPowerEventsCountEdges() {
+    var list = new ArrayList<String>();
+    FaultNames.add(
+        list, "drive 1", (1 << 20) | (1 << 3) | (1 << 18) | (1 << 22), FaultNames.Device.TALON);
+    assertEquals(
+        List.of(
+            "drive 1 Undervoltage",
+            "drive 1 RemoteSensorDataInvalid",
+            "drive 1 StatorCurrLimit",
+            "drive 1 UsingFusedCANcoderWhileUnlicensed"),
+        list);
+    var f = new FaultNames();
+    var all = list.toArray(String[]::new);
+    f.update("Test", all, 1);
+    assertFalse(f.alerting(all[1], 1.49));
+    f.update("Test", all, 1.5);
+    assertTrue(f.alerting(all[1], 1.5));
+    assertFalse(f.alerting(all[2], 1.5));
+    assertEquals(1, f.count("StatorCurrLimit"));
+    f.update("Test", new String[0], 2);
+    f.update("Test", all, 3);
+    assertEquals(2, f.count("Undervoltage"));
+    assertFalse(f.alerting(all[1], 3));
+    assertTrue(FaultNames.hardware("SPARK 2 sensor"));
+    assertFalse(FaultNames.hardware("SPARK 2 brownout"));
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();

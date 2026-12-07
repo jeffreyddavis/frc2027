@@ -273,15 +273,17 @@ final class DriveIOCTRE implements DriveIO {
     if (!can.Status.isOK()) error += " CAN " + can.Status;
     if (now - latest > 0.1 || !sampler.isAlive()) error += " Stale odometry " + sampleError;
     var names = new ArrayList<String>();
-    if (faults.get("Pigeon").getValue() != 0)
-      FaultNames.add(names, "Pigeon " + gyro.getDeviceID(), gyro);
-    for (var w : wheels) {
-      String d = "drive " + w.drive.getDeviceID(),
-          t = "turn " + w.turn.getDeviceID(),
-          e = "encoder " + w.encoder.getDeviceID();
-      if (faults.get(d).getValue() != 0) FaultNames.add(names, d, w.drive);
-      if (faults.get(t).getValue() != 0) FaultNames.add(names, t, w.turn);
-      if (faults.get(e).getValue() != 0) FaultNames.add(names, e, w.encoder);
+    int index = 0;
+    for (var entry : faults.entrySet()) {
+      String name = entry.getKey();
+      int bits = entry.getValue().getValue();
+      in.phoenixFaultWords[index++] = bits;
+      var type =
+          name.equals("Pigeon")
+              ? FaultNames.Device.PIGEON
+              : name.startsWith("encoder") ? FaultNames.Device.ENCODER : FaultNames.Device.TALON;
+      FaultNames.add(
+          names, name.equals("Pigeon") ? name + " " + gyro.getDeviceID() : name, bits, type);
     }
     in.faults = names.toArray(String[]::new);
     in.fault = error;

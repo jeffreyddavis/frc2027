@@ -81,7 +81,9 @@ final class DriveIORev implements DriveIO {
       var rpm = enc.getVelocity();
       var a = absolute.getAbsolutePosition();
       var fault = absolute.getFaultField();
-      if (fault.getValue() != 0) FaultNames.add(faults, "CANcoder " + ids.absolute(), absolute);
+      in.phoenixFaultWords[i + 1] = fault.getValue();
+      FaultNames.add(
+          faults, "CANcoder " + ids.absolute(), fault.getValue(), FaultNames.Device.ENCODER);
       Sparks.faults(drive, ids.drive(), faults);
       Sparks.faults(turn, ids.turn(), faults);
       if (!a.getStatus().isOK()
@@ -130,7 +132,8 @@ final class DriveIORev implements DriveIO {
     }
     var faults = new ArrayList<String>();
     var yaw = gyro.getYaw();
-    if (gyro.getFaultField().getValue() != 0) FaultNames.add(faults, "Pigeon " + PIGEON, gyro);
+    in.phoenixFaultWords[0] = gyro.getFaultField().getValue();
+    FaultNames.add(faults, "Pigeon " + PIGEON, in.phoenixFaultWords[0], FaultNames.Device.PIGEON);
     int mask =
         yaw.getStatus().isOK()
                 && yaw.getTimestamp().getLatency() <= .1

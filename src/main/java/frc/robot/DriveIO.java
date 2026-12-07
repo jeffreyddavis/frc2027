@@ -19,6 +19,7 @@ interface DriveIO extends AutoCloseable {
     public int absoluteValid;
     public String fault = "", can = "", incomplete = "";
     public String[] faults = {};
+    public int[] phoenixFaultWords = new int[13];
     public long dropped, busErrors, busOff, txFull;
     public double busUtilization;
     public double[] driveAmps = new double[4],

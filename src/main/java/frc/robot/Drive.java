@@ -52,7 +52,7 @@ final class Drive implements Mechanism, AutoCloseable {
   private final double[] badSince = {
     Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN
   };
-  private final Set<String> active = new HashSet<>();
+  private final FaultNames faults = new FaultNames();
   private ChassisVelocities request, driverField = new ChassisVelocities();
   private boolean field, driver;
   private double[] ff = new double[4];
@@ -135,11 +135,7 @@ final class Drive implements Mechanism, AutoCloseable {
         "Bus",
         inputs.fault.isEmpty() ? "Drive communications" : inputs.fault,
         !inputs.fault.isEmpty());
-    var current = new HashSet<>(Arrays.asList(inputs.faults));
-    for (String f : active) if (!current.contains(f)) Notices.warning(f, f, false);
-    for (String f : current) Notices.warning(f, f, true);
-    active.clear();
-    active.addAll(current);
+    faults.update("Drive", inputs.faults, now);
     Logger.recordOutput("Drive/MeasuredVelocity", measured());
     Logger.recordOutput("Drive/Gyro", gyro);
     Logger.recordOutput("Drive/OdometryYaw", integrated);
