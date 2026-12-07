@@ -17,27 +17,31 @@ final class Checkout {
             co -> {
               var start = d.pose();
               var end = end(start);
-              double began = Logger.getTimestamp() * 1e-9;
+              double began = d.now;
               Logger.recordOutput("Auto/Trajectory", new Pose2d[] {start, end});
               try {
                 while (true) {
-                  double t = Logger.getTimestamp() * 1e-9 - began;
+                  double t = d.now - began;
                   if (t >= 2.25) break;
                   double remaining = Math.max(0, 2 - t),
                       distance = t <= 1 ? .25 * t * t : .5 - .25 * remaining * remaining;
                   double speed = .5 * Math.min(t, remaining);
                   var goal = start.interpolate(end, 2 * distance);
-                  Logger.recordOutput("Auto/TargetPose", goal);
+                  d.track(goal);
                   var error = goal.getTranslation().minus(d.pose().getTranslation());
-                  double vx = speed * start.getRotation().getCos() + 5 * error.getX(),
-                      vy = speed * start.getRotation().getSin() + 5 * error.getY();
+                  var correction =
+                      d.feedback.apply(
+                          d.config,
+                          d.now,
+                          new ChassisVelocities(
+                              5 * error.getX(),
+                              5 * error.getY(),
+                              Math.clamp(
+                                  5 * goal.getRotation().minus(d.heading()).getRadians(), -1, 1)));
+                  double vx = speed * start.getRotation().getCos() + correction.vx,
+                      vy = speed * start.getRotation().getSin() + correction.vy;
                   double scale = 1 / Math.max(1, Math.hypot(vx, vy) / .5);
-                  var v =
-                      new ChassisVelocities(
-                          vx * scale,
-                          vy * scale,
-                          Math.clamp(
-                              5 * goal.getRotation().minus(d.heading()).getRadians(), -1, 1));
+                  var v = new ChassisVelocities(vx * scale, vy * scale, correction.omega);
                   d.path(v.toRobotRelative(d.heading()), new double[4]);
                   co.yield();
                 }

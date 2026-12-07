@@ -31,7 +31,7 @@ final class Paths implements AutoSource {
     GraphController.logTarget =
         p -> {
           target = p;
-          Logger.recordOutput("Auto/TargetPose", p);
+          drive.track(p);
         };
   }
 
@@ -95,8 +95,17 @@ final class Paths implements AutoSource {
         drive);
     PathPlannerLogging.setLogActivePathCallback(
         path -> Logger.recordOutput("Auto/Trajectory", path.toArray(Pose2d[]::new)));
-    GraphController.guard = (target, v) -> drive.seed.correction(drive, target, v);
-    GraphController.logTarget = pose -> Logger.recordOutput("Auto/TargetPose", pose);
+    // The replacement controller sets fieldSpeeds to zero. This hook sees only feedback.
+    // GraphFollower generates the wheel setpoint and torque feedforward afterwards.
+    GraphController.guard =
+        (target, v) -> {
+          var bounded = drive.seed.correction(drive, target, v);
+          return drive
+              .feedback
+              .apply(drive.config, drive.now, bounded.toFieldRelative(drive.heading()))
+              .toRobotRelative(drive.heading());
+        };
+    GraphController.logTarget = drive::track;
     PathPlannerLogging.setLogTargetPoseCallback(pose -> Logger.recordOutput("Auto/Waypoint", pose));
   }
 

@@ -45,9 +45,19 @@ class PlannerTest {
       d.seed.fresh = true;
       assertTrue(d.seed.autoStart(d, new Pose2d()));
       var v = graph.calculate(d.pose(), new ChassisVelocities());
+      assertEquals(.06, Math.hypot(v.vx, v.vy), 1e-8);
+      assertEquals(.12, Math.abs(v.omega), 1e-8);
+      for (int i = 1; i <= 25; i++) {
+        d.read(i * .02);
+        v = graph.calculate(d.pose(), new ChassisVelocities());
+      }
       assertEquals(1, Math.hypot(v.vx, v.vy), 1e-8);
       assertEquals(Math.PI / 2, Math.abs(v.omega), 1e-8);
       d.resetPose(new Pose2d(1.9, 0, Rotation2d.ZERO));
+      for (int i = 26; i <= 40; i++) {
+        d.read(i * .02);
+        graph.calculate(d.pose(), new ChassisVelocities());
+      }
       v = graph.calculate(d.pose(), new ChassisVelocities());
       assertEquals(.5, v.vx, 1e-8);
       assertFalse(d.seed.limited);

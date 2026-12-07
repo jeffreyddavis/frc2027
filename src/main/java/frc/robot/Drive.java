@@ -111,7 +111,18 @@ final class Drive implements Mechanism, AutoCloseable {
     resetPose(new Pose2d(pose().getTranslation(), angle));
   }
 
+  final Correction feedback = new Correction();
+  double now;
+
+  void track(Pose2d target) {
+    Logger.recordOutput("Auto/TargetPose", target);
+    Logger.recordOutput(
+        "Auto/TranslationError", target.getTranslation().getDistance(pose().getTranslation()));
+    Logger.recordOutput("Auto/HeadingError", target.getRotation().minus(heading()).getDegrees());
+  }
+
   void read(double now) {
+    this.now = now;
     io.read(inputs, now);
     Logger.processInputs("Drive", inputs);
     protectSteering(now);
@@ -161,6 +172,7 @@ final class Drive implements Mechanism, AutoCloseable {
     }
     faults.update("Drive", inputs.faults, now);
     Logger.recordOutput("Drive/MeasuredVelocity", measured());
+    Logger.recordOutput("Drive/MeasuredRobot", measured());
     Logger.recordOutput("Drive/Gyro", gyro);
     Logger.recordOutput("Drive/OdometryYaw", integrated);
   }
@@ -343,6 +355,7 @@ final class Drive implements Mechanism, AutoCloseable {
   }
 
   void stop() {
+    feedback.clear();
     driverField = new ChassisVelocities();
     request = null;
     io.stop();
@@ -395,6 +408,10 @@ final class Drive implements Mechanism, AutoCloseable {
     Logger.recordOutput("Drive/Pose", pose());
     Logger.recordOutput("Drive/RequestedFieldRelative", goal != null && field);
     Logger.recordOutput("Drive/Requested", goal == null ? new ChassisVelocities() : goal);
+    var raw = goal == null ? new ChassisVelocities() : goal;
+    Logger.recordOutput("Drive/RequestedField", field ? raw : raw.toFieldRelative(heading()));
+    Logger.recordOutput("Drive/RequestedRobot", field ? raw.toRobotRelative(heading()) : raw);
+    if (!enabled || goal == null || driver) feedback.clear();
     var limited = new ChassisVelocities();
     var targets = new SwerveModuleVelocity[0];
     double[] volts = new double[4];
