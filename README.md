@@ -85,7 +85,7 @@ While enabled, individual errors above 2 m or 60° are rejected. Persistent abso
 ## Making a new auto
 
 1. Install the [Commands v3 fork GUI v2027.0.0-alpha-7-dev-12](https://github.com/JosephTLockwood/pathplanner/releases/tag/v2027.0.0-alpha-7-dev-12). This project pins **PathPlannerLib 2027.0.0-alpha-7-commandsv3-2**. The [official compatibility matrix](https://github.com/wpilibsuite/SystemcoreTesting) and [official 2027 AutoBuilder](https://github.com/mjansen4857/pathplanner/blob/2027/pathplannerlib/src/main/java/com/pathplanner/lib/auto/AutoBuilder.java) still led to Commands v2 at review time. Keep the local JAR, source and licenses together. The archived upstream manifest is for provenance. Avoid the incompatible -1 build, v2 vendordep and old 2025.0 files.
-2. Open the **frc2027 project root**. The GUI reads [settings.json](src/main/deploy/pathplanner/settings.json). Use the matching field background. The example uses the fork's 16.54 × 8.07 m rotational reference. **Verify the season field before use.** No navgrid ships, so a field-size warning is expected. If the GUI creates one, verify its dimensions. Update AutoSource dimensions, WPILib flip and adapter symmetry, example positions and regression expectations together for the actual field. The library converts the GUI's rotated, centre-origin coordinates to blue origin.
+2. Open the **frc2027 project root**. The GUI reads [settings.json](src/main/deploy/pathplanner/settings.json). Use the matching field background. The example uses the fork's 16.54 × 8.07 m rotational reference. See the new season field procedure below. The library converts the GUI's rotated, centre-origin coordinates to blue origin.
 3. Draw a short blue path with a known first pose, low speed and a stopped endpoint. Create an auto with a single entry node, add the path and set the intended starting pose. Leave **Reset Odometry** off if shown. The graph editor can also mark `startingPoseInitialized` when saving. Robot code ignores library resets either way. Save the 2027.1 `.path` and `.auto` under `src/main/deploy/pathplanner/paths` and `autos`. Register future events in `Paths.registerNamedCommands` before discovery.
 4. Run `.\validate.ps1`. It loads every deployed path and auto with the pinned library and exercises the two checkout routines. Then run `.\gradlew.bat run -PsimGui` and select **your new auto** in disabled autonomous mode. Confirm pose, alliance, trajectory, target and stop on both alliances before hardware use. Restart after editing files. Each valid file is its own OpMode. The alpha 8 simulated DS constructs the selected OpMode while disabled. No separate chooser is needed. Invalid files raise an alert and are skipped.
 5. Inspect `.\gradlew.bat listDeployFiles`, then deploy to the intended controller. The whole `src/main/deploy` tree goes under `/home/systemcore/deploy`. Back up local edits. Retired files remain until explicitly removed, so check for stale autos. Verify selection and starting pose again and follow [commissioning](COMMISSIONING.md).
@@ -124,3 +124,13 @@ The sibling `_replay.wpilog` contains `ReplayOutputs`. Preserve original logs an
 3. The example accepts `motor=OFF` or the actual brushless SPARK MAX ID on `mechanismBus`. It has no driver binding and uses stored device settings. `runVolts` illustrates ownership. Its disconnected implementation stays off in SIM and replay. Verify the hardware settings before using it.
 4. Use the same dedicated native mechanism port and ID plan on both robots wherever possible. Enable on TEST, tune, record and replay, then merge the validated code. Disable the mechanism in TEST, restart and verify. Power down, move the assembly, controllers and wiring, check termination and enable the same IDs in COMPETITION. Redeploy and repeat low-output checks. No chassis branch belongs in the mechanism.
 
+
+## New season field
+
+Install the official alpha-8 WPILib Field JSON (including AprilTags) as
+`src/main/deploy/pathplanner/field.json`. Without it we retain the example
+16.54 × 8.07 m practice dimensions. Setup records the loaded dimensions for replay.
+Verify field length, width, origin and rotational symmetry. Open the matching
+GUI field, regenerate navgrid.json, inspect every path on both alliances and
+repeat validation with updated expectations. The supplied grid checks dimensions
+only. It has no obstacles and is unsuitable for obstacle avoidance.

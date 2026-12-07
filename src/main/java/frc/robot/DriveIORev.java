@@ -21,6 +21,10 @@ final class DriveIORev implements DriveIO {
     return new Sample(now, yaw, p, mask);
   }
 
+  static double steer(boolean valid, java.util.function.DoubleSupplier pid) {
+    return valid ? pid.getAsDouble() : 0;
+  }
+
   record IDs(int drive, int turn, int absolute, int sign) {}
 
   static final IDs[] IDS = {
@@ -33,12 +37,14 @@ final class DriveIORev implements DriveIO {
   final CANBus bus;
   private String outputError = "";
   final Pigeon2 gyro;
+  final FaultNames.Phoenix gyroFaults;
   final Wheel[] wheels = new Wheel[4];
 
   DriveIORev(CANPort port) {
     this.port = port;
     bus = new CANBus(port);
     gyro = new Pigeon2(PIGEON, bus);
+    gyroFaults = FaultNames.named(gyro);
     for (int i = 0; i < 4; i++) wheels[i] = new Wheel(port, IDS[i]);
     stop();
     retry.start();
@@ -48,6 +54,8 @@ final class DriveIORev implements DriveIO {
     final IDs ids;
     final SparkMax drive, turn;
     final CANcoder absolute;
+    final FaultNames.Phoenix encoderFaults;
+    boolean valid;
     final PIDController pid = new PIDController(1, 0, 0);
 
     double angle;
@@ -65,6 +73,7 @@ final class DriveIORev implements DriveIO {
               drive.configure(
                       config, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters)
                   == REVLibError.kOk);
+      encoderFaults = FaultNames.named(absolute);
       pid.enableContinuousInput(0, 2 * Math.PI);
     }
 
@@ -81,8 +90,7 @@ final class DriveIORev implements DriveIO {
       var a = absolute.getAbsolutePosition();
       var fault = absolute.getFaultField();
       in.phoenixFaultWords[i + 1] = fault.getValue();
-      FaultNames.add(
-          faults, "CANcoder " + ids.absolute(), fault.getValue(), FaultNames.Device.ENCODER);
+      encoderFaults.read(faults, "CANcoder " + ids.absolute(), fault.getValue());
       Sparks.faults(drive, ids.drive(), faults);
       Sparks.faults(turn, ids.turn(), faults);
       if (!a.getStatus().isOK()
@@ -91,6 +99,7 @@ final class DriveIORev implements DriveIO {
         in.measured[i] = new SwerveModuleVelocity(0, in.measured[i].angle);
         return false;
       }
+      valid = true;
       in.absoluteValid |= 1 << i;
       var heading = Rotation2d.fromRotations(a.getValueAsDouble());
       angle = heading.getRadians();
@@ -109,12 +118,14 @@ final class DriveIORev implements DriveIO {
     }
 
     void write(SwerveModuleVelocity v, double ff) {
+      if (!valid) pid.reset();
+      turn.setVoltage(steer(valid, () -> -pid.calculate(angle, v.angle.getRadians())));
       drive.setVoltage(ids.sign() * Math.clamp(12 * v.velocity / 5.2 + ff, -12, 12));
-      turn.setVoltage(-pid.calculate(angle, v.angle.getRadians()));
     }
   }
 
   public void read(DriveInputs in, double now) {
+    for (var w : wheels) w.valid = false;
     in.absoluteValid = 0;
     in.fault = outputError;
     outputError = "";
@@ -138,7 +149,7 @@ final class DriveIORev implements DriveIO {
     var faults = new ArrayList<String>();
     var yaw = gyro.getYaw();
     in.phoenixFaultWords[0] = gyro.getFaultField().getValue();
-    FaultNames.add(faults, "Pigeon " + PIGEON, in.phoenixFaultWords[0], FaultNames.Device.PIGEON);
+    gyroFaults.read(faults, "Pigeon " + PIGEON, in.phoenixFaultWords[0]);
     int mask =
         yaw.getStatus().isOK()
                 && yaw.getTimestamp().getLatency() <= .1

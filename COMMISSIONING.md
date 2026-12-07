@@ -68,3 +68,11 @@ Source revision `frc2026` at `1ab551d`, especially `generated/TunerConstants`, `
 ## Making a new auto
 
 Install [PathPlanner v2027.0.0-alpha-7-dev-12](https://github.com/JosephTLockwood/pathplanner/releases/tag/v2027.0.0-alpha-7-dev-12) for the pinned Commands v3 -2 library. Open the project root, verify the drawing dimensions and field symmetry, draw a slow blue path, set its auto start and leave Reset Odometry off. Save the 2027.1 files. Follow the [authoring and simulation steps](README.md#making-a-new-auto) before deployment. Check both alliances in simulation and test with the actual chassis. GUI graph tracking uses the team adapter with translation and yaw P = 5. Compare the moving target and actual pose. The editor preview can differ. Measure TEST planning parameters and both bumper envelopes. The reference field is provisional. Check the controller for obsolete files after deploying. Verify the intended OpMode appears while disabled.
+
+Compare each Phoenix fault with Tuner X on the bench. The pinned source exposes
+named signals but no verified aggregate bit map. Raw words and TentativeBits
+are diagnostic only. Alerts use device-specific named signals. Check diagnostic
+traffic and immediate zero REV steering on stale absolute angle, then the
+0.5 s stop and recovery debounce. Verify Quest epoch acknowledgement after
+each push. Without it, translation agreement within 0.10 m or questResetWait
+(default 0.25 s of capture time) releases the guard. Test with the app version in use.

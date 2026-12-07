@@ -1,0 +1,47 @@
+package frc.robot;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.Test;
+import org.wpilib.math.geometry.*;
+
+class ReviewTest {
+  @Test
+  void staleSteering() {
+    assertEquals(
+        0,
+        DriveIORev.steer(
+            false,
+            () -> {
+              throw new AssertionError();
+            }));
+    assertEquals(2, DriveIORev.steer(true, () -> 2));
+  }
+
+  @Test
+  void waitForPush() throws Exception {
+    var c = RobotTest.sim();
+    var q = new QuestSource(c, true);
+    try (var d = new Drive(c, new MigrationTest.Fake())) {
+      q.align(d, 1, true, true, p -> {});
+      var old = new Pose2d(2, 0, Rotation2d.ZERO);
+      assertFalse(q.ready(1.01, old, -1));
+      assertFalse(q.ready(1, new Pose2d(), -1));
+      assertTrue(q.ready(1.25, old, -1));
+      q.align(d, 2, true, true, p -> {});
+      assertTrue(q.ready(2.01, new Pose2d(), -1));
+    }
+  }
+
+  @Test
+  void fieldFromLayout(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+    var file = dir.resolve("field.json");
+    assertEquals(FieldSize.PRACTICE, FieldSize.load(file));
+    java.nio.file.Files.writeString(
+        file,
+        """
+        {"name":"Example","season":"2027","game":"Practice","program":"FRC","field-dimensions":{"length":14.2,"width":7.4}}
+        """);
+    assertEquals(new FieldSize(14.2, 7.4), FieldSize.load(file));
+  }
+}

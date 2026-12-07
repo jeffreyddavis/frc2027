@@ -7,7 +7,7 @@ import org.wpilib.math.geometry.*;
 
 /** The default implementation keeps drive, Hold and checkout independent of optional libraries. */
 interface AutoSource {
-  double LENGTH = 16.54, WIDTH = 8.07;
+
   String RELATIVE = "Checkout 0.5 m (relative)";
 
   record Auto(String name, Pose2d blueStart, java.util.function.Supplier<Command> factory) {
@@ -18,8 +18,8 @@ interface AutoSource {
     Pose2d start(boolean red) {
       return red
           ? new Pose2d(
-              LENGTH - blueStart.getX(),
-              WIDTH - blueStart.getY(),
+              FieldSize.current.length() - blueStart.getX(),
+              FieldSize.current.width() - blueStart.getY(),
               blueStart.getRotation().plus(Rotation2d.PI))
           : blueStart;
     }

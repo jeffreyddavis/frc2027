@@ -71,8 +71,8 @@ final class Paths implements AutoSource {
   }
 
   static void configure(Drive drive, BooleanSupplier red) {
-    FlippingUtil.fieldSizeX = LENGTH;
-    FlippingUtil.fieldSizeY = WIDTH;
+    FlippingUtil.fieldSizeX = FieldSize.current.length();
+    FlippingUtil.fieldSizeY = FieldSize.current.width();
     registerNamedCommands();
     double resistance = motor(drive.config).R;
     AutoBuilder.configure(

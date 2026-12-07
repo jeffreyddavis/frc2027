@@ -10,11 +10,24 @@ final class QuestSource {
   @AutoLog
   public static class QuestInputs {
     public boolean connected, tracking;
+    public int epoch = -1;
+    public int[] epochs = {};
     public double[] times = {};
     public Pose2d[] poses = {};
   }
 
   private final QuestInputsAutoLogged in = new QuestInputsAutoLogged();
+
+  @AutoLog
+  public static class PushInputs {
+    public boolean sent;
+  }
+
+  private final PushInputsAutoLogged push = new PushInputsAutoLogged();
+  private final double wait;
+  private int before = -1;
+  private Pose2d origin;
+  private boolean acknowledged;
   private final Transform3d mount;
   private final boolean live;
   private QuestNav quest;
@@ -23,6 +36,7 @@ final class QuestSource {
   private long pushed = -1;
 
   QuestSource(RobotConfig c, boolean replay) {
+    wait = c.questWait();
     mount = c.questMount();
     live = !replay && c.id() != RobotConfig.Id.SIM;
   }
@@ -46,6 +60,8 @@ final class QuestSource {
           var frames =
               Arrays.stream(quest.getAllUnreadPoseFrames()).filter(f -> f.isTracking()).toList();
           // FrameDataProto already converts NT server ns to seconds. The robot hosts NT.
+          in.epoch = quest.getResetEpoch().orElse(-1);
+          in.epochs = frames.stream().mapToInt(f -> f.resetEpoch()).toArray();
           in.times = frames.stream().mapToDouble(f -> f.dataTimestamp()).toArray();
           in.poses =
               frames.stream().map(f -> toRobot(f.questPose3d(), mount)).toArray(Pose2d[]::new);
@@ -67,8 +83,16 @@ final class QuestSource {
     Logger.recordOutput("Quest/Mode", disabled ? "RECEIVING_FROM_ROBOT" : "SENDING_TO_ROBOT");
     if (!disabled && in.connected && in.tracking)
       for (int i = 0; i < in.times.length; i++)
-        if (in.times[i] > lastPush)
+        if (ready(in.times[i], in.poses[i], i < in.epochs.length ? in.epochs[i] : -1))
           sink.accept(new Vision.Measurement(in.times[i], in.poses[i], .02, .035));
+  }
+
+  boolean ready(double capture, Pose2d pose, int epoch) {
+    if (capture <= lastPush || origin == null) return false;
+    acknowledged |=
+        (before >= 0 && epoch > before)
+            || pose.getTranslation().getDistance(origin.getTranslation()) <= .1;
+    return acknowledged || capture - lastPush >= wait;
   }
 
   void align(Drive drive, double now, boolean disabled) {
@@ -90,16 +114,24 @@ final class QuestSource {
       java.util.function.Consumer<Pose3d> send) {
     if (!connected) {
       pushed = -1;
+      origin = null;
+      acknowledged = false;
       return;
     }
     if (drive.resets == pushed && (!disabled || now - lastPush < .25)) return;
     var pose = toQuest(drive.pose(), mount);
     try {
+      push.sent = false;
       send.accept(pose);
+      push.sent = true;
     } catch (RuntimeException e) {
       System.err.println(e);
-      return;
     }
+    Logger.processInputs("QuestPush", push);
+    if (!push.sent) return;
+    origin = drive.pose();
+    before = in.epoch;
+    acknowledged = false;
     Logger.recordOutput("Quest/Push", pose);
     Logger.recordOutput("Quest/AlignedReset", drive.resets);
     lastPush = now;

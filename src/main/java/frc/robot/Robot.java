@@ -16,6 +16,7 @@ public final class Robot extends LoggedOpModeRobot {
   @AutoLog
   public static class SetupInputs {
     public String properties = "";
+    public double length = FieldSize.PRACTICE.length(), width = FieldSize.PRACTICE.width();
   }
 
   @AutoLog
@@ -76,7 +77,17 @@ public final class Robot extends LoggedOpModeRobot {
                   + "\nsimVision="
                   + System.getenv("FRC_SIM_VISION");
       }
+      if (!replay) {
+        var field =
+            FieldSize.load(
+                org.wpilib.system.Filesystem.getDeployDirectory()
+                    .toPath()
+                    .resolve("pathplanner/field.json"));
+        setup.length = field.length();
+        setup.width = field.width();
+      }
       Logger.processInputs("Setup", setup);
+      FieldSize.current = new FieldSize(setup.length, setup.width);
       config = RobotConfig.parse(setup.properties, physical);
       if (isSimulation() && !replay && config.id() != RobotConfig.Id.SIM)
         throw new IllegalArgumentException("Desktop requires SIM");

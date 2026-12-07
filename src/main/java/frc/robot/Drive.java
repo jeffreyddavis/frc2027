@@ -135,6 +135,15 @@ final class Drive implements Mechanism, AutoCloseable {
         "Bus",
         inputs.fault.isEmpty() ? "Drive communications" : inputs.fault,
         !inputs.fault.isEmpty());
+    for (int i = 0; i < inputs.phoenixFaultWords.length; i++) {
+      var type =
+          i == 0
+              ? FaultNames.Device.PIGEON
+              : !config.competition() || i % 3 == 0
+                  ? FaultNames.Device.ENCODER
+                  : FaultNames.Device.TALON;
+      FaultNames.diagnostic("Word" + i, inputs.phoenixFaultWords[i], type);
+    }
     faults.update("Drive", inputs.faults, now);
     Logger.recordOutput("Drive/MeasuredVelocity", measured());
     Logger.recordOutput("Drive/Gyro", gyro);

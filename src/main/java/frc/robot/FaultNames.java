@@ -1,5 +1,7 @@
 package frc.robot;
 
+import com.ctre.phoenix6.*;
+import com.ctre.phoenix6.hardware.*;
 import java.util.*;
 import org.littletonrobotics.junction.Logger;
 
@@ -29,6 +31,84 @@ final class FaultNames {
       "BootupAccelerometer BootupGyroscope BootupMagnetometer BootIntoMotion DataAcquiredLate LoopTimeSlow SaturatedMagnetometer SaturatedAccelerometer SaturatedGyroscope"
           .split(" ");
   private static final String[] ENCODER = {"BadMagnet"};
+
+  // The pinned API does not specify the aggregate bit order. Never feed guesses to update().
+  record Phoenix(Device device, Map<String, StatusSignal<Boolean>> signals) {
+    void read(List<String> out, String name, int bits) {
+      if (bits == 0) return;
+      signals.forEach(
+          (label, signal) -> {
+            signal.refresh();
+            if (signal.getStatus().isOK() && signal.getValue()) out.add(name + " " + label);
+          });
+    }
+  }
+
+  static Phoenix named(TalonFX d) {
+    var signals = new LinkedHashMap<String, StatusSignal<Boolean>>();
+    signals.put("Hardware", d.getFault_Hardware(false));
+    signals.put("ProcTemp", d.getFault_ProcTemp(false));
+    signals.put("DeviceTemp", d.getFault_DeviceTemp(false));
+    signals.put("Undervoltage", d.getFault_Undervoltage(false));
+    signals.put("BootDuringEnable", d.getFault_BootDuringEnable(false));
+    signals.put("UnlicensedFeatureInUse", d.getFault_UnlicensedFeatureInUse(false));
+    signals.put("BridgeBrownout", d.getFault_BridgeBrownout(false));
+    signals.put("RemoteSensorReset", d.getFault_RemoteSensorReset(false));
+    signals.put("MissingDifferentialFX", d.getFault_MissingDifferentialFX(false));
+    signals.put("RemoteSensorPosOverflow", d.getFault_RemoteSensorPosOverflow(false));
+    signals.put("OverSupplyV", d.getFault_OverSupplyV(false));
+    signals.put("UnstableSupplyV", d.getFault_UnstableSupplyV(false));
+    signals.put("ReverseHardLimit", d.getFault_ReverseHardLimit(false));
+    signals.put("ForwardHardLimit", d.getFault_ForwardHardLimit(false));
+    signals.put("ReverseSoftLimit", d.getFault_ReverseSoftLimit(false));
+    signals.put("ForwardSoftLimit", d.getFault_ForwardSoftLimit(false));
+    signals.put("MissingSoftLimitRemote", d.getFault_MissingSoftLimitRemote(false));
+    signals.put("MissingHardLimitRemote", d.getFault_MissingHardLimitRemote(false));
+    signals.put("RemoteSensorDataInvalid", d.getFault_RemoteSensorDataInvalid(false));
+    signals.put("FusedSensorOutOfSync", d.getFault_FusedSensorOutOfSync(false));
+    signals.put("StatorCurrLimit", d.getFault_StatorCurrLimit(false));
+    signals.put("SupplyCurrLimit", d.getFault_SupplyCurrLimit(false));
+    signals.put(
+        "UsingFusedCANcoderWhileUnlicensed", d.getFault_UsingFusedCANcoderWhileUnlicensed(false));
+    signals.put("StaticBrakeDisabled", d.getFault_StaticBrakeDisabled(false));
+    signals.put("RotorFault1", d.getFault_RotorFault1(false));
+    signals.put("RotorFault2", d.getFault_RotorFault2(false));
+    return new Phoenix(Device.TALON, signals);
+  }
+
+  static Phoenix named(Pigeon2 d) {
+    var signals = new LinkedHashMap<String, StatusSignal<Boolean>>();
+    signals.put("Hardware", d.getFault_Hardware(false));
+    signals.put("Undervoltage", d.getFault_Undervoltage(false));
+    signals.put("BootDuringEnable", d.getFault_BootDuringEnable(false));
+    signals.put("UnlicensedFeatureInUse", d.getFault_UnlicensedFeatureInUse(false));
+    signals.put("BootupAccelerometer", d.getFault_BootupAccelerometer(false));
+    signals.put("BootupGyroscope", d.getFault_BootupGyroscope(false));
+    signals.put("BootupMagnetometer", d.getFault_BootupMagnetometer(false));
+    signals.put("BootIntoMotion", d.getFault_BootIntoMotion(false));
+    signals.put("DataAcquiredLate", d.getFault_DataAcquiredLate(false));
+    signals.put("LoopTimeSlow", d.getFault_LoopTimeSlow(false));
+    signals.put("SaturatedMagnetometer", d.getFault_SaturatedMagnetometer(false));
+    signals.put("SaturatedAccelerometer", d.getFault_SaturatedAccelerometer(false));
+    signals.put("SaturatedGyroscope", d.getFault_SaturatedGyroscope(false));
+    return new Phoenix(Device.PIGEON, signals);
+  }
+
+  static Phoenix named(CANcoder d) {
+    var signals = new LinkedHashMap<String, StatusSignal<Boolean>>();
+    signals.put("Hardware", d.getFault_Hardware(false));
+    signals.put("Undervoltage", d.getFault_Undervoltage(false));
+    signals.put("BootDuringEnable", d.getFault_BootDuringEnable(false));
+    signals.put("UnlicensedFeatureInUse", d.getFault_UnlicensedFeatureInUse(false));
+    signals.put("BadMagnet", d.getFault_BadMagnet(false));
+    return new Phoenix(Device.ENCODER, signals);
+  }
+
+  static void diagnostic(String name, int bits, Device device) {
+    var labels = new ArrayList<String>();
+    add(labels, name, bits, device);
+    Logger.recordOutput("Drive/TentativeBits/" + name, labels.toArray(String[]::new));
+  }
 
   static void add(List<String> out, String name, int bits, Device device) {
     String[] extra =

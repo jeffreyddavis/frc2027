@@ -31,6 +31,7 @@ final class DriveIOCTRE implements DriveIO {
   private final StatusSignal<Angle> yaw;
   private final Wheel[] wheels = new Wheel[4];
   private final List<BaseStatusSignal> fast = new ArrayList<>(), slow = new ArrayList<>();
+  private final Map<String, FaultNames.Phoenix> named = new LinkedHashMap<>();
   private final Map<String, StatusSignal<Integer>> faults = new LinkedHashMap<>();
   private final ArrayBlockingQueue<Sample> queue = new ArrayBlockingQueue<>(64);
   private volatile boolean fd; // Only CANivore supports blocking multi-signal waits here.
@@ -70,11 +71,16 @@ final class DriveIOCTRE implements DriveIO {
     yaw = gyro.getYaw();
     fast.add(yaw);
     faults.put("Pigeon", gyro.getFaultField());
+    named.put("Pigeon", FaultNames.named(gyro));
     wheels[0] = new Wheel(TunerConstants.FrontLeft);
     wheels[1] = new Wheel(TunerConstants.FrontRight);
     wheels[2] = new Wheel(TunerConstants.BackLeft);
     wheels[3] = new Wheel(TunerConstants.BackRight);
     slow.addAll(faults.values());
+    // Explicit rates keep named diagnostics available after bus optimization.
+    var diagnostics = new ArrayList<BaseStatusSignal>();
+    named.values().forEach(n -> diagnostics.addAll(n.signals().values()));
+    check("named fault rates", () -> BaseStatusSignal.setUpdateFrequencyForAll(5, diagnostics));
     retry.add(
         "odometry rates",
         () ->
@@ -181,8 +187,11 @@ final class DriveIOCTRE implements DriveIO {
       slow.addAll(List.of(driveCurrent, turnCurrent, driveVoltage, turnVoltage));
       slow.add(encoder.getAbsolutePosition());
       faults.put("drive " + constants.DriveMotorId, drive.getFaultField());
+      named.put("drive " + constants.DriveMotorId, FaultNames.named(drive));
       faults.put("turn " + constants.SteerMotorId, turn.getFaultField());
+      named.put("turn " + constants.SteerMotorId, FaultNames.named(turn));
       faults.put("encoder " + constants.EncoderId, encoder.getFaultField());
+      named.put("encoder " + constants.EncoderId, FaultNames.named(encoder));
     }
   }
 
@@ -291,12 +300,8 @@ final class DriveIOCTRE implements DriveIO {
       String name = entry.getKey();
       int bits = entry.getValue().getValue();
       in.phoenixFaultWords[index++] = bits;
-      var type =
-          name.equals("Pigeon")
-              ? FaultNames.Device.PIGEON
-              : name.startsWith("encoder") ? FaultNames.Device.ENCODER : FaultNames.Device.TALON;
-      FaultNames.add(
-          names, name.equals("Pigeon") ? name + " " + gyro.getDeviceID() : name, bits, type);
+      var device = named.get(name);
+      device.read(names, name.equals("Pigeon") ? name + " " + gyro.getDeviceID() : name, bits);
     }
     in.faults = names.toArray(String[]::new);
     in.fault = error;
