@@ -368,7 +368,16 @@ final class Drive implements Mechanism, AutoCloseable {
     seed.fresh = disabled;
   }
 
+  boolean testing;
+  private Rotation2d point;
+
+  void pointModules(Rotation2d angle) {
+    robotRelative(new ChassisVelocities());
+    point = angle;
+  }
+
   void robotRelative(ChassisVelocities v) {
+    point = null;
     request = v;
     field = false;
     driver = false;
@@ -433,6 +442,8 @@ final class Drive implements Mechanism, AutoCloseable {
   }
 
   void commit(boolean enabled, double dt) {
+    var requestedAngle = point;
+    point = null;
     var goal = request;
     request = null;
     if (!enabled || goal == null || !driver) driverField = new ChassisVelocities();
@@ -458,10 +469,24 @@ final class Drive implements Mechanism, AutoCloseable {
         goal = driverField;
       }
       limited = field ? goal.toRobotRelative(heading()) : goal;
+      double ceiling = config.speed();
+      if (testing) {
+        double fraction = config.testSpeedFraction();
+        ceiling *= fraction;
+        double scale = Math.max(1, Math.hypot(limited.vx, limited.vy) / ceiling);
+        double turn = config.turn() * fraction;
+        limited =
+            new ChassisVelocities(
+                limited.vx / scale, limited.vy / scale, Math.clamp(limited.omega, -turn, turn));
+      }
       targets =
           SwerveDriveKinematics.desaturateWheelVelocities(
-              k.toWheelVelocities(limited.discretize(dt)), config.speed());
+              k.toWheelVelocities(limited.discretize(dt)), ceiling);
       for (int i = 0; i < 4; i++) {
+        if (testing && requestedAngle != null) {
+          targets[i] = new SwerveModuleVelocity(0, requestedAngle);
+          continue;
+        }
         var angle = inputs.measured[i].angle;
         var original = targets[i];
         targets[i] = original.optimize(angle).cosineScale(angle);

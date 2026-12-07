@@ -48,6 +48,9 @@ public final class Robot extends LoggedOpModeRobot {
 
   private Runnable pendingStart;
   private PosePanel panel;
+  private DriverControls joystick;
+  private TestControls tests;
+  private Command normal;
   private String selectedName = "";
   private String failure = "";
 
@@ -116,6 +119,10 @@ public final class Robot extends LoggedOpModeRobot {
     motor = new ExampleMotor(config, replay);
     vision = new Vision(config, replay);
     panel = new PosePanel(replay);
+    joystick = new DriverControls(drive, panel);
+    tests = new TestControls(drive, vision, panel, scheduler);
+    addOpMode(
+        RobotMode.UTILITY, TestControls.MODE, () -> mode(TestControls.MODE, drive::idle, false));
     addOpMode(RobotMode.TELEOPERATED, "Drive", () -> mode("Drive", this::manual, true));
     addOpMode(RobotMode.AUTONOMOUS, "00 Hold", () -> mode("00 Hold", drive::idle, false));
     var source = AutoSource.open(drive, this::red);
@@ -148,7 +155,7 @@ public final class Robot extends LoggedOpModeRobot {
       private void begin() {
         boolean run = true;
         if (teleop) drive.seed.teleop();
-        else run = drive.seed.autoStart(drive, start);
+        else if (!name.equals(TestControls.MODE)) run = drive.seed.autoStart(drive, start);
         try {
           command = run ? factory.get() : drive.idle();
           Notices.warning("AutoLoad", "Auto loaded", false);
@@ -156,6 +163,7 @@ public final class Robot extends LoggedOpModeRobot {
           Notices.warning("AutoLoad", "Cannot start selected auto, holding " + e, true);
           command = drive.idle();
         }
+        normal = command;
         scheduler.schedule(command);
       }
 
@@ -165,6 +173,8 @@ public final class Robot extends LoggedOpModeRobot {
 
       public void end() {
         pendingStart = null;
+        normal = null;
+        tests.end();
         if (command != null) scheduler.cancel(command);
         stop();
       }
@@ -172,36 +182,17 @@ public final class Robot extends LoggedOpModeRobot {
   }
 
   private Command manual() {
-    return drive
-        .runRepeatedly(
-            () -> {
-              if (!driver.connected || !RobotState.isTeleopEnabled()) {
-                drive.stop();
-                return;
-              }
-              drive.fieldRelative(
-                  Drive.shape(drive.config, driver.forward, driver.left, driver.twist, driver.red));
-            })
-        .whenExited(drive::stop)
-        .named("Field drive");
+    return drive.runRepeatedly(joystick::driveStick).whenExited(drive::stop).named("Field drive");
   }
 
   private void controls() {
     if (!replay) {
-      var stick = DriverStation.getGenericHID(0);
-      driver.connected =
-          stick.isConnected()
-              && stick.getAxesMaximumIndex() >= 2
-              && (stick.getAxesAvailable() & 7) == 7;
       driver.known = MatchState.getAlliance().isPresent();
       driver.red = MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
-      driver.reset =
-          driver.connected && stick.getButtonsMaximumIndex() >= 8 && stick.getRawButton(8);
-      driver.forward = driver.connected ? -stick.getRawAxis(1) : 0;
-      driver.left = driver.connected ? -stick.getRawAxis(0) : 0;
-      driver.twist = driver.connected ? -stick.getRawAxis(2) : 0;
     }
     Logger.processInputs("Driver", driver);
+    joystick.read(replay, driver);
+    Controls.read(1, "Xbox", tests.in, replay);
   }
 
   @Override
@@ -224,14 +215,18 @@ public final class Robot extends LoggedOpModeRobot {
         begin.run();
       }
       panel.read();
-      panel.act(
-          drive,
-          RobotState.isDisabled(),
-          RobotState.isTeleopEnabled(),
-          driver.reset,
-          driver.red,
-          dashboard.in.selectedAuto,
-          start);
+      String name = dashboard.in.selectedAuto;
+      boolean teleop = enabled && RobotState.isTeleopEnabled() && name.equals("Drive");
+      boolean utility = enabled && RobotState.isUtilityEnabled() && name.equals(TestControls.MODE);
+      joystick.update(RobotState.isDisabled(), teleop, driver.red, name, start);
+      tests.remember(name, dashboard.autos.get(name), driver.red, driver.known);
+      boolean testing = tests.update(utility, teleop, RobotState.isFMSAttached());
+      if (!testing
+          && (teleop || utility)
+          && normal != null
+          && !scheduler.isScheduledOrRunning(normal)) scheduler.schedule(normal);
+      Logger.recordOutput("Test/Active", drive.testing);
+      Logger.recordOutput("Test/Calibration", vision.testCalibration);
       vision.update(drive, now, !enabled);
       motor.read();
       scheduler.run();
@@ -253,6 +248,7 @@ public final class Robot extends LoggedOpModeRobot {
   @Override
   public void disabledInit() {
     if (drive != null) drive.seed.clearFreshVision();
+    if (tests != null) tests.end();
     scheduler.cancelAll();
     stop();
   }

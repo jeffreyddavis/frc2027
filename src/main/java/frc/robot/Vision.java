@@ -238,10 +238,10 @@ final class Vision implements AutoCloseable {
             });
       if (pipeline != null) {
         pipeline.set(
-            disabled && !calibrate
+            !(testCalibration || disabled && calibrate) && disabled
                 ? config.disabledPipeline()
-                : disabled ? 0 : config.enabledPipeline());
-        imu.set(disabled && calibrate ? 1 : 0);
+                : disabled || testCalibration ? 0 : config.enabledPipeline());
+        imu.set(testCalibration || disabled && calibrate ? 1 : 0);
       }
       var a = poses.readQueue();
       var b = orb == null ? new TimestampedDoubleArray[0] : orb.readQueue();
@@ -352,6 +352,7 @@ final class Vision implements AutoCloseable {
       new PriorityQueue<>(Comparator.comparingDouble(f -> f.m.time()));
   private final Map<String, Measurement> recent = new HashMap<>();
   private final QuestSource quest;
+  boolean testCalibration;
   private final BooleanEntry calibration;
   private final VisionControlsAutoLogged controls = new VisionControlsAutoLogged();
 

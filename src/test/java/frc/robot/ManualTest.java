@@ -11,22 +11,30 @@ class ManualTest {
   void tapInvalidatesFreshHeadingButNeverRunsInAuto() throws Exception {
     try (var d = new Drive(RobotTest.sim(), new MigrationTest.Fake());
         var p = new PosePanel(true)) {
+      var buttons = new DriverControls(d, p);
+      buttons.in.connected = true;
+      buttons.in.availableAxes = 7;
       var start = new Pose2d(7, 2, Rotation2d.ZERO);
       MigrationTest.seed(d, 1, 4);
       d.read(2);
-      p.act(d, true, false, true, true, "auto", start);
+      buttons.in.buttons = 256;
+      buttons.update(true, false, true, "auto", start);
       d.read(3.9);
-      p.act(d, true, false, false, true, "auto", start);
+      buttons.in.buttons = 0;
+      buttons.update(true, false, true, "auto", start);
       assertEquals(4, d.pose().getX(), 1e-9);
       assertEquals(180, d.heading().getDegrees(), 1e-9);
       assertEquals(PoseSeeder.State.VISION, d.seed.state);
       assertFalse(d.seed.fresh);
       d.seed.autoStart(d, start);
       assertEquals(start, d.pose());
-      p.act(d, false, false, true, true, "auto", start);
+      buttons.in.buttons = 256;
+      buttons.update(false, false, true, "auto", start);
       assertEquals(start, d.pose());
-      p.act(d, false, false, false, true, "auto", start);
-      p.act(d, false, true, true, true, "Drive", null);
+      buttons.in.buttons = 0;
+      buttons.update(false, false, true, "auto", start);
+      buttons.in.buttons = 256;
+      buttons.update(false, true, true, "Drive", null);
       assertEquals(180, d.heading().getDegrees(), 1e-9);
     }
   }
@@ -68,23 +76,31 @@ class ManualTest {
         new AutoSource.Auto("Example", new Pose2d(2, 2, Rotation2d.ZERO), () -> null).start(true);
     try (var d = new Drive(c, new MigrationTest.Fake());
         var panel = new PosePanel(true)) {
+      var buttons = new DriverControls(d, panel);
+      buttons.in.connected = true;
+      buttons.in.availableAxes = 7;
       assertEquals(PoseSeeder.State.MANUAL, d.seed.state);
       d.seed.autoStart(d, start);
       assertEquals(1, d.pose().getX());
       d.seed.autoStart(d, start);
       assertEquals(start, d.pose());
       d.read(1);
-      panel.act(d, true, false, true, false, "Example", start);
-      panel.act(d, true, false, false, false, "Example", start);
+      buttons.in.buttons = 256;
+      buttons.update(true, false, false, "Example", start);
+      buttons.in.buttons = 0;
+      buttons.update(true, false, false, "Example", start);
       assertEquals(0, d.heading().getDegrees(), 1e-8);
       assertEquals(start.getTranslation(), d.pose().getTranslation());
       assertEquals(PoseSeeder.State.AUTO_FALLBACK, d.seed.state);
-      panel.act(d, true, false, true, true, "Example", start);
+      buttons.in.buttons = 256;
+      buttons.update(true, false, true, "Example", start);
       d.read(3);
-      panel.act(d, true, false, true, true, "Example", start);
+      buttons.in.buttons = 256;
+      buttons.update(true, false, true, "Example", start);
       assertEquals(start, d.pose());
       assertEquals(PoseSeeder.State.MANUAL, d.seed.state);
-      panel.act(d, true, false, false, true, "Example", start);
+      buttons.in.buttons = 0;
+      buttons.update(true, false, true, "Example", start);
       var input = new PoseInputsAutoLogged();
       for (int i = 0; i < 3; i++) {
         input.apply = i == 0;
@@ -94,7 +110,8 @@ class ManualTest {
         var table = new LogTable(i);
         input.toLog(table);
         panel.in.fromLog(table);
-        panel.act(d, true, false, false, true, "Example", start);
+        buttons.in.buttons = 0;
+        buttons.update(true, false, true, "Example", start);
         assertEquals(i == 0 ? 3 : i == 1 ? 2 : start.getX(), d.pose().getX(), 1e-9);
       }
       MigrationTest.seed(d, 4, 5);

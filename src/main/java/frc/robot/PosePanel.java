@@ -17,8 +17,6 @@ final class PosePanel implements AutoCloseable {
   private BooleanEntry set, apply;
   private DoubleArrayEntry manual;
   private StringEntry preset;
-  private boolean down, held, waiting;
-  private double since;
 
   PosePanel(boolean replay) {
     if (replay) return;
@@ -50,53 +48,20 @@ final class PosePanel implements AutoCloseable {
     Notices.show("ManualPose", message, true, Alert.Level.LOW);
   }
 
-  void act(
-      Drive d,
-      boolean disabled,
-      boolean teleop,
-      boolean button,
-      boolean red,
-      String name,
-      Pose2d start) {
-    boolean useStart = in.setStart;
-    var heading = red ? Rotation2d.PI : Rotation2d.ZERO;
+  void setStart(Drive d, String name, Pose2d start) {
+    place(d, start, name + " start");
+  }
+
+  void actions(Drive d, boolean disabled, String name, Pose2d start) {
     if (!disabled) {
-      waiting = false;
-      Notices.show(
-          "HeadingReset", "Heading reset by button 8, waiting for vision", false, Alert.Level.LOW);
-      if (teleop && button && !down) d.resetHeading(heading);
-      down = button;
-      held = true;
       Notices.show("ManualPose", "Manual pose", false, Alert.Level.LOW);
       return;
     }
-    if (button && !down) {
-      since = d.now;
-      held = false;
-    }
-    if (button && !held && d.now - since >= 2) {
-      held = true;
-      useStart = true;
-    }
-    if (!button && down && !held) {
-      boolean moved =
-          Math.abs(heading.minus(d.heading()).getDegrees()) > d.config.vision().reseedDegrees();
-      d.resetHeading(heading);
-      if (moved && d.seed.fresh) {
-        d.seed.clearFreshVision();
-        d.seed.lastFix = Double.NEGATIVE_INFINITY;
-        waiting = true;
-      }
-    }
-    if (d.seed.fresh || d.seed.manualFresh) waiting = false;
-    Notices.show(
-        "HeadingReset", "Heading reset by button 8, waiting for vision", waiting, Alert.Level.LOW);
-    down = button;
     Pose2d pose;
     String label;
-    if (useStart) {
-      pose = start;
-      label = name + " start";
+    if (in.setStart) {
+      setStart(d, name, start);
+      return;
     } else if (in.apply) {
       try {
         pose = RobotConfig.pose(in.manual);
@@ -109,6 +74,10 @@ final class PosePanel implements AutoCloseable {
       pose = d.config.presets().get(in.preset);
       label = in.preset;
     } else return;
+    place(d, pose, label);
+  }
+
+  private void place(Drive d, Pose2d pose, String label) {
     if (pose == null) {
       info("Pose unchanged. No pose for " + label);
       return;

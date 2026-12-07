@@ -158,8 +158,11 @@ final class Paths implements AutoSource {
         String name =
             dir.relativize(file).toString().replace('\\', '/').replaceFirst("\\.auto$", "");
         try {
-          if (name.equals("00 Hold") || name.equals(RELATIVE) || name.equals(Align.DEMO))
-            throw new IllegalArgumentException("Reserved OpMode name");
+          if (name.equals("00 Hold")
+              || name.equals(RELATIVE)
+              || name.equals(Align.DEMO)
+              || name.equals(TestControls.MODE)
+              || name.equals("Drive")) throw new IllegalArgumentException("Reserved OpMode name");
           autos.add(load(name));
         } catch (Exception | LinkageError e) {
           Notices.warning(

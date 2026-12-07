@@ -14,6 +14,8 @@ record RobotConfig(
     Integer motor,
     List<Camera> cameras,
     boolean testAuto,
+    boolean testController,
+    double testSpeedFraction,
     boolean hasStart,
     Map<String, Pose2d> presets,
     Pose2d startPose,
@@ -172,6 +174,9 @@ record RobotConfig(
     require(scale >= 0 && scale <= 1, "pathFeedforwardScale must be between 0 and 1");
     double ca = positive(p, "correctionAcceleration", 3),
         cw = positive(p, "correctionAngularAcceleration", 6);
+    boolean testController = flag(p, "testController");
+    double testSpeed = positive(p, "testSpeedFraction", .25);
+    require(testSpeed <= 1, "testSpeedFraction exceeds 1");
     var ready = ReadyConfig.parse(p);
     var align = AlignConfig.parse(p);
     var vision = VisionConfig.parse(p);
@@ -185,6 +190,8 @@ record RobotConfig(
         motor,
         List.copyOf(cameras),
         Boolean.parseBoolean(auto),
+        testController,
+        testSpeed,
         hasStart,
         Map.copyOf(presets),
         start,

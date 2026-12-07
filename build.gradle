@@ -162,6 +162,11 @@ if (project.hasProperty("smoke")) {
         mainClass = "frc.robot.Smoke"
     }
 }
+tasks.register("buttonDocs", JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "frc.robot.ButtonDocsTest"
+}
 tasks.register("verifySystemcore") {
     doLast {
         configurations.systemcoreRelease.files.each { println it.name }

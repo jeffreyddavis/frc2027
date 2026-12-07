@@ -1,0 +1,72 @@
+package frc.robot;
+
+import org.littletonrobotics.junction.*;
+import org.wpilib.driverstation.*;
+import org.wpilib.driverstation.internal.DriverStationBackend;
+
+final class Controls {
+  @AutoLog
+  public static class HidInputs {
+    public boolean recorded, connected, gamepad;
+    public String type = "UNKNOWN", name = "";
+    public long buttons, availableButtons;
+    public int availableAxes;
+    public double[] axes = {};
+
+    boolean button(int i) {
+      return (buttons & (1L << i)) != 0;
+    }
+
+    double axis(int i) {
+      return i < axes.length && Double.isFinite(axes[i]) ? axes[i] : 0;
+    }
+
+    boolean xbox() {
+      return type.equals(GenericHID.HIDType.XBOX_360.name())
+          || type.equals(GenericHID.HIDType.XBOX_ONE.name());
+    }
+
+    boolean joystick() {
+      return connected
+          && !gamepad
+          && type.equals(GenericHID.HIDType.UNKNOWN.name())
+          && (availableAxes & 7) == 7;
+    }
+  }
+
+  static void read(int port, String key, HidInputsAutoLogged in, boolean replay) {
+    if (!replay) {
+      var hid = DriverStation.getGenericHID(port);
+      in.recorded = true;
+      in.connected = hid.isConnected();
+      in.name = in.connected ? hid.getName() : "";
+      in.type = in.connected ? hid.getGamepadType().name() : "UNKNOWN";
+      // Alpha-8 exposes the generic gamepad flag and complete 64-bit mask on the backend.
+      in.gamepad = in.connected && DriverStationBackend.getJoystickIsGamepad(port);
+      in.availableButtons = in.connected ? hid.getButtonsAvailable() : 0;
+      in.buttons =
+          in.availableButtons == 0
+              ? 0
+              : DriverStationBackend.getStickButtons(port) & in.availableButtons;
+      in.availableAxes = in.connected ? hid.getAxesAvailable() : 0;
+      in.axes = new double[32 - Integer.numberOfLeadingZeros(in.availableAxes)];
+      for (int i = 0; i < in.axes.length; i++)
+        if ((in.availableAxes & (1 << i)) != 0) in.axes[i] = hid.getRawAxis(i);
+    }
+    Logger.processInputs(key, in);
+  }
+
+  interface Row {
+    String button();
+
+    String name();
+
+    String description();
+
+    String modes();
+
+    default String markdown() {
+      return "| " + button() + " | " + name() + " | " + description() + " | " + modes() + " |";
+    }
+  }
+}
