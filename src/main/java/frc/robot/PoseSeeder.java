@@ -35,11 +35,18 @@ final class PoseSeeder {
     window.clear();
   }
 
-  boolean rescue(Vision.Measurement m) {
-    if (!window.isEmpty() && m.time() <= window.getLast().time()) return false;
+  // Field-axis capture errors remove odometry travel between observations.
+  // Keep distinct timestamps and require pairwise agreement, including across +/-180.
+  Pose2d rescue(Vision.Measurement m, boolean disabled) {
+    if (window.stream().anyMatch(f -> f.time() == m.time())) return null;
+    if (!window.isEmpty() && m.time() < window.getLast().time()) return null;
+    while (!window.isEmpty()
+        && (m.time() - window.getFirst().time() > (disabled ? .5 : 1)
+            || window.stream().anyMatch(f -> !agree(f.pose(), m.pose(), .3, 10))))
+      window.removeFirst();
     window.add(m);
-    while (window.size() > 5 || m.time() - window.getFirst().time() > 1) window.removeFirst();
-    if (window.size() < 5) return false;
+    if (window.size() > 5) window.removeFirst();
+    if (window.size() < 5) return null;
     double x = 0, y = 0, sin = 0, cos = 0;
     for (var f : window) {
       var p = f.pose();
@@ -48,11 +55,13 @@ final class PoseSeeder {
       sin += p.getRotation().getSin();
       cos += p.getRotation().getCos();
     }
-    var mean = new Pose2d(x / 5, y / 5, new Rotation2d(Math.atan2(sin, cos)));
-    if (!window.stream().allMatch(f -> agree(f.pose(), mean, .3, 10))) return false;
+    return new Pose2d(x / window.size(), y / window.size(), new Rotation2d(Math.atan2(sin, cos)));
+  }
+
+  void resetFromVision(double time) {
     Logger.recordOutput("Pose/VisionReseeds", ++reseeds);
-    Logger.recordOutput("Pose/LastReseedSeconds", m.time());
-    return true;
+    Logger.recordOutput("Pose/LastReseedSeconds", time);
+    vision(time);
   }
 
   void vision(double time) {

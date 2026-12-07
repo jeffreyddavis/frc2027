@@ -89,11 +89,49 @@ class MigrationTest {
     return new Vision.Measurement(t, new Pose2d(x, 0, Rotation2d.ZERO), .1, .1);
   }
 
+  static String seed(Drive d, double end, double x) {
+    // Start after the baseline sample so history covers every capture.
+    String result = "";
+    for (int i = 0; i < 5; i++) {
+      double now = end + i * .01;
+      d.read(now);
+      result = d.addVision(fix(now, x), true, true, true);
+    }
+    return result;
+  }
+
+  @Test
+  void disabledMeanAndShortDisable() throws Exception {
+    try (var d = new Drive(RobotTest.sim(), new Fake())) {
+      d.read(.9);
+      assertEquals("innovation", d.addVision(fix(.9, 3), true, false, true));
+      for (int i = 0; i < 5; i++) {
+        double now = 1 + i * .1;
+        d.read(now);
+        d.addVision(
+            new Vision.Measurement(
+                now, new Pose2d(0, 0, Rotation2d.fromDegrees(i == 0 ? 8 : 0)), .1, .1),
+            true,
+            true,
+            true);
+        assertEquals(i == 4 ? 1 : 0, d.resets);
+      }
+      assertEquals(1.6, d.heading().getDegrees(), .01);
+      d.seed.clearFreshVision();
+      seed(d, 2, 0);
+      assertTrue(d.seed.fresh);
+      assertEquals(1, d.resets);
+      seed(d, 3, .1);
+      assertEquals(2, d.resets);
+      assertEquals(.1, d.pose().getX(), 1e-8);
+    }
+  }
+
   @Test
   void disabledSeedsDespiteFiveMetreErrorAndFaults() throws Exception {
     try (var d = new Drive(RobotTest.sim(), new Fake())) {
       d.read(1);
-      assertEquals("vision seed", d.addVision(fix(1, 5), true, true, true));
+      assertEquals("vision seed", seed(d, 1, 5));
       assertEquals(5, d.pose().getX());
       assertEquals(PoseSeeder.State.VISION, d.seed.state);
       d.seed.autoStart(d, new Pose2d());
@@ -122,7 +160,7 @@ class MigrationTest {
       d.read(1);
       d.resetHeading(Rotation2d.PI);
       d.read(1.02);
-      assertEquals("vision seed", d.addVision(fix(1.02, 5), true, true, true));
+      assertEquals("vision seed", seed(d, 1.02, 5));
       assertEquals(5, d.pose().getX());
     }
   }
@@ -149,13 +187,13 @@ class MigrationTest {
         assertEquals(start, d.pose());
       }
       d.read(1);
-      d.addVision(fix(1, 6), true, true, true);
+      seed(d, 1, 6);
       d.seed.autoStart(d, start);
       assertEquals(6, d.pose().getX());
       d.seed.autoStart(d, start);
       assertEquals(start, d.pose());
       d.read(2);
-      d.addVision(fix(2, 5), true, true, true);
+      seed(d, 2, 5);
       d.seed.autoStart(d, start);
       assertEquals(5, d.pose().getX());
     }
@@ -166,7 +204,7 @@ class MigrationTest {
     try (var d =
         new Drive(RobotConfig.parse(RobotConfig.SIM + "\nautoStartMode=hold", null), new Fake())) {
       d.read(1);
-      d.addVision(fix(1, 5), true, true, true);
+      seed(d, 1, 5);
       assertFalse(d.seed.autoStart(d, new Pose2d()));
       assertTrue(d.seed.held);
       assertEquals(5, d.pose().getX());
@@ -177,7 +215,7 @@ class MigrationTest {
   void runBoundsCorrectionUntilNearTarget() throws Exception {
     try (var d = new Drive(RobotTest.sim(), new Fake())) {
       d.read(1);
-      d.addVision(fix(1, 5), true, true, true);
+      seed(d, 1, 5);
       assertTrue(d.seed.autoStart(d, new Pose2d()));
       var v = new ChassisVelocities(3, 4, -4);
       var bounded = d.seed.correction(d, new Pose2d(), v);
@@ -193,7 +231,11 @@ class MigrationTest {
     var sim = new DriveIOSim(c.kinematics());
     try (var d = new Drive(c, sim)) {
       d.read(1);
-      d.addVision(new Vision.Measurement(1, sim.truth, 27, 81), true, true, true);
+      for (int i = 0; i < 5; i++) {
+        double now = 1 + i * .01;
+        d.read(now);
+        d.addVision(new Vision.Measurement(now, sim.truth, 27, 81), true, true, true);
+      }
       sim.truth = sim.truth.transformBy(new Transform2d(2, 0, Rotation2d.ZERO));
       for (int i = 1; i <= 5; i++) {
         double now = 1 + .1 * i;
@@ -233,10 +275,10 @@ class MigrationTest {
     var sent = new ArrayList<Pose3d>();
     try (var d = new Drive(c, new Fake())) {
       d.read(1);
-      d.addVision(fix(1, 5), true, true, true);
-      q.align(d, 1, true, true, sent::add);
+      seed(d, 1, 5);
+      q.align(d, 1.04, true, true, sent::add);
       for (int i = 1; i <= 5; i++) {
-        double now = 1 + i * .02;
+        double now = 1.04 + i * .1;
         d.read(now);
         d.addVision(fix(now, 9));
         q.align(d, now, false, true, sent::add);
@@ -440,8 +482,16 @@ class MigrationTest {
       vision.update(d, 10.02, true);
       assertEquals(0, pipeline.get());
       assertEquals(1, imu.get());
+      for (int i = 1; i <= 5; i++) {
+        double now = 10.02 + .04 * i;
+        packet[0] += .001;
+        a.set(packet, Math.round(now * 1e9));
+        b.set(packet, Math.round((now + .001) * 1e9));
+        d.read(now);
+        vision.update(d, now, true);
+      }
       assertEquals(PoseSeeder.State.VISION, d.seed.state);
-      vision.update(d, 10.03, false);
+      vision.update(d, 10.3, false);
       assertEquals(0, imu.get());
       assertEquals(d.heading().getDegrees(), yaw.get()[0], 1e-8);
     }

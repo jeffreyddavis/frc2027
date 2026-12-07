@@ -231,36 +231,53 @@ final class Drive implements Mechanism, AutoCloseable {
         m.pose().getTranslation().getDistance(h.get().getTranslation()) > 2
             || (Double.isFinite(m.theta())
                 && Math.abs(m.pose().getRotation().minus(h.get().getRotation()).getDegrees()) > 60);
-    boolean initial = disabled && trusted && absolute && !seed.fresh;
-    boolean moved =
-        disabled && trusted && absolute && !initial && !PoseSeeder.agree(h.get(), m.pose(), .3, 10);
-    if (moved && !seed.rescue(m)) return "checking disabled relocation";
-    // Compare errors in common field axes. The robot can translate or rotate between frames.
     var offset =
         new Pose2d(
             m.pose().getTranslation().minus(h.get().getTranslation()),
             m.pose().getRotation().minus(h.get().getRotation()));
-    boolean monitor = !disabled && absolute && !PoseSeeder.agree(h.get(), m.pose(), .3, 10);
-    boolean recovered =
-        monitor && seed.rescue(new Vision.Measurement(t, offset, m.xy(), m.theta()));
-    if (!disabled && outlier && !recovered) return "innovation";
-    if (initial || moved || recovered) {
-      resetPose(
-          recovered
-              ? new Pose2d(
-                  pose().getTranslation().plus(offset.getTranslation()),
-                  heading().plus(offset.getRotation()))
-              : m.pose().transformBy(pose().minus(h.get())));
-      seed.vision(t);
-      seed.fresh = disabled;
-      return initial ? "vision seed" : "vision re-seed";
+    var error = new Vision.Measurement(t, offset, m.xy(), m.theta());
+    if (disabled && trusted && absolute) {
+      boolean initial = seed.state != PoseSeeder.State.VISION;
+      boolean near = PoseSeeder.agree(offset, new Pose2d(), .3, 10);
+      if (!initial && near) seed.fresh = true;
+      var mean = seed.rescue(error, true);
+      boolean still = Arrays.stream(inputs.measured).allMatch(w -> Math.abs(w.velocity) < .05);
+      boolean refine =
+          still
+              && !PoseSeeder.agree(
+                  offset, new Pose2d(), config.refineMetres(), config.refineDegrees());
+      if (mean != null
+          && (initial
+              || !PoseSeeder.agree(mean, new Pose2d(), .3, 10)
+              || still
+                  && !PoseSeeder.agree(
+                      mean, new Pose2d(), config.refineMetres(), config.refineDegrees()))) {
+        correct(mean, t, true);
+        return initial ? "vision seed" : "vision re-seed";
+      }
+      if (initial || !near || refine) return "checking disabled relocation";
+    } else if (!disabled && absolute) {
+      if (!PoseSeeder.agree(offset, new Pose2d(), .3, 10)) {
+        var mean = seed.rescue(error, false);
+        if (mean != null) {
+          correct(mean, t, false);
+          return "vision re-seed";
+        }
+      } else seed.clear();
     }
-    if (absolute) {
-      if (!monitor) seed.clear();
-      seed.lastFix = Math.max(seed.lastFix, t);
-    }
+    if (outlier) return "innovation";
+    if (absolute) seed.lastFix = Math.max(seed.lastFix, t);
     estimator.addVisionMeasurement(m.pose(), t, VecBuilder.fill(m.xy(), m.xy(), m.theta()));
     return "accepted";
+  }
+
+  private void correct(Pose2d offset, double time, boolean disabled) {
+    resetPose(
+        new Pose2d(
+            pose().getTranslation().plus(offset.getTranslation()),
+            heading().plus(offset.getRotation())));
+    seed.resetFromVision(time);
+    seed.fresh = disabled;
   }
 
   void robotRelative(ChassisVelocities v) {

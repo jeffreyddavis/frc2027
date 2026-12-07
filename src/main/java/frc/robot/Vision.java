@@ -139,7 +139,7 @@ final class Vision implements AutoCloseable {
       in.packets = new double[0][];
       in.secondary = new boolean[0];
       if (now < next) return;
-      next = now + .1;
+      next = now + .05;
       in.timestamps = new long[] {Math.round(now * 1e9)};
       in.secondary = new boolean[] {false};
       in.packets =

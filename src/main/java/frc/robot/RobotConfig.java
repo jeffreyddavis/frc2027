@@ -20,6 +20,8 @@ record RobotConfig(
     double pathFeedforwardScale,
     boolean simVision,
     boolean quest,
+    double refineMetres,
+    double refineDegrees,
     Transform3d questMount) {
   record Placement(boolean hold, double metres, double degrees, double speed, double omega) {}
 
@@ -158,6 +160,7 @@ record RobotConfig(
             ? Double.parseDouble(take(p, "pathFeedforwardScale"))
             : id == Id.COMPETITION ? 1 : .5;
     require(scale >= 0 && scale <= 1, "pathFeedforwardScale must be between 0 and 1");
+    double refineM = positive(p, "refineMetres", .05), refineD = positive(p, "refineDegrees", 2);
     require(p.isEmpty(), "Unexpected settings " + p.keySet());
     return new RobotConfig(
         id,
@@ -172,6 +175,8 @@ record RobotConfig(
         scale,
         simulated,
         quest.equals("on"),
+        refineM,
+        refineD,
         mount);
   }
 
