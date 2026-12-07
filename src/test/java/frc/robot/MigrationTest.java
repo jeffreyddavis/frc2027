@@ -188,6 +188,24 @@ class MigrationTest {
   }
 
   @Test
+  void disabledRelocationIgnoresWeakKalmanWeight() throws Exception {
+    var c = RobotTest.sim();
+    var sim = new DriveIOSim(c.kinematics());
+    try (var d = new Drive(c, sim)) {
+      d.read(1);
+      d.addVision(new Vision.Measurement(1, sim.truth, 27, 81), true, true, true);
+      sim.truth = sim.truth.transformBy(new Transform2d(2, 0, Rotation2d.ZERO));
+      for (int i = 1; i <= 5; i++) {
+        double now = 1 + .1 * i;
+        d.read(now);
+        d.addVision(new Vision.Measurement(now, sim.truth, 27, 81), true, true, true);
+      }
+      assertEquals(sim.truth, d.pose());
+      assertTrue(d.seed.fresh);
+    }
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();

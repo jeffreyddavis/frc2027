@@ -21,9 +21,8 @@ final class PoseSeeder {
 
   State state = State.UNSEEDED;
   double lastFix = Double.NEGATIVE_INFINITY;
-  private Vision.Measurement candidate;
-  private int count, reseeds;
-  private double latest;
+  private final java.util.ArrayDeque<Vision.Measurement> window = new java.util.ArrayDeque<>();
+  private int reseeds;
   private boolean teleopUnseeded;
 
   static boolean agree(Pose2d a, Pose2d b, double metres, double degrees) {
@@ -33,20 +32,24 @@ final class PoseSeeder {
   }
 
   void clear() {
-    candidate = null;
-    count = 0;
+    window.clear();
   }
 
   boolean rescue(Vision.Measurement m) {
-    if (candidate != null && m.time() <= latest) return false;
-    latest = m.time();
-    if (candidate == null
-        || m.time() - candidate.time() > 1
-        || !agree(candidate.pose(), m.pose(), .3, 10)) {
-      candidate = m;
-      count = 0;
+    if (!window.isEmpty() && m.time() <= window.getLast().time()) return false;
+    window.add(m);
+    while (window.size() > 5 || m.time() - window.getFirst().time() > 1) window.removeFirst();
+    if (window.size() < 5) return false;
+    double x = 0, y = 0, sin = 0, cos = 0;
+    for (var f : window) {
+      var p = f.pose();
+      x += p.getX();
+      y += p.getY();
+      sin += p.getRotation().getSin();
+      cos += p.getRotation().getCos();
     }
-    if (++count < 5) return false;
+    var mean = new Pose2d(x / 5, y / 5, new Rotation2d(Math.atan2(sin, cos)));
+    if (!window.stream().allMatch(f -> agree(f.pose(), mean, .3, 10))) return false;
     Logger.recordOutput("Pose/VisionReseeds", ++reseeds);
     Logger.recordOutput("Pose/LastReseedSeconds", m.time());
     return true;

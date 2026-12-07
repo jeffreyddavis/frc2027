@@ -185,8 +185,11 @@ final class Drive implements Mechanism, AutoCloseable {
             || (Double.isFinite(m.theta())
                 && Math.abs(m.pose().getRotation().minus(h.get().getRotation()).getDegrees()) > 60);
     boolean initial = disabled && trusted && absolute && !seed.fresh;
+    boolean moved =
+        disabled && trusted && absolute && !initial && !PoseSeeder.agree(h.get(), m.pose(), .3, 10);
+    if (moved && !seed.rescue(m)) return "checking disabled relocation";
     if (!disabled && outlier && (!absolute || !seed.rescue(m))) return "innovation";
-    if (initial || (!disabled && outlier)) {
+    if (initial || moved || (!disabled && outlier)) {
       // Preserve motion since capture when replacing the estimator's reference.
       resetPose(m.pose().transformBy(pose().minus(h.get())));
       seed.vision(t);
