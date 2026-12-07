@@ -223,6 +223,7 @@ public final class Robot extends LoggedOpModeRobot {
       panel.act(
           drive,
           RobotState.isDisabled(),
+          RobotState.isTeleopEnabled(),
           driver.reset,
           driver.red,
           dashboard.in.selectedAuto,
