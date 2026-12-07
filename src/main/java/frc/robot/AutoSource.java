@@ -10,7 +10,11 @@ interface AutoSource {
   double LENGTH = 16.54, WIDTH = 8.07;
   String RELATIVE = "Checkout 0.5 m (relative)";
 
-  record Auto(String name, Pose2d blueStart, Command command) {
+  record Auto(String name, Pose2d blueStart, java.util.function.Supplier<Command> factory) {
+    Command command() {
+      return factory.get();
+    }
+
     Pose2d start(boolean red) {
       return red
           ? new Pose2d(

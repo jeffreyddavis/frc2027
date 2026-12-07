@@ -83,7 +83,11 @@ final class Paths implements AutoSource {
         (v, ff) -> {
           Logger.recordOutput("Auto/TorqueCurrent", ff.torqueCurrentsAmps());
           // Only add torque voltage. Existing velocity loops already supply back EMF.
-          drive.path(v, Arrays.stream(ff.torqueCurrentsAmps()).map(i -> i * resistance).toArray());
+          drive.path(
+              v,
+              Arrays.stream(ff.torqueCurrentsAmps())
+                  .map(i -> i * resistance * drive.config.pathFeedforwardScale())
+                  .toArray());
         },
         new PPHolonomicDriveController(new PIDConstants(5, 0, 0), new PIDConstants(5, 0, 0)),
         model(drive.config),
@@ -112,7 +116,16 @@ final class Paths implements AutoSource {
     Pose2d start = Objects.requireNonNull(auto.getStartingPose(), "Auto failed to load");
     if (!Double.isFinite(start.getX() + start.getY() + start.getRotation().getRadians()))
       throw new IllegalArgumentException("Invalid start");
-    return new Auto(name, start, auto);
+    return new Auto(
+        name,
+        start,
+        () -> {
+          var fresh = new PathPlannerAuto(name);
+          if (!start.equals(fresh.getStartingPose()))
+            throw new IllegalStateException(
+                "Auto changed or failed to load. Restart to refresh selection.");
+          return fresh;
+        });
   }
 
   static List<Auto> discover() {

@@ -32,7 +32,13 @@ public final class Smoke {
                       for (String name :
                           off
                               ? new String[] {"00 Hold", AutoSource.RELATIVE}
-                              : new String[] {"Test - Forward 0.5m", AutoSource.RELATIVE}) {
+                              : Boolean.parseBoolean(System.getenv("FRC_REPEAT_AUTO"))
+                                  ? new String[] {
+                                    "Test - Forward 0.5m",
+                                    "Test - Forward 0.5m",
+                                    AutoSource.RELATIVE
+                                  }
+                                  : new String[] {"Test - Forward 0.5m", AutoSource.RELATIVE}) {
                         long id =
                             java.util.Arrays.stream(options)
                                 .filter(o -> o.name.equals(name))

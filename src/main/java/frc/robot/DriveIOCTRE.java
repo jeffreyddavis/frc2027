@@ -79,6 +79,13 @@ final class DriveIOCTRE implements DriveIO {
                         fast)
                     .isOK());
     check("diagnostic rates", () -> BaseStatusSignal.setUpdateFrequencyForAll(50, slow));
+    retry.afterConfiguration("optimize Pigeon", () -> gyro.optimizeBusUtilization().isOK());
+    for (var w : wheels) {
+      retry.afterConfiguration(
+          "optimize drive " + w.drive.getDeviceID(), () -> w.drive.optimizeBusUtilization().isOK());
+      retry.afterConfiguration(
+          "optimize steer " + w.turn.getDeviceID(), () -> w.turn.optimizeBusUtilization().isOK());
+    }
     retry.start();
     stop();
     sampler = Thread.ofPlatform().daemon().name("PhoenixOdometry").start(this::sample);

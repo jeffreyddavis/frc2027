@@ -357,6 +357,39 @@ class MigrationTest {
   }
 
   @Test
+  void optimizationWaitsAndRepeatsAfterReconfiguration() {
+    try (var r = new Retry()) {
+      int[] calls = {0, 0};
+      r.add("motor", () -> ++calls[0] > 1);
+      r.afterConfiguration("rates", () -> ++calls[1] > 0);
+      r.attempt();
+      assertEquals(0, calls[1]);
+      r.attempt();
+      r.attempt();
+      assertEquals(1, calls[1]);
+      r.add("motor", () -> true);
+      r.attempt();
+      assertEquals(2, calls[1]);
+    }
+  }
+
+  @Test
+  void commissioningFeedforwardScale() throws Exception {
+    assertEquals(
+        .5, RobotConfig.parse(RobotTest.profile("TEST"), RobotTest.ID).pathFeedforwardScale());
+    assertEquals(
+        1,
+        RobotConfig.parse(RobotTest.profile("COMPETITION"), RobotTest.ID).pathFeedforwardScale());
+    assertEquals(
+        0,
+        RobotConfig.parse(RobotConfig.SIM + "\npathFeedforwardScale=0", null)
+            .pathFeedforwardScale());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> RobotConfig.parse(RobotConfig.SIM + "\npathFeedforwardScale=NaN", null));
+  }
+
+  @Test
   void secondaryCannotSeedAndHasNoHeadingWeight() {
     var m =
         Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();
@@ -531,7 +564,11 @@ class MigrationTest {
       d.resetHeading(Rotation2d.PI);
       d.fieldRelative(goal);
       d.commit(true, .02);
-      assertEquals(-.04, io.output[0].velocity, 1e-9);
+      assertEquals(-.02, io.output[0].velocity, 1e-9);
+      d.commit(true, .02);
+      d.fieldRelative(goal);
+      d.commit(true, .02);
+      assertEquals(-.02, io.output[0].velocity, 1e-9);
       d.path(goal, new double[4]);
       d.commit(true, .02);
       assertEquals(2, io.output[0].velocity, 1e-9);

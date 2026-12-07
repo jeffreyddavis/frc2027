@@ -17,6 +17,7 @@ record RobotConfig(
     Pose2d startPose,
     Limits limits,
     Placement placement,
+    double pathFeedforwardScale,
     boolean simVision,
     boolean quest,
     Transform3d questMount) {
@@ -152,6 +153,11 @@ record RobotConfig(
             positive(p, "autoStartDegrees", 15),
             positive(p, "autoCorrectionMps", 1),
             Math.toRadians(positive(p, "autoCorrectionDegPerSec", 90)));
+    double scale =
+        p.containsKey("pathFeedforwardScale")
+            ? Double.parseDouble(take(p, "pathFeedforwardScale"))
+            : id == Id.COMPETITION ? 1 : .5;
+    require(scale >= 0 && scale <= 1, "pathFeedforwardScale must be between 0 and 1");
     require(p.isEmpty(), "Unexpected settings " + p.keySet());
     return new RobotConfig(
         id,
@@ -163,6 +169,7 @@ record RobotConfig(
         start,
         limits,
         guard,
+        scale,
         simulated,
         quest.equals("on"),
         mount);

@@ -18,6 +18,45 @@ class PlannerTest {
   }
 
   @Test
+  void graphUsesFiveAndCapsBothAxesBeforeSetpointGeneration() throws Exception {
+    AutoBuilder.resetForTesting();
+    try (var d = new Drive(RobotTest.sim(), new MigrationTest.Fake())) {
+      Paths.configure(d, () -> false);
+      var waypoint =
+          new GraphWaypoint(
+              new Translation2d(2, 0),
+              Rotation2d.ZERO,
+              null,
+              Rotation2d.ZERO,
+              true,
+              5,
+              10,
+              100,
+              List.of());
+      var graph =
+          new GraphController(
+              List.of(new GraphController.Target(waypoint, 0)),
+              .02,
+              .02,
+              new Pose2d(),
+              new ChassisVelocities(),
+              true);
+      d.resetPose(new Pose2d(1, 1, Rotation2d.PI));
+      d.seed.fresh = true;
+      assertTrue(d.seed.autoStart(d, new Pose2d()));
+      var v = graph.calculate(d.pose(), new ChassisVelocities());
+      assertEquals(1, Math.hypot(v.vx, v.vy), 1e-8);
+      assertEquals(Math.PI / 2, Math.abs(v.omega), 1e-8);
+      d.resetPose(new Pose2d(1.9, 0, Rotation2d.ZERO));
+      v = graph.calculate(d.pose(), new ChassisVelocities());
+      assertEquals(.5, v.vx, 1e-8);
+      assertFalse(d.seed.limited);
+    } finally {
+      AutoBuilder.resetForTesting();
+    }
+  }
+
+  @Test
   void allDeployedFilesLoadWithPinnedLibrary() throws Exception {
     AutoBuilder.resetForTesting();
     try (var d = new Drive(RobotTest.sim(), new MigrationTest.Fake())) {
@@ -54,6 +93,7 @@ class PlannerTest {
       assertEquals(14.54, auto.start(true).getX(), 1e-8);
       assertEquals(Math.PI, Math.abs(auto.start(true).getRotation().getRadians()), 1e-8);
       assertTrue(auto.command().requires(d));
+      assertNotSame(auto.command(), auto.command());
       var original = d.pose();
       AutoBuilder.resetOdom(auto.start(true)).run(null);
       assertEquals(original, d.pose());

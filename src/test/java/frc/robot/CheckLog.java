@@ -13,6 +13,8 @@ public final class CheckLog {
     String root = prefix.substring(0, prefix.length() - "Drive/".length());
     boolean sawPath = false, sawTarget = false, selectedDisabled = false, enabled = false;
     String seed = "";
+    boolean repeat = Boolean.parseBoolean(System.getenv("FRC_REPEAT_AUTO"));
+    double repeatStart = Double.NaN, repeatEnd = Double.NaN;
     int enables = 0;
     double firstEnd = Double.NaN, startY = Double.NaN, endY = Double.NaN;
     Result result = new Result(new TreeMap<>(), new TreeMap<>());
@@ -31,6 +33,8 @@ public final class CheckLog {
         }
         if (enabled && !next && enables == 1) endY = result.pose.lastEntry().getValue()[1];
         if (enabled && !next && enables == 1) firstEnd = result.pose.lastEntry().getValue()[0];
+        if (repeat && enabled && !next && enables == 2)
+          repeatEnd = result.pose.lastEntry().getValue()[0];
         enabled = next;
       }
       if ((root + "Pose/SelectedAuto").equals(name)
@@ -47,6 +51,8 @@ public final class CheckLog {
       // Pose2d and ChassisVelocities each serialize three little-endian SI doubles.
       ByteBuffer b = ByteBuffer.wrap(record.getRaw()).order(ByteOrder.LITTLE_ENDIAN);
       double[] xyz = {b.getDouble(), b.getDouble(), b.getDouble()};
+      if (repeat && enables == 2 && enabled && name.endsWith("Pose") && Double.isNaN(repeatStart))
+        repeatStart = xyz[0];
       if (b.hasRemaining() || !Arrays.stream(xyz).allMatch(Double::isFinite))
         throw new AssertionError("Invalid " + name);
       (name.endsWith("Pose") ? result.pose : result.velocity).put(record.getTimestamp(), xyz);
@@ -80,7 +86,7 @@ public final class CheckLog {
     if (Boolean.parseBoolean(System.getenv("FRC_NO_PLANNER"))) {
       if (!sawPath
           || !sawTarget
-          || enables != 3
+          || enables != (repeat ? 4 : 3)
           || Math.abs(firstEnd) > .001
           || Math.abs(pose[0] - .5) > .04
           || turn < .1
@@ -88,11 +94,16 @@ public final class CheckLog {
         throw new AssertionError("Standalone checkout failed");
       return result;
     }
+    if (repeat) {
+      System.out.println("Repeat X " + repeatStart + " -> " + repeatEnd);
+      if (!(Math.abs(repeatStart - 2) < .04 && Math.abs(repeatEnd - 2.5) < .04))
+        throw new AssertionError("Second run did not restart and finish");
+    }
     if (!sawPath
         || !sawTarget
         || !selectedDisabled
         || !seed.equals(expected)
-        || enables != 3
+        || enables != (repeat ? 4 : 3)
         || !Double.isFinite(firstEnd)
         || Math.abs(firstEnd - (red ? 14.04 : 2.5)) > .04
         || Math.abs(pose[0] - firstEnd - (red ? -.5 : .5)) > .04
@@ -128,7 +139,20 @@ public final class CheckLog {
     System.out.println(name + " matched at " + times.size() + " change timestamps");
   }
 
+  static long lastCycle(String path) throws Exception {
+    int stamp = -1;
+    long last = -1;
+    for (var r : new DataLogReader(path)) {
+      if (r.isStart() && r.getStartData().name.equals("/Timestamp")) stamp = r.getStartData().entry;
+      else if (r.getEntry() == stamp) last = r.getInteger();
+    }
+    if (last < 0) throw new AssertionError("Missing cycle timestamps");
+    return last;
+  }
+
   public static void main(String[] args) throws Exception {
+    if (lastCycle(args[0]) != lastCycle(args[1]))
+      throw new AssertionError("Replay lost the final cycle");
     Result a = read(args[0], "/RealOutputs/Drive/"), b = read(args[1], "/ReplayOutputs/Drive/");
     compare("pose", a.pose, b.pose);
     compare("velocity", a.velocity, b.velocity);

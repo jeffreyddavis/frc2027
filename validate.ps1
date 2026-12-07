@@ -1,6 +1,7 @@
 # Finite desktop check. Run from PowerShell with JDK 25 selected.
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
+$oldRepeat=$env:FRC_REPEAT_AUTO
 $oldOff=$env:FRC_NO_PLANNER
 $planner="true"
 $oldOffset=$env:FRC_SIM_OFFSET
@@ -17,14 +18,15 @@ try {
     $env:AKIT_LOG_PATH = $null
     $localJdk = Join-Path $PSScriptRoot ".tools\jdk-25.0.5.1+2"
     if (Test-Path "$localJdk\bin\java.exe") { $env:JAVA_HOME = $localJdk }
-    Gradle clean build verifySystemcore
+    Gradle clean build verifySystemcore listDeployFiles
     Gradle deploy --dry-run
     $env:FRC_SIM_CONFIG = (Resolve-Path config/SIM.properties).Path
     foreach ($scenario in 'blue','vision','offset','red','standalone') {
+        $env:FRC_REPEAT_AUTO = ($scenario -eq 'blue').ToString().ToLowerInvariant()
         $env:FRC_NO_PLANNER = ($scenario -eq 'standalone').ToString().ToLowerInvariant()
         if ($scenario -eq 'standalone') {
             $planner="false"
-            Gradle build verifySystemcore
+            Gradle build verifySystemcore listDeployFiles
             Gradle deploy --dry-run
         }
         $env:FRC_SIM_RED = ($scenario -eq 'red').ToString().ToLowerInvariant()
@@ -50,6 +52,7 @@ try {
     $env:FRC_SIM_VISION=$oldVision
     $env:FRC_SIM_OFFSET=$oldOffset
     $env:FRC_NO_PLANNER=$oldOff
+    $env:FRC_REPEAT_AUTO=$oldRepeat
     Pop-Location
 }
 

@@ -282,6 +282,7 @@ final class Drive implements Mechanism, AutoCloseable {
   }
 
   void stop() {
+    driverField = new ChassisVelocities();
     request = null;
     io.stop();
   }
@@ -328,7 +329,7 @@ final class Drive implements Mechanism, AutoCloseable {
   void commit(boolean enabled, double dt) {
     var goal = request;
     request = null;
-    if (!enabled) driverField = new ChassisVelocities();
+    if (!enabled || goal == null || !driver) driverField = new ChassisVelocities();
     Logger.recordOutput("Pose/ResetCount", resets);
     Logger.recordOutput("Drive/Pose", pose());
     Logger.recordOutput("Drive/RequestedFieldRelative", goal != null && field);
@@ -340,7 +341,7 @@ final class Drive implements Mechanism, AutoCloseable {
         || goal == null
         || !Double.isFinite(goal.vx + goal.vy + goal.omega)
         || !(dt > 0 && dt <= .1)
-        || Arrays.stream(ff).anyMatch(x -> !Double.isFinite(x))) stop();
+        || Arrays.stream(ff).anyMatch(x -> !Double.isFinite(x))) io.stop();
     else {
       if (driver) {
         driverField = limit(config, driverField, goal, dt);

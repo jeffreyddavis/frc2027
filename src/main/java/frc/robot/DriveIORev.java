@@ -33,12 +33,6 @@ final class DriveIORev implements DriveIO {
   DriveIORev(CANPort port) {
     this.port = port;
     bus = new CANBus(port);
-    retry.add(
-        "bus " + port,
-        () -> {
-          RobotController.getCANStatus(port);
-          return true;
-        });
     gyro = new Pigeon2(PIGEON, bus);
     for (int i = 0; i < 4; i++) wheels[i] = new Wheel(port, IDS[i]);
     stop();
@@ -120,8 +114,14 @@ final class DriveIORev implements DriveIO {
     in.fault = outputError;
     outputError = "";
     in.incomplete = retry.remaining();
+    // Poll continuously so an unplugged or late bus can recover. CAN counters are cumulative.
+    boolean busOk = false;
     try {
       var status = RobotController.getCANStatus(port);
+      busOk =
+          Double.isFinite(status.percentBusUtilization)
+              && status.percentBusUtilization >= 0
+              && status.busOffCount == in.busOff;
       in.can = port.name();
       in.busUtilization = status.percentBusUtilization;
       in.busErrors = status.receiveErrorCount + status.transmitErrorCount;
@@ -150,6 +150,12 @@ final class DriveIORev implements DriveIO {
         in.fault += " " + IDS[i] + " " + e;
       }
     }
+    if (!busOk || (mask == 0 && in.absoluteValid == 0))
+      in.incomplete +=
+          (in.incomplete.isBlank() ? "" : ", ")
+              + "bus "
+              + port
+              + " (check status and sensor traffic)";
     in.faults = faults.toArray(String[]::new);
     in.samples(
         List.of(

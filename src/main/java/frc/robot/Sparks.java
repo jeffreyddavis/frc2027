@@ -42,9 +42,4 @@ final class Sparks {
     if (bits.escEeprom) out.add(name + "escEeprom");
     if (bits.firmware) out.add(name + "firmware");
   }
-
-  static boolean ok(SparkMax m) {
-    var f = m.hasActiveFault();
-    return f.isValid() && !f.get();
-  }
 }

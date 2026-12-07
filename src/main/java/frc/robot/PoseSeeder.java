@@ -14,7 +14,7 @@ final class PoseSeeder {
 
   boolean fresh;
 
-  void enabled() {
+  void clearFreshVision() {
     fresh = false;
     clear();
   }
@@ -72,7 +72,7 @@ final class PoseSeeder {
   org.wpilib.math.kinematics.ChassisVelocities correction(
       Drive d, Pose2d target, org.wpilib.math.kinematics.ChassisVelocities v) {
     if (target != null && !outside(d, target)) limited = false;
-    Logger.recordOutput("Pose/CorrectionLimited", limited);
+
     if (!limited) return v;
     var c = d.config.placement();
     double scale = 1 / Math.max(1, Math.hypot(v.vx, v.vy) / c.speed());
@@ -82,7 +82,7 @@ final class PoseSeeder {
 
   boolean autoStart(Drive drive, Pose2d start) {
     boolean useVision = fresh;
-    enabled();
+    clearFreshVision();
     limited = false;
     held = false;
     if (start == null) return true;
@@ -99,7 +99,7 @@ final class PoseSeeder {
     held = bad && drive.config.placement().hold();
     limited = bad && !held;
     Logger.recordOutput("Pose/StartOutsideTolerance", bad);
-    Logger.recordOutput("Pose/AutoHeld", held);
+
     Notices.warning(
         "AutoStart",
         held ? "Placement error, holding" : "Placement error, limiting correction",
@@ -108,15 +108,19 @@ final class PoseSeeder {
   }
 
   void teleop() {
-    enabled();
+    clearFreshVision();
     teleopUnseeded = state == State.UNSEEDED;
   }
 
   void report(Drive drive, double now, int cameras, Pose2d start, boolean disabled) {
     if (disabled) {
+      limited = false;
+      held = false;
       teleopUnseeded = false;
       Notices.warning("AutoStart", "Check starting position", false);
     }
+    Logger.recordOutput("Pose/CorrectionLimited", limited);
+    Logger.recordOutput("Pose/AutoHeld", held);
     Logger.recordOutput(
         "Pose/DistanceToAutoStart",
         start == null ? -1 : drive.pose().getTranslation().getDistance(start.getTranslation()));

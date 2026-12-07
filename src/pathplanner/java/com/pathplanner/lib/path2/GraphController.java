@@ -117,13 +117,16 @@ public class GraphController {
     state.pose = new Pose2d(aim, yaw);
     state.fieldSpeeds = new ChassisVelocities();
     logTarget.accept(state.pose);
-    var v =
-        guard.apply(new Pose2d(nearest, yaw), feedback.calculateRobotRelativeSpeeds(pose, state));
+    var v = feedback.calculateRobotRelativeSpeeds(pose, state);
     double speed = Math.hypot(v.vx, v.vy), scale = speed > max ? max / speed : 1;
     double limit = w.maxAngularVelocityRadPerSec(),
         step = w.maxAngularAccelerationRadPerSecSq() * PERIOD_SECONDS;
     double goal = Math.clamp(v.omega, -limit, limit);
     omega = w.unprofiled() ? goal : Math.clamp(goal, omega - step, omega + step);
-    return new ChassisVelocities(v.vx * scale, v.vy * scale, omega);
+    var bounded =
+        guard.apply(
+            new Pose2d(nearest, yaw), new ChassisVelocities(v.vx * scale, v.vy * scale, omega));
+    omega = bounded.omega;
+    return bounded;
   }
 }

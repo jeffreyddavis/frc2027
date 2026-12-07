@@ -10,7 +10,16 @@ final class Retry implements AutoCloseable {
       Executors.newSingleThreadScheduledExecutor(
           Thread.ofPlatform().daemon().name("CAN configuration").factory());
 
+  private final ConcurrentMap<String, BooleanSupplier> finalizers = new ConcurrentHashMap<>(),
+      due = new ConcurrentHashMap<>();
+
+  void afterConfiguration(String name, BooleanSupplier action) {
+    finalizers.put(name, action);
+    due.put(name, action);
+  }
+
   void add(String device, BooleanSupplier action) {
+    due.putAll(finalizers);
     pending.put(device, action);
   }
 
@@ -19,6 +28,11 @@ final class Retry implements AutoCloseable {
   }
 
   void attempt() {
+    runPending(pending);
+    if (pending.isEmpty()) runPending(due);
+  }
+
+  private static void runPending(ConcurrentMap<String, BooleanSupplier> pending) {
     pending.forEach(
         (name, action) -> {
           try {
@@ -30,7 +44,9 @@ final class Retry implements AutoCloseable {
   }
 
   String remaining() {
-    return String.join(", ", new java.util.TreeSet<>(pending.keySet()));
+    var names = new java.util.TreeSet<>(pending.keySet());
+    if (names.isEmpty()) names.addAll(due.keySet());
+    return String.join(", ", names);
   }
 
   public void close() {

@@ -14,6 +14,16 @@ sourceSets.main.java.srcDir 'third_party/questnav/java'
 
 def ROBOT_MAIN_CLASS = "frc.robot.Main"
 
+def deployTree = fileTree('src/main/deploy')
+def deployRoot = '/home/systemcore/deploy'
+tasks.register('listDeployFiles') {
+    doLast {
+        deployTree.files.sort().each { f ->
+            println "Deploy file " + deployRoot + "/" + file('src/main/deploy').toPath().relativize(f.toPath()).toString().replace('\\','/')
+        }
+    }
+}
+
 // Define my targets (SystemCore) and artifacts (deployable files)
 // This is added by GradleRIO's backing project DeployUtils.
 deploy {
@@ -33,11 +43,11 @@ deploy {
                 // First part is artifact name, 2nd is artifact type
                 // getTargetTypeClass is a shortcut to get the class type using a string
 
-                // Only manage the PathPlanner directory. Remove obsolete autos there on deploy.
-                paths(getArtifactTypeClass('FileTreeArtifact')) {
-                    files = project.fileTree('src/main/deploy/pathplanner')
-                    directory = '/home/systemcore/deploy/pathplanner'
-                    deleteOldFiles = true
+                // Preserve unrelated controller files when deploying the entire tree.
+                staticFiles(getArtifactTypeClass('FileTreeArtifact')) {
+                    files = deployTree
+                    directory = deployRoot
+                    deleteOldFiles = false
                 }
                 wpilibJava(getArtifactTypeClass('WPILibJavaArtifact')) {
                     // Set to true to use debug including JNI, which will drastically impact performance.

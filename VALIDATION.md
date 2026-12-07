@@ -1,40 +1,51 @@
 # Desktop validation 쨌 December 6, 2026
 
-Run `.\validate.ps1` from the project root on Windows with JDK 25. The [README](README.md) covers setup, simulation and replay. Use the [commissioning checklist](COMMISSIONING.md) before enabling either chassis.
+Run `.\validate.ps1` on Windows with JDK 25. The [README](README.md) covers setup. Both chassis still require [physical commissioning](COMMISSIONING.md). No deployment or hardware test was performed.
 
-## Build and tests
+## Builds and deployment checks
 
-The clean build passed. All 29 JUnit tests passed with zero skips, including the original 14 and 15 migration tests. The run resolved 14 Systemcore release archives and passed the deployment dry run. A separately extracted source package also built and tested offline with the populated Gradle cache. No robot was connected or deployed.
+| Configuration | JUnit | Build, Systemcore resolution and deployment dry run |
+|---|---:|---|
+| Local PathPlanner enabled | 44 passed | Passed |
+| `-Ppathplanner=false` | 42 passed | Passed |
 
-Coverage includes identity checks, hardware constants, delayed observations, two-camera agreement, pipeline switching, QuestNav client startup and mount conversion, field slew and path bypass, partial odometry, retry after a failed constructor, transient reads, pose precedence, ignoring library resets and loading every shipped path and auto through the pinned library.
+The two planner-specific tests compile only in the enabled build. The common suite covers identity, hardware constants, heading reset, per-run fallback, placement modes, disabled relocation, moving re-seed, interleaved camera and Quest timestamps, reset pushes, missing-wheel motion, REV isolation, fault classification, optimization retries, pipeline controls and driver slew. The planner tests load the deployed files, verify a fresh command per run, exercise the ignored reset and check P = 5 and both correction caps.
+
+A separate offline copy with the planner binaries, adapter, tests and deploy assets physically absent also built with the populated Gradle cache. The enabled distribution contained one replacement GraphController and the fork's GraphFollower. The stripped distribution contained the built-in checkout without either graph class.
+
+Gradle resolved 14 release archives per mode. The dry run includes the static file deployment task. Gradle dry runs skip task bodies, so `listDeployFiles` prints the same file tree and destination. The checked project sends the following files under `/home/systemcore/deploy/`.
+
+* `pathplanner/autos/Test - Forward 0.5m.auto`
+* `pathplanner/paths/Test Forward 0.5m.path`
+* `pathplanner/settings.json`
+
+A disposable file under `other/` also appeared at the corresponding destination. Confirm the actual directory on the first controller. Obsolete files are retained.
 
 ## Simulation and replay
 
-The alpha 8 wrapper reports that `simulateJava` was removed. Validation uses `run -Psmoke` to supply finite simulated Driver Station packets, then `run` to replay each log. A separate `run -Psmoke -PsimGui` check loaded the WPILib GUI extension. The DS offered Hold, both checkout autos and Drive. The selected file auto was visible while disabled.
+The finite `run -Psmoke` launcher injects simulated DS packets. The selected file was available while disabled. Each scenario ends with relative checkout, teleop rotation, stick loss and disable. All ended at zero commanded velocity. Positions are blue-frame metres. The first auto is stationary Hold in the standalone scenario.
 
-Each scenario ran the absolute checkout, relative checkout, a teleop turn, joystick loss and disable. Peak forward velocity was approximately 0.50 m/s. All ended at zero commanded velocity. Values below are metres in blue coordinates. Timing and final positions vary slightly between live runs.
+| Scenario | X after first auto | Final X | Final Y | Matched pose / velocity change times |
+|---|---:|---:|---:|---:|
+| Blue fallback, file twice | 2.481 | 2.981 | 2.000 | 265 / 232 |
+| Blue vision | 2.494 | 2.988 | 2.012 | 272 / 178 |
+| Blue vision, 0.30 m lateral offset | 2.491 | 2.978 | 2.006 | 298 / 190 |
+| Red fallback | 14.059 | 13.559 | 6.070 | 207 / 176 |
+| Planner off, Hold then checkout | 0.000 | 0.500 | 0.000 | 149 / 116 |
 
-| Scenario | Seed at auto | X after file auto | Final X | Final Y | Matching pose / velocity change times |
-|---|---|---:|---:|---:|---:|
-| Blue, camera off | AUTO_FALLBACK | 2.480 | 2.979 | 2.000 | 183 / 151 |
-| Blue, camera on | VISION while disabled | 2.492 | 2.992 | 2.001 | 255 / 156 |
-| Red, camera off | AUTO_FALLBACK | 14.060 | 13.561 | 6.070 | 184 / 153 |
+The second blue fallback run restarted near X = 2.003 and finished at 2.481. The offset run moved from Y = 2.295 to 2.005 on the Y = 2.000 line. A separate simulation moved the declared start 2 m away from the trusted vision pose with `autoStartMode=hold`. The logged error was 1.999 m, Hold was active and the maximum velocity request was zero throughout the first enable.
 
-Replay matched all pose and limited velocity components within 1e-9 at the union of the original and replay change timestamps. Logs in `logs/` contain the active trajectory and target pose for AdvantageScope. The tests inspect WPILOG data directly. Log files are excluded from the source archive.
-
-## Invalid auto and reset checks
-
-In a disposable copy, a malformed `Broken.auto` produced a logged skip alert and stayed out of DS options. Both valid routines still ran. Setting both reset-related fields in the copied checkout auto produced the ignored-reset log entry. The shipped example leaves both false.
-
-## Remaining checks
-
-* Check the editor visually by opening and saving a copy with the pinned PathPlanner GUI. The files were checked against its serialization source and loaded by the real Java library. AdvantageScope rendering was not visually inspected.
-* PathPlanner warns about the absent navgrid. Confirm the actual field dimensions and symmetry before absolute field use. Measure bumper clearance and TEST dynamics. Tune GUI graph tracking separately from the P = 5 standard controller.
-* QuickBuf 1.4 emits a JDK 25 warning about a deprecated Unsafe method. The QuestNav client test passed. Recheck before upgrading Java or the library.
-* Verify controller identity, firmware, bus recovery and timing, licensing, the applied 60 A steer limit, encoder calibration, direction and stopping on each chassis. Check real DS selection, camera timestamps, pipelines, headset alignment and replay from hardware. No desktop result establishes physical readiness.
+Replay matches pose and robot-relative limited velocity to 1e-9 at every change timestamp in either stream. The validator also checks the last cycle timestamp. AdvantageKit alpha 7 populated a final table but signalled EOF before processing it in one vision run. The version-specific `CompleteReplay` adapter delivers that advanced table once. The original failing recording then matched all 266 pose and 174 velocity changes. Recheck this adapter on upgrade.
 
 ## Original blue run investigation
 
-![Measured pose and target](docs/blue-vision.svg)
+![Original measured field pose and logged target](docs/blue-vision.svg)
 
-The original vision log (22-21-56) showed a constant waypoint target (2.5, 2, 0�) and a measured endpoint X of 2.492 m. The editor rotates the centre-origin frame by 180�. Subtracting (6.27, 2.035) from half the field dimensions and adding 180� gives the blue start (2, 2, 0�). The original graph controller already used pose feedback. The new controller tracks a moving point on the active segment with P = 5 on translation and yaw. The offset scenario tests convergence independently.
+The original 22-21-56 vision log recorded a trajectory from (2, 2, 0째) to (2.5, 2, 0째). The target stayed at the endpoint. Measured X finished at 2.492 m. The apparent four-metre error came from comparing two frames. The editor stores (6.27, 2.035, 180째) in a rotated centre-origin frame. Subtracting its coordinates from (8.27, 4.035) and rotating 180째 gives the blue start (2, 2, 0째). The old graph controller already used pose feedback. The replacement tracks the active segment with the requested holonomic controller. Compare the new moving `Auto/TargetPose` and `Auto/Waypoint` with `Drive/Pose`.
+
+## Remaining checks
+
+* The field-size warning is expected without a navgrid. Confirm season dimensions, symmetry, drawings, clearances and the TEST planning assumptions. Verify editor save and reopen and AdvantageScope rendering visually.
+* Compare Phoenix raw fault words and decoded labels against Tuner on the pinned firmware. Bit assignments remain provisional. Verify bus optimization, rates, retries, encoder recovery, steer limits and feedforward on both chassis. A fake exercises the stop mask and timing. Only a bench test can confirm motor behavior.
+* Confirm real DS selection, tag pipelines, calibration, capture timing, headset resets and replay from hardware. QuickBuf 1.4 warns about a deprecated JDK Unsafe method. The desktop Quest client test passed.
+* Inspect the first deployment and retire stale autos. Keep machine IDs, local profiles and logs outside the public repository.

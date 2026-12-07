@@ -12,6 +12,7 @@ final class ExampleMotor implements Mechanism, AutoCloseable {
   @AutoLog
   public static class MotorInputs {
     public boolean connected;
+    public String[] faults = {};
     public double volts;
     public double amps;
   }
@@ -31,8 +32,10 @@ final class ExampleMotor implements Mechanism, AutoCloseable {
 
   static final class Real implements IO {
     private final SparkMax motor;
+    private final int id;
 
     Real(CANPort bus, int id) {
+      this.id = id;
       motor = Sparks.spark(bus, id);
       stop();
     }
@@ -41,7 +44,14 @@ final class ExampleMotor implements Mechanism, AutoCloseable {
       var v = motor.getBusVoltage();
       var d = motor.getAppliedOutput();
       var a = Sparks.getMotorCurrent(motor);
-      in.connected = Sparks.ok(motor) && v.isValid() && d.isValid() && a.isValid();
+      var names = new java.util.ArrayList<String>();
+      Sparks.faults(motor, id, names);
+      in.faults = names.toArray(String[]::new);
+      in.connected =
+          names.stream().noneMatch(FaultNames::hardware)
+              && v.isValid()
+              && d.isValid()
+              && a.isValid();
       in.volts = in.connected ? v.get() * d.get() : 0;
       in.amps = in.connected ? a.get() : 0;
     }
@@ -64,6 +74,7 @@ final class ExampleMotor implements Mechanism, AutoCloseable {
   private final Retry retry = new Retry();
   private final boolean installed;
   private final MotorInputsAutoLogged in = new MotorInputsAutoLogged();
+  private final FaultNames faults = new FaultNames();
   private Double request;
 
   ExampleMotor(RobotConfig c, boolean replay) {
@@ -103,6 +114,7 @@ final class ExampleMotor implements Mechanism, AutoCloseable {
       in.volts = 0;
     }
     Logger.processInputs("ExampleMotor", in);
+    faults.update("ExampleMotor", in.faults, Logger.getTimestamp() * 1e-9);
     Notices.warning("ExampleMotor", "Example SPARK unavailable", installed && !in.connected);
   }
 

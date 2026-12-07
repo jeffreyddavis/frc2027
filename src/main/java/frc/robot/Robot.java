@@ -35,9 +35,10 @@ public final class Robot extends LoggedOpModeRobot {
   private AutoSource.Auto selected;
 
   private boolean red() {
-    return MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
+    return driver.red;
   }
 
+  private Runnable pendingStart;
   private boolean wasReset;
   private String failure = "";
 
@@ -47,7 +48,7 @@ public final class Robot extends LoggedOpModeRobot {
     if (replay) {
       setUseTiming(false);
       String path = System.getenv("AKIT_LOG_PATH");
-      Logger.setReplaySource(new WPILOGReader(path));
+      Logger.setReplaySource(new CompleteReplay(path));
       Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(path, "_replay")));
     } else {
       Logger.addDataReceiver(new NT4Publisher());
@@ -112,10 +113,21 @@ public final class Robot extends LoggedOpModeRobot {
       private Command command;
 
       public void start() {
+        pendingStart = this::begin;
+      }
+
+      // Read this cycle's logged alliance before choosing fallback and constructing the command.
+      private void begin() {
         boolean run = true;
         if (teleop) drive.seed.teleop();
         else run = drive.seed.autoStart(drive, auto == null ? null : auto.start(red()));
-        command = run ? factory.get() : drive.idle();
+        try {
+          command = run ? factory.get() : drive.idle();
+          Notices.warning("AutoLoad", "Auto loaded", false);
+        } catch (RuntimeException | LinkageError e) {
+          Notices.warning("AutoLoad", "Cannot start selected auto, holding " + e, true);
+          command = drive.idle();
+        }
         scheduler.schedule(command);
       }
 
@@ -124,6 +136,7 @@ public final class Robot extends LoggedOpModeRobot {
       }
 
       public void end() {
+        pendingStart = null;
         if (command != null) scheduler.cancel(command);
         stop();
       }
@@ -172,6 +185,11 @@ public final class Robot extends LoggedOpModeRobot {
     try {
       drive.read(now);
       controls();
+      if (enabled && pendingStart != null) {
+        var begin = pendingStart;
+        pendingStart = null;
+        begin.run();
+      }
       if (driver.reset && !wasReset)
         drive.resetHeading(driver.red ? Rotation2d.PI : Rotation2d.ZERO);
       wasReset = driver.reset;
@@ -201,7 +219,7 @@ public final class Robot extends LoggedOpModeRobot {
 
   @Override
   public void disabledInit() {
-    if (drive != null) drive.seed.enabled();
+    if (drive != null) drive.seed.clearFreshVision();
     scheduler.cancelAll();
     stop();
   }
