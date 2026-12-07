@@ -1,0 +1,219 @@
+package frc.robot;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.function.Supplier;
+import org.littletonrobotics.junction.*;
+import org.littletonrobotics.junction.networktables.NT4Publisher;
+import org.littletonrobotics.junction.wpilog.*;
+import org.wpilib.command3.*;
+import org.wpilib.driverstation.*;
+import org.wpilib.hardware.hal.RobotMode;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.opmode.OpMode;
+
+public final class Robot extends LoggedOpModeRobot {
+  @AutoLog
+  public static class SetupInputs {
+    public String properties = "";
+  }
+
+  @AutoLog
+  public static class DriverInputs {
+    public boolean connected, red, reset;
+    public double forward, left, twist;
+  }
+
+  private final SetupInputsAutoLogged setup = new SetupInputsAutoLogged();
+  private final DriverInputsAutoLogged driver = new DriverInputsAutoLogged();
+  private final Scheduler scheduler = Scheduler.getDefault();
+  private final boolean replay = isSimulation() && System.getenv("AKIT_LOG_PATH") != null;
+  private Drive drive;
+  private Vision vision;
+  private ExampleMotor motor;
+  private double now, previous;
+  private Paths.Auto selected;
+
+  private boolean red() {
+    return MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
+  }
+
+  private boolean wasReset;
+  private String failure = "";
+
+  public Robot() {
+    Logger.recordMetadata("Team", "7768");
+    Logger.recordMetadata("Mode", isReal() ? "REAL" : replay ? "REPLAY" : "SIM");
+    if (replay) {
+      setUseTiming(false);
+      String path = System.getenv("AKIT_LOG_PATH");
+      Logger.setReplaySource(new WPILOGReader(path));
+      Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(path, "_replay")));
+    } else {
+      Logger.addDataReceiver(new NT4Publisher());
+      if (isSimulation()) new java.io.File("logs").mkdirs();
+      Logger.addDataReceiver(isReal() ? new WPILOGWriter() : new WPILOGWriter("logs"));
+    }
+    Logger.start();
+    final RobotConfig config;
+    try {
+      String physical = null;
+      if (isReal()) {
+        physical = Files.readString(Path.of("/etc/machine-id")).trim();
+        setup.properties = Files.readString(Path.of("/home/systemcore/7768.properties"));
+      } else if (!replay) {
+        Path sim = Path.of(System.getenv().getOrDefault("FRC_SIM_CONFIG", "config/SIM.properties"));
+        setup.properties = Files.exists(sim) ? Files.readString(sim) : RobotConfig.SIM;
+        if (System.getenv("FRC_SIM_VISION") != null)
+          setup.properties =
+              setup.properties.replaceAll("(?m)^\\s*simVision\\s*=.*$", "")
+                  + "\nsimVision="
+                  + System.getenv("FRC_SIM_VISION");
+      }
+      Logger.processInputs("Setup", setup);
+      config = RobotConfig.parse(setup.properties, physical);
+      if (isSimulation() && !replay && config.id() != RobotConfig.Id.SIM)
+        throw new IllegalArgumentException("Desktop requires SIM");
+    } catch (java.io.IOException | RuntimeException e) {
+      failure = "Startup inhibited: " + e;
+      Notices.show("Startup", failure, true, org.wpilib.util.Alert.Level.HIGH);
+      DriverStationErrors.reportError(failure, true);
+      System.err.println(failure);
+      return;
+    }
+    System.out.println("Team 7768 " + (replay ? "REPLAY " : "") + setup.properties);
+    Logger.recordOutput("Configuration/Robot", config.id().name());
+    Logger.recordOutput("Configuration/MotorInstalled", config.motor() != null);
+    Logger.recordOutput(
+        "Configuration/Cameras",
+        config.cameras().stream().map(RobotConfig.Camera::name).toArray(String[]::new));
+    drive =
+        new Drive(
+            config,
+            isReal() ? new RecoveringDrive(() -> config.drive(false)) : config.drive(replay));
+    motor = new ExampleMotor(config, replay);
+    vision = new Vision(config, replay);
+    addOpMode(RobotMode.TELEOPERATED, "Drive", () -> mode(null, this::manual, true));
+    addOpMode(RobotMode.AUTONOMOUS, "00 Hold", () -> mode(null, drive::idle, false));
+    try {
+      Paths.configure(drive, this::red);
+      for (var auto : Paths.discover())
+        addOpMode(RobotMode.AUTONOMOUS, auto.name(), () -> mode(auto, auto::command, false));
+      if (config.testAuto())
+        addOpMode(
+            RobotMode.AUTONOMOUS,
+            Paths.RELATIVE,
+            () -> mode(null, () -> Paths.follow(Paths.checkout(drive.pose())), false));
+    } catch (RuntimeException | LinkageError e) {
+      Notices.warning("Planner", "PathPlanner unavailable " + e, true);
+    }
+    publishOpModes();
+  }
+
+  private OpMode mode(Paths.Auto auto, Supplier<Command> factory, boolean teleop) {
+    selected = auto;
+    return new OpMode() {
+      private Command command;
+
+      public void start() {
+        if (teleop) drive.seed.teleop();
+        else if (auto != null) drive.seed.autoStart(drive, auto.start(red()));
+        command = factory.get();
+        scheduler.schedule(command);
+      }
+
+      public void close() {
+        selected = null;
+      }
+
+      public void end() {
+        if (command != null) scheduler.cancel(command);
+        stop();
+      }
+    };
+  }
+
+  private Command manual() {
+    return drive
+        .runRepeatedly(
+            () -> {
+              if (!driver.connected || !RobotState.isTeleopEnabled()) {
+                drive.stop();
+                return;
+              }
+              drive.fieldRelative(
+                  Drive.shape(drive.config, driver.forward, driver.left, driver.twist, driver.red));
+            })
+        .whenExited(drive::stop)
+        .named("Field drive");
+  }
+
+  private void controls() {
+    if (!replay) {
+      var stick = DriverStation.getGenericHID(0);
+      driver.connected =
+          stick.isConnected()
+              && stick.getAxesMaximumIndex() >= 2
+              && (stick.getAxesAvailable() & 7) == 7;
+      driver.red = MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
+      driver.reset =
+          driver.connected && stick.getButtonsMaximumIndex() >= 8 && stick.getRawButton(8);
+      driver.forward = driver.connected ? -stick.getRawAxis(1) : 0;
+      driver.left = driver.connected ? -stick.getRawAxis(0) : 0;
+      driver.twist = driver.connected ? -stick.getRawAxis(2) : 0;
+    }
+    Logger.processInputs("Driver", driver);
+  }
+
+  @Override
+  public void robotPeriodic() {
+    Logger.recordOutput("Configuration/Error", failure);
+    if (!failure.isEmpty()) return;
+    Logger.processInputs("Setup", setup);
+    now = Logger.getTimestamp() * 1e-9;
+    boolean enabled = RobotState.isEnabled() && RobotState.isDSAttached();
+    try {
+      drive.read(now);
+      controls();
+      if (driver.reset && !wasReset)
+        drive.resetHeading(driver.red ? Rotation2d.PI : Rotation2d.ZERO);
+      wasReset = driver.reset;
+      vision.update(drive, now, !enabled);
+      Logger.recordOutput("Pose/SelectedAuto", selected == null ? "" : selected.name());
+      drive.seed.report(
+          drive,
+          now,
+          vision.connected(),
+          selected == null ? null : selected.start(driver.red),
+          !enabled);
+      motor.read();
+      scheduler.run();
+      drive.commit(enabled, now - previous);
+      motor.commit(enabled && now > previous && now - previous <= 0.1);
+      previous = now;
+    } catch (RuntimeException | Error e) {
+      stop();
+      throw e;
+    }
+  }
+
+  private void stop() {
+    if (drive != null) drive.stop();
+    if (motor != null) motor.stop();
+  }
+
+  @Override
+  public void disabledInit() {
+    scheduler.cancelAll();
+    stop();
+  }
+
+  @Override
+  public void close() {
+    stop();
+    if (vision != null) vision.close();
+    if (motor != null) motor.close();
+    if (drive != null) drive.close();
+    super.close();
+  }
+}

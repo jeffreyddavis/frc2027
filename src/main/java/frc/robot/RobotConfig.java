@@ -1,0 +1,219 @@
+package frc.robot;
+
+import java.io.*;
+import java.util.*;
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.math.geometry.*;
+import org.wpilib.math.kinematics.SwerveDriveKinematics;
+
+/** Validated before any hardware factory runs. SIM uses TEST geometry. */
+record RobotConfig(
+    Id id,
+    String driveBus,
+    CANPort mechanismBus,
+    Integer motor,
+    List<Camera> cameras,
+    boolean testAuto,
+    Pose2d startPose,
+    Limits limits,
+    boolean simVision,
+    boolean quest,
+    Transform3d questMount) {
+  record Limits(double fraction, double acceleration, double braking, double angularAcceleration) {}
+
+  enum Id {
+    TEST,
+    COMPETITION,
+    SIM
+  }
+
+  record Camera(
+      String name,
+      double factor,
+      double[] mount,
+      double linear,
+      double angular,
+      boolean mt2,
+      boolean switchModes) {}
+
+  static final String SIM =
+      "robot=SIM\ndriveBus=SIM\nmechanismBus=NONE\nmotor=OFF\ncameras=\ntestAuto=true";
+  static final String CANIVORE = "CANivore:";
+
+  static RobotConfig parse(String text, String physicalId) throws IOException {
+    Properties p =
+        new Properties() {
+          @Override
+          public synchronized Object put(Object key, Object value) {
+            if (containsKey(key)) throw new IllegalArgumentException("Duplicate " + key);
+            return super.put(key, value);
+          }
+        };
+    p.load(new StringReader(text));
+    Id id = Id.valueOf(take(p, "robot"));
+    String bus = take(p, "driveBus");
+    if (id == Id.SIM) {
+      require(physicalId == null && bus.equals("SIM"), "SIM only on desktop");
+    } else {
+      String serial = take(p, "controller");
+      require(
+          serial.matches("[a-f0-9]{32}")
+              && !serial.equals("0".repeat(32))
+              && (physicalId == null || serial.equals(physicalId)),
+          "Controller identity mismatch");
+      if (bus.startsWith(CANIVORE))
+        require(
+            id == Id.COMPETITION
+                && bus.substring(CANIVORE.length()).matches("[A-Za-z0-9_-]+")
+                && !bus.substring(CANIVORE.length()).toLowerCase(Locale.ROOT).startsWith("can_"),
+            "Expected named competition CANivore");
+      else nativePort(bus);
+    }
+    String m = take(p, "mechanismBus");
+    CANPort port = m.equals("NONE") ? null : nativePort(m);
+    require(!bus.equals(m), "Use a separate mechanism port");
+    String device = take(p, "motor");
+    Integer motor = device.equals("OFF") ? null : Integer.valueOf(device);
+    require(
+        motor == null || (motor >= 0 && motor <= 62 && (port != null || id == Id.SIM)),
+        "Motor needs a valid ID and bus");
+    String auto = take(p, "testAuto");
+    require(Set.of("true", "false").contains(auto), "testAuto must be true or false");
+    List<Camera> cameras = new ArrayList<>();
+    String names = take(p, "cameras");
+    if (!names.isEmpty())
+      for (String name : names.split(",", -1)) {
+        require(name.matches("[a-zA-Z0-9_-]+"), "Bad camera name");
+        String[] fields = take(p, "camera." + name).split(",", -1);
+        double factor = Double.parseDouble(fields[0]);
+        require(Double.isFinite(factor) && factor > 0, "Invalid uncertainty factor");
+        double[] mount = {};
+        if (fields.length != 2 || !fields[1].equals("device")) {
+          require(fields.length == 7, "Expected factor,forward,left,up,roll,pitch,yaw");
+          mount = Arrays.stream(fields, 1, 7).mapToDouble(Double::parseDouble).toArray();
+          require(Arrays.stream(mount).allMatch(Double::isFinite), "Invalid camera mount");
+        }
+        cameras.add(
+            new Camera(
+                name,
+                factor,
+                mount,
+                positive(p, "linear." + name, .02),
+                positive(p, "angular." + name, .04),
+                flag(p, "mt2." + name),
+                flag(p, "switchModes." + name)));
+      }
+    Pose2d start = new Pose2d();
+    if (p.containsKey("startPose")) {
+      double[] xyz =
+          Arrays.stream(take(p, "startPose").split(",", -1))
+              .mapToDouble(Double::parseDouble)
+              .toArray();
+      require(
+          xyz.length == 3 && Arrays.stream(xyz).allMatch(Double::isFinite),
+          "Expected startPose=x,y,yawDegrees");
+      start = new Pose2d(xyz[0], xyz[1], Rotation2d.fromDegrees(xyz[2]));
+    }
+    Limits limits =
+        new Limits(
+            positive(p, "speedFraction", 1),
+            positive(p, "acceleration", Double.POSITIVE_INFINITY),
+            positive(p, "braking", Double.POSITIVE_INFINITY),
+            positive(p, "angularAcceleration", Double.POSITIVE_INFINITY));
+    require(limits.fraction() <= 1, "speedFraction exceeds hardware ceiling");
+    boolean simulated = flag(p, "simVision");
+    require(!simulated || id == Id.SIM, "simVision requires SIM");
+    String quest = p.containsKey("quest") ? take(p, "quest") : "off";
+    require(Set.of("off", "on").contains(quest), "quest must be on or off");
+    double[] q = {.254, .0254, .1651, 0, 0, 180};
+    if (p.containsKey("questMount"))
+      q =
+          Arrays.stream(take(p, "questMount").split(",", -1))
+              .mapToDouble(Double::parseDouble)
+              .toArray();
+    require(q.length == 6 && Arrays.stream(q).allMatch(Double::isFinite), "Invalid Quest mount");
+    var mount =
+        new Transform3d(
+            q[0],
+            q[1],
+            q[2],
+            new Rotation3d(Math.toRadians(q[3]), Math.toRadians(q[4]), Math.toRadians(q[5])));
+    require(p.isEmpty(), "Unexpected settings " + p.keySet());
+    return new RobotConfig(
+        id,
+        bus,
+        port,
+        motor,
+        List.copyOf(cameras),
+        Boolean.parseBoolean(auto),
+        start,
+        limits,
+        simulated,
+        quest.equals("on"),
+        mount);
+  }
+
+  private static boolean flag(Properties p, String key) {
+    if (!p.containsKey(key)) return false;
+    String v = take(p, key);
+    require(Set.of("true", "false").contains(v), "Invalid " + key);
+    return Boolean.parseBoolean(v);
+  }
+
+  private static double positive(Properties p, String key, double fallback) {
+    if (!p.containsKey(key)) return fallback;
+    double value = Double.parseDouble(take(p, key));
+    require(Double.isFinite(value) && value > 0, "Invalid " + key);
+    return value;
+  }
+
+  private static CANPort nativePort(String s) {
+    require(s.matches("CAN_S[0-4]"), "Select an actual Systemcore S port");
+    return CANPort.valueOf(s);
+  }
+
+  private static String take(Properties p, String key) {
+    if (!p.containsKey(key)) throw new IllegalArgumentException("Missing " + key);
+    return p.remove(key).toString().trim();
+  }
+
+  private static void require(boolean ok, String reason) {
+    if (!ok) throw new IllegalArgumentException(reason);
+  }
+
+  boolean competition() {
+    return id == Id.COMPETITION;
+  }
+
+  double halfWidth() {
+    return competition() ? TunerConstants.HALF_INCHES * 0.0254 : 0.432;
+  }
+
+  double speed() {
+    return limits.fraction() * (competition() ? TunerConstants.MAX_MPS : 4.4196);
+  }
+
+  double turn() {
+    return competition()
+        ? speed() / Math.hypot(halfWidth(), halfWidth())
+        : limits.fraction() * Math.PI;
+  }
+
+  SwerveDriveKinematics kinematics() {
+    double r = halfWidth();
+    return new SwerveDriveKinematics(
+        new Translation2d(r, r),
+        new Translation2d(r, -r),
+        new Translation2d(-r, r),
+        new Translation2d(-r, -r));
+  }
+
+  DriveIO drive(boolean replay) {
+    if (replay) return new DriveIO() {};
+    return switch (id) {
+      case TEST -> new DriveIORev(CANPort.valueOf(driveBus));
+      case COMPETITION -> new DriveIOCTRE(driveBus);
+      case SIM -> new DriveIOSim(kinematics());
+    };
+  }
+}

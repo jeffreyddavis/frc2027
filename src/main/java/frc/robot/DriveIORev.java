@@ -1,0 +1,192 @@
+package frc.robot;
+
+import static frc.robot.Sparks.*;
+
+import com.ctre.phoenix6.*;
+import com.ctre.phoenix6.hardware.*;
+import com.revrobotics.*;
+import com.revrobotics.spark.*;
+import com.revrobotics.spark.config.*;
+import java.util.*;
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.*;
+import org.wpilib.system.RobotController;
+
+/** Test robot. CANcoder magnet calibration and steering SPARK settings live on the devices. */
+final class DriveIORev implements DriveIO {
+  record IDs(int drive, int turn, int absolute, int sign) {}
+
+  static final IDs[] IDS = {
+    new IDs(2, 3, 4, 1), new IDs(5, 6, 7, -1), new IDs(11, 12, 10, 1), new IDs(8, 9, 13, -1)
+  };
+  static final int PIGEON = 14;
+  static final double METRES_PER_REV = 0.3191858136 / 6.75;
+  final Retry retry = new Retry();
+  final CANPort port;
+  final CANBus bus;
+  private String outputError = "";
+  final Pigeon2 gyro;
+  final Wheel[] wheels = new Wheel[4];
+
+  DriveIORev(CANPort port) {
+    this.port = port;
+    bus = new CANBus(port);
+    retry.add(
+        "bus " + port,
+        () -> {
+          RobotController.getCANStatus(port);
+          return true;
+        });
+    gyro = new Pigeon2(PIGEON, bus);
+    for (int i = 0; i < 4; i++) wheels[i] = new Wheel(port, IDS[i]);
+    stop();
+    retry.start();
+  }
+
+  final class Wheel {
+    final IDs ids;
+    final SparkMax drive, turn;
+    final CANcoder absolute;
+    final PIDController pid = new PIDController(1, 0, 0);
+
+    double angle;
+
+    Wheel(CANPort port, IDs ids) {
+      this.ids = ids;
+      drive = spark(port, ids.drive());
+      turn = spark(port, ids.turn());
+      absolute = new CANcoder(ids.absolute(), bus);
+      var config = new SparkMaxConfig();
+      config.inverted(false).idleMode(SparkBaseConfig.IdleMode.kBrake).openLoopRampRate(0);
+      retry.add(
+          "SPARK " + ids.drive(),
+          () ->
+              drive.configure(
+                      config, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters)
+                  == REVLibError.kOk);
+      pid.enableContinuousInput(0, 2 * Math.PI);
+    }
+
+    boolean read(DriveInputs in, SwerveModulePosition[] pos, int i, List<String> faults) {
+      in.driveAmps[i] = Sparks.getMotorCurrent(drive).get(Double.NaN);
+      in.turnAmps[i] = Sparks.getMotorCurrent(turn).get(Double.NaN);
+      in.driveVolts[i] =
+          drive.getBusVoltage().get(Double.NaN) * drive.getAppliedOutput().get(Double.NaN);
+      in.turnVolts[i] =
+          turn.getBusVoltage().get(Double.NaN) * turn.getAppliedOutput().get(Double.NaN);
+      var enc = drive.getEncoder();
+      var rotations = enc.getPosition();
+      var rpm = enc.getVelocity();
+      var a = absolute.getAbsolutePosition();
+      var fault = absolute.getFaultField();
+      if (fault.getValue() != 0) FaultNames.add(faults, "CANcoder " + ids.absolute(), absolute);
+      Sparks.faults(drive, ids.drive(), faults);
+      Sparks.faults(turn, ids.turn(), faults);
+      if (!a.getStatus().isOK()
+          || a.getTimestamp().getLatency() > .1
+          || !Double.isFinite(a.getValueAsDouble())) {
+        in.measured[i] = new SwerveModuleVelocity(0, in.measured[i].angle);
+        return false;
+      }
+      var heading = Rotation2d.fromRotations(a.getValueAsDouble());
+      angle = heading.getRadians();
+      if (!rotations.isValid() || !Double.isFinite(rotations.get())) {
+        in.measured[i] = new SwerveModuleVelocity(0, heading);
+        return false;
+      }
+      double scale = ids.sign() * METRES_PER_REV;
+      pos[i] = new SwerveModulePosition(rotations.get() * scale, heading);
+      in.measured[i] =
+          new SwerveModuleVelocity(
+              rpm.isValid() && Double.isFinite(rpm.get()) ? rpm.get() * scale / 60 : 0, heading);
+      return Double.isFinite(pos[i].distance)
+          && Double.isFinite(angle)
+          && Double.isFinite(in.measured[i].velocity);
+    }
+
+    void write(SwerveModuleVelocity v, double ff) {
+      drive.setVoltage(ids.sign() * Math.clamp(12 * v.velocity / 5.2 + ff, -12, 12));
+      turn.setVoltage(-pid.calculate(angle, v.angle.getRadians()));
+    }
+  }
+
+  public void read(DriveInputs in, double now) {
+    in.fault = outputError;
+    outputError = "";
+    in.incomplete = retry.remaining();
+    try {
+      var status = RobotController.getCANStatus(port);
+      in.can = port.name();
+      in.busUtilization = status.percentBusUtilization;
+      in.busErrors = status.receiveErrorCount + status.transmitErrorCount;
+      in.busOff = status.busOffCount;
+      in.txFull = status.txFullCount;
+    } catch (RuntimeException e) {
+      in.fault = port + " " + e;
+    }
+    var faults = new ArrayList<String>();
+    var yaw = gyro.getYaw();
+    if (gyro.getFaultField().getValue() != 0) FaultNames.add(faults, "Pigeon " + PIGEON, gyro);
+    int mask =
+        yaw.getStatus().isOK()
+                && yaw.getTimestamp().getLatency() <= .1
+                && Double.isFinite(yaw.getValueAsDouble())
+            ? 16
+            : 0;
+    var p = new SwerveModulePosition[4];
+    for (int i = 0; i < 4; i++) {
+      p[i] = new SwerveModulePosition();
+      try {
+        if (wheels[i].read(in, p, i, faults)) mask |= 1 << i;
+      } catch (RuntimeException e) {
+        in.measured[i] = new SwerveModuleVelocity(0, in.measured[i].angle);
+        in.fault += " " + IDS[i] + " " + e;
+      }
+    }
+    in.faults = faults.toArray(String[]::new);
+    in.samples(
+        List.of(
+            new Sample(
+                now,
+                (mask & 16) == 0 ? Rotation2d.ZERO : Rotation2d.fromDegrees(yaw.getValueAsDouble()),
+                p,
+                mask)));
+  }
+
+  public void write(SwerveModuleVelocity[] v, double[] ff) {
+    for (int i = 0; i < 4; i++)
+      try {
+        wheels[i].write(v[i], ff[i]);
+      } catch (RuntimeException e) {
+        outputError += " " + IDS[i] + " " + e;
+      }
+  }
+
+  public void stop() {
+    for (var w : wheels) {
+      try {
+        w.drive.stopMotor();
+      } catch (RuntimeException e) {
+        outputError += " drive " + w.ids.drive() + " " + e;
+      }
+      try {
+        w.turn.stopMotor();
+      } catch (RuntimeException e) {
+        outputError += " steer " + w.ids.turn() + " " + e;
+      }
+    }
+  }
+
+  public void close() {
+    stop();
+    retry.close();
+    gyro.close();
+    for (var w : wheels) {
+      w.drive.close();
+      w.turn.close();
+      w.absolute.close();
+    }
+  }
+}

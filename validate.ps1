@@ -1,0 +1,43 @@
+# Finite desktop check. Run from PowerShell with JDK 25 selected.
+$ErrorActionPreference = 'Stop'
+Push-Location $PSScriptRoot
+$oldRed=$env:FRC_SIM_RED
+$oldVision=$env:FRC_SIM_VISION
+$oldConfig=$env:FRC_SIM_CONFIG
+$oldJava = $env:JAVA_HOME
+$oldReplay = $env:AKIT_LOG_PATH
+function Gradle {
+    & .\gradlew.bat --console plain @args
+    if ($LASTEXITCODE -ne 0) { throw "Gradle failed ($LASTEXITCODE)" }
+}
+try {
+    $env:AKIT_LOG_PATH = $null
+    $localJdk = Join-Path $PSScriptRoot ".tools\jdk-25.0.5.1+2"
+    if (Test-Path "$localJdk\bin\java.exe") { $env:JAVA_HOME = $localJdk }
+    Gradle clean build verifySystemcore
+    Gradle deploy --dry-run
+    $env:FRC_SIM_CONFIG = (Resolve-Path config/SIM.properties).Path
+    foreach ($scenario in 'blue','vision','red') {
+        $env:FRC_SIM_RED = ($scenario -eq 'red').ToString().ToLowerInvariant()
+        $env:FRC_SIM_VISION = ($scenario -eq 'vision').ToString().ToLowerInvariant()
+        Write-Host "Simulation and replay ($scenario)"
+        $env:AKIT_LOG_PATH = $null
+        $before = @(Get-ChildItem logs -File -Filter '*.wpilog' -ErrorAction SilentlyContinue | ForEach-Object FullName)
+        Gradle run -Psmoke
+        $new = @(Get-ChildItem logs -File -Filter '*.wpilog' | Where-Object { $_.FullName -notin $before })
+        if ($new.Count -ne 1) { throw 'Expected one new simulation log' }
+        $original = $new[0].FullName
+        $replayed = Join-Path $new[0].DirectoryName ($new[0].BaseName + '_replay.wpilog')
+        $env:AKIT_LOG_PATH = $original
+        Gradle run
+        Gradle checkLog "-Poriginal=$original" "-Preplayed=$replayed"
+    }
+} finally {
+    $env:AKIT_LOG_PATH = $oldReplay
+    $env:JAVA_HOME = $oldJava
+    $env:FRC_SIM_CONFIG=$oldConfig
+    $env:FRC_SIM_RED=$oldRed
+    $env:FRC_SIM_VISION=$oldVision
+    Pop-Location
+}
+

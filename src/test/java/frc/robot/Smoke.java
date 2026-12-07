@@ -1,0 +1,71 @@
+package frc.robot;
+
+import org.littletonrobotics.junction.Logger;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.hardware.hal.RobotMode;
+import org.wpilib.hardware.hal.simulation.DriverStationDataJNI;
+import org.wpilib.simulation.DriverStationSim;
+
+/** Standalone finite desktop test. The normal entry point never injects DS packets. */
+public final class Smoke {
+  public static void main(String[] args) {
+    RobotBase.startRobot(
+        () -> {
+          Robot robot = new Robot();
+          Thread.ofPlatform()
+              .daemon()
+              .start(
+                  () -> {
+                    try {
+                      DriverStationSim.setAllianceStationId(
+                          Boolean.parseBoolean(System.getenv("FRC_SIM_RED"))
+                              ? org.wpilib.hardware.hal.AllianceStationID.RED_1
+                              : org.wpilib.hardware.hal.AllianceStationID.BLUE_1);
+                      Thread.sleep(500);
+                      var options = DriverStationSim.getOpModeOptions();
+                      for (var option : options) System.out.println("DS option " + option.name);
+                      for (String name : new String[] {"Test - Forward 0.5m", Paths.RELATIVE}) {
+                        long id =
+                            java.util.Arrays.stream(options)
+                                .filter(o -> o.name.equals(name))
+                                .findFirst()
+                                .orElseThrow()
+                                .id;
+                        for (int i = 0; i < 230; i++) {
+                          DriverStationSim.setDsAttached(true);
+                          DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
+                          DriverStationSim.setOpMode(id);
+                          DriverStationSim.setEnabled(i >= 40 && i < 210);
+                          DriverStationDataJNI.notifyNewData();
+                          Thread.sleep(20);
+                        }
+                      }
+                      long teleop =
+                          java.util.Arrays.stream(options)
+                              .filter(o -> o.name.equals("Drive"))
+                              .findFirst()
+                              .orElseThrow()
+                              .id;
+                      for (int i = 0; i < 65; i++) {
+                        DriverStationSim.setDsAttached(true);
+                        DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
+                        DriverStationSim.setOpMode(teleop);
+                        DriverStationSim.setJoystickAxesAvailable(0, i < 45 ? 7 : 0);
+                        DriverStationSim.setJoystickAxis(0, 2, -0.3);
+                        DriverStationSim.setEnabled(i >= 10 && i < 55);
+                        // Deliver the packet without refreshing the robot thread DS cache
+                        // mid-cycle.
+                        DriverStationDataJNI.notifyNewData();
+                        Thread.sleep(20);
+                      }
+                      Logger.end();
+                      System.exit(0);
+                    } catch (Throwable t) {
+                      t.printStackTrace();
+                      System.exit(1);
+                    }
+                  });
+          return robot;
+        });
+  }
+}

@@ -1,0 +1,97 @@
+package frc.robot;
+
+import org.littletonrobotics.junction.Logger;
+import org.wpilib.math.geometry.*;
+import org.wpilib.util.Alert;
+
+/** Only absolute MegaTag1 observations may initialize or rescue localization. */
+final class PoseSeeder {
+  enum State {
+    UNSEEDED,
+    VISION,
+    AUTO_FALLBACK,
+    MANUAL
+  }
+
+  State state = State.UNSEEDED;
+  double lastFix = Double.NEGATIVE_INFINITY;
+  private Vision.Measurement candidate;
+  private int count, reseeds;
+  private double latest;
+  private boolean teleopUnseeded;
+
+  static boolean agree(Pose2d a, Pose2d b, double metres, double degrees) {
+    var delta = a.minus(b);
+    return delta.getTranslation().getNorm() <= metres
+        && Math.abs(delta.getRotation().getDegrees()) <= degrees;
+  }
+
+  void clear() {
+    candidate = null;
+    count = 0;
+  }
+
+  void manual() {
+    state = State.MANUAL;
+    clear();
+    teleopUnseeded = false;
+  }
+
+  boolean rescue(Vision.Measurement m) {
+    if (candidate != null && m.time() <= latest) return false;
+    latest = m.time();
+    if (candidate == null
+        || m.time() - candidate.time() > 1
+        || !agree(candidate.pose(), m.pose(), .3, 10)) {
+      candidate = m;
+      count = 0;
+    }
+    if (++count < 5) return false;
+    Logger.recordOutput("Pose/VisionReseeds", ++reseeds);
+    Logger.recordOutput("Pose/LastReseedSeconds", m.time());
+    return true;
+  }
+
+  void vision(double time) {
+    lastFix = time;
+    state = State.VISION;
+    clear();
+    teleopUnseeded = false;
+  }
+
+  void autoStart(Drive drive, Pose2d start) {
+    if (start == null) return;
+    Logger.recordOutput(
+        "Pose/DistanceAtAutoStart",
+        drive.pose().getTranslation().getDistance(start.getTranslation()));
+    if (state == State.UNSEEDED) {
+      drive.resetPose(start);
+      state = State.AUTO_FALLBACK;
+      clear();
+    }
+  }
+
+  void teleop() {
+    teleopUnseeded = state == State.UNSEEDED;
+  }
+
+  void report(Drive drive, double now, int cameras, Pose2d start, boolean disabled) {
+    if (disabled) teleopUnseeded = false;
+    Logger.recordOutput("Pose/SeedState", state.name());
+    Logger.recordOutput(
+        "Pose/LastFixAge", Double.isFinite(lastFix) ? Math.max(0, now - lastFix) : -1);
+    Logger.recordOutput("Pose/CameraCount", cameras);
+    Logger.recordOutput("Pose/HasAutoStart", start != null);
+    Logger.recordOutput(
+        "Pose/ErrorToAutoStart",
+        start == null
+            ? new double[0]
+            : new double[] {
+              drive.pose().getX() - start.getX(),
+              drive.pose().getY() - start.getY(),
+              drive.heading().minus(start.getRotation()).getDegrees()
+            });
+    Notices.show("Seed", "Pose " + state + " / cameras " + cameras, disabled, Alert.Level.LOW);
+    Notices.warning("Unseeded", "Teleop started without a field pose", teleopUnseeded);
+  }
+}

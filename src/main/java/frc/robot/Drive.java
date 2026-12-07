@@ -1,0 +1,312 @@
+package frc.robot;
+
+import java.util.*;
+import org.littletonrobotics.junction.Logger;
+import org.wpilib.command3.*;
+import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
+import org.wpilib.math.geometry.*;
+import org.wpilib.math.kinematics.*;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.math.util.MathUtil;
+
+final class Drive implements Mechanism, AutoCloseable {
+  final RobotConfig config;
+  final PoseSeeder seed = new PoseSeeder();
+  private final DriveIO io;
+  private final DriveInputsAutoLogged inputs = new DriveInputsAutoLogged();
+  private final SwerveDriveKinematics k;
+  private final SwerveDrivePoseEstimator estimator;
+  private Rotation2d gyro = Rotation2d.ZERO, integrated = Rotation2d.ZERO;
+  private SwerveModulePosition[] positions = {
+    new SwerveModulePosition(),
+    new SwerveModulePosition(),
+    new SwerveModulePosition(),
+    new SwerveModulePosition()
+  };
+  private final double[] previousDistance = new double[4];
+  private int previousMask;
+  private final double[] lastWheel = {
+    Double.NEGATIVE_INFINITY,
+    Double.NEGATIVE_INFINITY,
+    Double.NEGATIVE_INFINITY,
+    Double.NEGATIVE_INFINITY
+  };
+  private static final double LOSS_SECONDS = .5;
+  private double first = Double.POSITIVE_INFINITY,
+      last = Double.NEGATIVE_INFINITY,
+      lastVision = Double.NEGATIVE_INFINITY;
+  private final double[] badSince = {
+    Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN
+  };
+  private final Set<String> active = new HashSet<>();
+  private ChassisVelocities request, driverField = new ChassisVelocities();
+  private boolean field, driver;
+  private double[] ff = new double[4];
+
+  Drive(RobotConfig c, DriveIO io) {
+    config = c;
+    this.io = io;
+    k = c.kinematics();
+    estimator = new SwerveDrivePoseEstimator(k, integrated, positions, c.startPose());
+  }
+
+  Pose2d simTruth() {
+    return io instanceof DriveIOSim sim ? sim.truth : new Pose2d();
+  }
+
+  Pose2d pose() {
+    return estimator.getEstimatedPosition();
+  }
+
+  Rotation2d heading() {
+    return pose().getRotation();
+  }
+
+  Rotation2d gyro() {
+    return gyro;
+  }
+
+  ChassisVelocities measured() {
+    return k.toChassisVelocities(inputs.measured);
+  }
+
+  void resetPose(Pose2d p) {
+    estimator.resetPosition(integrated, positions, p);
+    first = Double.POSITIVE_INFINITY;
+    lastVision = last;
+    seed.clear();
+  }
+
+  void resetHeading(Rotation2d angle) {
+    resetPose(new Pose2d(pose().getTranslation(), angle));
+    seed.manual();
+  }
+
+  void read(double now) {
+    io.read(inputs, now);
+    Logger.processInputs("Drive", inputs);
+    for (int i = 0; i < inputs.times.length; i++) integrate(i);
+    boolean stale = now - last > .1;
+    String[] names = {
+      "Front left",
+      "Front right",
+      "Back left",
+      "Back right",
+      "Disconnected gyro, using kinematics as fallback",
+      "Stale odometry"
+    };
+    int stable = 0;
+    for (int i = 0; i < 6; i++) {
+      boolean bad = stale || (i < 5 && (previousMask & (1 << i)) == 0);
+      if (!bad) badSince[i] = Double.NaN;
+      else if (Double.isNaN(badSince[i])) badSince[i] = now;
+      boolean lost = bad && now - badSince[i] >= LOSS_SECONDS;
+      if (!lost) stable |= 1 << i;
+      Notices.warning(
+          "Signal" + i,
+          names[i] + (i < 4 ? " module signal unavailable, holding position" : ""),
+          lost);
+    }
+    // A sustained gap with no samples also needs a fresh encoder and yaw baseline.
+    previousMask &= stable;
+    Logger.recordOutput("Drive/DebouncedValid", stable);
+    Notices.warning(
+        "Configuration",
+        "Drive configuration incomplete " + inputs.incomplete,
+        !inputs.incomplete.isBlank());
+    Notices.warning(
+        "Bus",
+        inputs.fault.isEmpty() ? "Drive communications" : inputs.fault,
+        !inputs.fault.isEmpty());
+    var current = new HashSet<>(Arrays.asList(inputs.faults));
+    for (String f : active) if (!current.contains(f)) Notices.warning(f, f, false);
+    for (String f : current) Notices.warning(f, f, true);
+    active.clear();
+    active.addAll(current);
+    Logger.recordOutput("Drive/MeasuredVelocity", measured());
+    Logger.recordOutput("Drive/Gyro", gyro);
+    Logger.recordOutput("Drive/OdometryYaw", integrated);
+  }
+
+  private void integrate(int i) {
+    double time = inputs.times[i];
+    if (!Double.isFinite(time) || time <= last) return;
+    int mask = inputs.valid.length > i ? inputs.valid[i] : 31;
+    var next = positions.clone();
+    for (int j = 0; j < 4; j++) {
+      int bit = 1 << j;
+      var p = inputs.positions[4 * i + j];
+      if (!Double.isFinite(p.distance + p.angle.getRadians())) mask &= ~bit;
+      if ((mask & bit) == 0) continue;
+      // Hold bad samples. Bridge a brief gap only if the returning distance is physically
+      // plausible. After sustained loss rebase, since a reboot can zero the encoder.
+      double gap = time - lastWheel[j], delta = p.distance - previousDistance[j];
+      if ((previousMask & bit) == 0 && (gap >= LOSS_SECONDS || Math.abs(delta) > 7 * gap + .02))
+        delta = 0;
+      lastWheel[j] = time;
+      previousDistance[j] = p.distance;
+      next[j] = new SwerveModulePosition(positions[j].distance + delta, p.angle);
+    }
+    if (!Double.isFinite(inputs.yaw[i].getRadians())) mask &= ~16;
+    if (mask == 0) {
+      previousMask = 0;
+      return;
+    }
+    var delta = new Rotation2d(k.toTwist2d(positions, next).dtheta);
+    if ((mask & 16) != 0) {
+      if ((previousMask & 16) != 0) delta = inputs.yaw[i].minus(gyro);
+      gyro = inputs.yaw[i];
+    }
+    integrated = integrated.plus(delta);
+    positions = next;
+    previousMask = mask;
+    estimator.updateWithTime(time, integrated, positions);
+    last = time;
+    first = Math.min(first, time);
+  }
+
+  String addVision(Vision.Measurement m) {
+    return addVision(m, false, false, true);
+  }
+
+  String addVision(Vision.Measurement m, boolean disabled, boolean trusted, boolean absolute) {
+    double t = m.time();
+    if (!Double.isFinite(t)
+        || !Double.isFinite(m.xy())
+        || m.xy() <= 0
+        || !(m.theta() > 0)
+        || !Double.isFinite(
+            m.pose().getX() + m.pose().getY() + m.pose().getRotation().getRadians()))
+      return "invalid measurement";
+    if (t < first || t < last - 1 || t > last || t < lastVision) return "outside ordered history";
+    var h = estimator.sampleAt(t);
+    if (h.isEmpty()) return "no history";
+    boolean outlier =
+        m.pose().getTranslation().getDistance(h.get().getTranslation()) > 2
+            || (Double.isFinite(m.theta())
+                && Math.abs(m.pose().getRotation().minus(h.get().getRotation()).getDegrees()) > 60);
+    boolean initial =
+        disabled
+            && trusted
+            && absolute
+            && (seed.state == PoseSeeder.State.UNSEEDED
+                || seed.state == PoseSeeder.State.AUTO_FALLBACK);
+    if (!disabled && outlier && (!absolute || !seed.rescue(m))) return "innovation";
+    if (initial || (!disabled && outlier)) {
+      // Preserve motion since capture when replacing the estimator's reference.
+      resetPose(m.pose().transformBy(pose().minus(h.get())));
+      seed.vision(t);
+      return initial ? "vision seed" : "vision re-seed";
+    }
+    if (absolute) {
+      seed.clear();
+      seed.lastFix = t;
+    }
+    estimator.addVisionMeasurement(m.pose(), t, VecBuilder.fill(m.xy(), m.xy(), m.theta()));
+    lastVision = t;
+    return "accepted";
+  }
+
+  void robotRelative(ChassisVelocities v) {
+    request = v;
+    field = false;
+    driver = false;
+    ff = new double[4];
+  }
+
+  void path(ChassisVelocities v, double[] volts) {
+    robotRelative(v);
+    ff = volts;
+  }
+
+  void fieldRelative(ChassisVelocities v) {
+    robotRelative(v);
+    field = true;
+    driver = true;
+  }
+
+  void stop() {
+    request = null;
+    io.stop();
+  }
+
+  public Command idle() {
+    return runRepeatedly(this::stop).named("Drive stopped");
+  }
+
+  static ChassisVelocities shape(RobotConfig c, double x, double y, double twist, boolean red) {
+    if (c.competition()) {
+      double mag = Math.hypot(x, y),
+          s = MathUtil.applyDeadband(Math.min(1, mag), .1),
+          scale = mag == 0 ? 0 : s * s / mag;
+      x *= scale;
+      y *= scale;
+      twist = MathUtil.applyDeadband(twist * .7, .1);
+      twist *= Math.abs(twist);
+    } else {
+      x = MathUtil.applyDeadband(x, .02);
+      y = MathUtil.applyDeadband(y, .02);
+      twist = MathUtil.applyDeadband(twist, .02);
+    }
+    double sign = red ? -1 : 1;
+    return new ChassisVelocities(x * c.speed() * sign, y * c.speed() * sign, twist * c.turn());
+  }
+
+  static ChassisVelocities limit(
+      RobotConfig c, ChassisVelocities prev, ChassisVelocities goal, double dt) {
+    double scale = 1 / Math.max(1, Math.hypot(goal.vx, goal.vy) / c.speed());
+    double dx = goal.vx * scale - prev.vx,
+        dy = goal.vy * scale - prev.vy,
+        delta = Math.hypot(dx, dy);
+    double rate =
+        dx * prev.vx + dy * prev.vy < 0 ? c.limits().braking() : c.limits().acceleration();
+    double fraction = delta == 0 ? 1 : Math.min(1, rate * dt / delta);
+    double omega = Math.clamp(goal.omega, -c.turn(), c.turn()),
+        a = c.limits().angularAcceleration() * dt;
+    return new ChassisVelocities(
+        prev.vx + dx * fraction,
+        prev.vy + dy * fraction,
+        prev.omega + Math.clamp(omega - prev.omega, -a, a));
+  }
+
+  void commit(boolean enabled, double dt) {
+    var goal = request;
+    request = null;
+    if (!enabled) driverField = new ChassisVelocities();
+    Logger.recordOutput("Drive/Pose", pose());
+    Logger.recordOutput("Drive/RequestedFieldRelative", goal != null && field);
+    Logger.recordOutput("Drive/Requested", goal == null ? new ChassisVelocities() : goal);
+    var limited = new ChassisVelocities();
+    var targets = new SwerveModuleVelocity[0];
+    double[] volts = new double[4];
+    if (!enabled
+        || goal == null
+        || !Double.isFinite(goal.vx + goal.vy + goal.omega)
+        || !(dt > 0 && dt <= .1)
+        || Arrays.stream(ff).anyMatch(x -> !Double.isFinite(x))) stop();
+    else {
+      if (driver) {
+        driverField = limit(config, driverField, goal, dt);
+        goal = driverField;
+      }
+      limited = field ? goal.toRobotRelative(heading()) : goal;
+      targets =
+          SwerveDriveKinematics.desaturateWheelVelocities(
+              k.toWheelVelocities(limited.discretize(dt)), config.speed());
+      for (int i = 0; i < 4; i++) {
+        var angle = inputs.measured[i].angle;
+        var original = targets[i];
+        targets[i] = original.optimize(angle).cosineScale(angle);
+        volts[i] = ff[i] * original.angle.minus(angle).getCos();
+      }
+      io.write(targets, volts);
+    }
+    Logger.recordOutput("Drive/FeedforwardVolts", volts);
+    Logger.recordOutput("Drive/Targets", targets);
+    Logger.recordOutput("Drive/Limited", limited);
+  }
+
+  public void close() {
+    io.close();
+  }
+}

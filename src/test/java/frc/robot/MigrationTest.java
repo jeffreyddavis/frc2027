@@ -1,0 +1,363 @@
+package frc.robot;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.pathplanner.lib.command3.AutoBuilder;
+import com.pathplanner.lib.path2.*;
+import java.nio.file.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.wpilib.hardware.hal.HAL;
+import org.wpilib.math.geometry.*;
+import org.wpilib.math.kinematics.*;
+
+class MigrationTest {
+  @BeforeAll
+  static void init() {
+    assertTrue(HAL.initialize());
+  }
+
+  static final class Fake implements DriveIO {
+    double distance, yaw;
+    int mask = 31, writes;
+    SwerveModuleVelocity[] output;
+    SwerveModulePosition[] custom;
+
+    public void read(DriveInputs in, double now) {
+      var p = new SwerveModulePosition[4];
+      Arrays.fill(p, new SwerveModulePosition(distance, Rotation2d.ZERO));
+      in.samples(List.of(new Sample(now, new Rotation2d(yaw), custom == null ? p : custom, mask)));
+      in.healthy = false;
+      in.fault = "transient";
+      in.faults = new String[] {"drive 1 StatorCurrLimit"};
+    }
+
+    public void write(SwerveModuleVelocity[] v) {
+      writes++;
+      output = v;
+    }
+  }
+
+  @Test
+  void gyroDropoutIntegratesTwistAndRecoveryIsContinuous() throws Exception {
+    var c = RobotTest.sim();
+    var io = new Fake();
+    try (var d = new Drive(c, io)) {
+      d.read(1);
+      io.mask = 15;
+      io.yaw = 2;
+      var wheels = c.kinematics().toWheelVelocities(new ChassisVelocities(0, 0, .2));
+      io.custom =
+          Arrays.stream(wheels)
+              .map(w -> new SwerveModulePosition(w.velocity, w.angle))
+              .toArray(SwerveModulePosition[]::new);
+      d.read(1.02);
+      assertEquals(.2, d.heading().getRadians(), 1e-8);
+      io.mask = 31;
+      d.read(1.04);
+      assertEquals(.2, d.heading().getRadians(), 1e-8);
+      io.yaw += .1;
+      d.read(1.06);
+      assertEquals(.3, d.heading().getRadians(), 1e-8);
+    }
+  }
+
+  @Test
+  void missingWheelHeldAndRemainingModulesStillCommanded() throws Exception {
+    var io = new Fake();
+    try (var d = new Drive(RobotTest.sim(), io)) {
+      d.read(1);
+      io.distance = 1;
+      io.mask = 30;
+      d.read(1.02);
+      assertEquals(.75, d.pose().getX(), 1e-8);
+      d.robotRelative(new ChassisVelocities(1, 0, 0));
+      d.commit(true, .02);
+      assertEquals(1, io.writes);
+      assertEquals(4, io.output.length);
+      io.mask = 31;
+      d.read(1.04);
+      assertEquals(.75, d.pose().getX(), 1e-8);
+      io.distance = 2;
+      d.read(1.06);
+      assertEquals(1.75, d.pose().getX(), 1e-8);
+      d.robotRelative(new ChassisVelocities(Double.NaN, 0, 0));
+      d.commit(true, .02);
+      assertEquals(1, io.writes);
+    }
+  }
+
+  static Vision.Measurement fix(double t, double x) {
+    return new Vision.Measurement(t, new Pose2d(x, 0, Rotation2d.ZERO), .1, .1);
+  }
+
+  @Test
+  void disabledSeedsDespiteFiveMetreErrorAndFaults() throws Exception {
+    try (var d = new Drive(RobotTest.sim(), new Fake())) {
+      d.read(1);
+      assertEquals("vision seed", d.addVision(fix(1, 5), true, true, true));
+      assertEquals(5, d.pose().getX());
+      assertEquals(PoseSeeder.State.VISION, d.seed.state);
+      d.seed.autoStart(d, new Pose2d());
+      assertEquals(5, d.pose().getX());
+    }
+  }
+
+  @Test
+  void enabledRejectsIsolatedOutlierAndReseedsOnlyOnAgreement() throws Exception {
+    try (var d = new Drive(RobotTest.sim(), new Fake())) {
+      d.read(1);
+      assertEquals("innovation", d.addVision(fix(1, 9)));
+      for (int i = 1; i <= 5; i++) {
+        double time = 1 + i * .02;
+        d.read(time);
+        assertEquals(i == 5 ? "vision re-seed" : "innovation", d.addVision(fix(time, 5)));
+      }
+      assertEquals(5, d.pose().getX());
+      assertEquals(PoseSeeder.State.VISION, d.seed.state);
+    }
+  }
+
+  @Test
+  void fallbackAndManualHaveDistinctPrecedence() throws Exception {
+    try (var d = new Drive(RobotTest.sim(), new Fake())) {
+      d.read(1);
+      var start = new Pose2d(2, 3, Rotation2d.PI);
+      d.seed.autoStart(d, start);
+      assertEquals(start, d.pose());
+      assertEquals(PoseSeeder.State.AUTO_FALLBACK, d.seed.state);
+      d.resetHeading(Rotation2d.ZERO);
+      d.seed.autoStart(d, start);
+      assertEquals(PoseSeeder.State.MANUAL, d.seed.state);
+      assertEquals(0, d.heading().getRadians(), 1e-9);
+    }
+  }
+
+  @Test
+  void secondaryCannotSeedAndHasNoHeadingWeight() {
+    var m =
+        Vision.decode(10_000_000_000L, RobotTest.packet(), 10, 300, .02, .06, true).orElseThrow();
+    assertEquals(Double.POSITIVE_INFINITY, m.theta());
+    assertEquals(1200, m.xy(), 1e-8);
+  }
+
+  @Test
+  void twoWeakCamerasCanAgreeAndSwitchModes() throws Exception {
+    var c =
+        RobotConfig.parse(
+            RobotConfig.SIM.replace(
+                "cameras=",
+                "cameras=one,two\n"
+                    + "camera.one=1,device\n"
+                    + "camera.two=1,device\n"
+                    + "mt2.one=true\n"
+                    + "switchModes.one=true"),
+            null);
+    var nt = org.wpilib.networktables.NetworkTableInstance.getDefault();
+    var one = nt.getTable("one");
+    try (var d = new Drive(c, new Fake());
+        var vision = new Vision(c, false);
+        var a = one.getDoubleArrayTopic("botpose_wpiblue").publish();
+        var b = nt.getTable("two").getDoubleArrayTopic("botpose_wpiblue").publish();
+        var orb = one.getDoubleArrayTopic("botpose_orb_wpiblue").publish();
+        var pipeline = one.getDoubleTopic("pipeline").subscribe(-1);
+        var imu = one.getDoubleTopic("imumode_set").subscribe(-1);
+        var yaw = one.getDoubleArrayTopic("robot_orientation_set").subscribe(new double[0]);
+        var calibration =
+            nt.getTable("SmartDashboard").getBooleanTopic("Calibrate Limelights").publish()) {
+      d.read(9.5);
+      d.read(10);
+      var packet = RobotTest.packet();
+      packet[0] = 5;
+      packet[9] = 2.5;
+      orb.set(packet, 9990000000L);
+      a.set(packet, 10000000000L);
+      vision.update(d, 10, true);
+      assertEquals(1, pipeline.get());
+      assertEquals(PoseSeeder.State.UNSEEDED, d.seed.state);
+      calibration.set(true);
+      b.set(packet, 10010000000L);
+      d.read(10.02);
+      vision.update(d, 10.02, true);
+      assertEquals(0, pipeline.get());
+      assertEquals(1, imu.get());
+      assertEquals(PoseSeeder.State.VISION, d.seed.state);
+      vision.update(d, 10.03, false);
+      assertEquals(0, imu.get());
+      assertEquals(d.heading().getDegrees(), yaw.get()[0], 1e-8);
+    }
+  }
+
+  @Test
+  void questMountRoundTrip() throws Exception {
+    var c = RobotConfig.parse(RobotConfig.SIM + "\nquest=on", null);
+    var p = new Pose2d(1, 5, Rotation2d.CCW_90DEG);
+    assertEquals(p, QuestSource.toRobot(QuestSource.toQuest(p, c.questMount()), c.questMount()));
+    assertEquals(.1651, c.questMount().getZ(), 1e-8);
+  }
+
+  @Test
+  void briefWheelGapBridgesButSustainedLossRebases() throws Exception {
+    var io = new Fake();
+    try (var d = new Drive(RobotTest.sim(), io)) {
+      d.read(1);
+      io.mask = 30;
+      d.read(1.02);
+      io.mask = 31;
+      io.distance = .04;
+      d.read(1.04);
+      assertEquals(.04, d.pose().getX(), 1e-9);
+      io.mask = 30;
+      d.read(1.06);
+      d.read(1.6);
+      io.mask = 31;
+      io.distance = .08;
+      d.read(1.62);
+      assertEquals(.07, d.pose().getX(), 1e-9);
+    }
+  }
+
+  @Test
+  void repeatedTimestampAndRelativeSourcesCannotReseed() throws Exception {
+    try (var d = new Drive(RobotTest.sim(), new Fake())) {
+      d.read(1);
+      for (int i = 0; i < 6; i++) assertEquals("innovation", d.addVision(fix(1, 5)));
+      for (int i = 1; i <= 6; i++) {
+        double time = 1 + i * .02;
+        d.read(time);
+        assertEquals("innovation", d.addVision(fix(time, 5), false, true, false));
+      }
+      assertEquals(PoseSeeder.State.UNSEEDED, d.seed.state);
+    }
+  }
+
+  @Test
+  void questClientLoadsAndPublishesOnDesktop() {
+    var client = new gg.questnav.questnav.QuestNav();
+    client.setPose(new Pose3d());
+    client.commandPeriodic();
+    assertNotNull(client.getAllUnreadPoseFrames());
+  }
+
+  @Test
+  void lateHardwareAndTransientReadRecoverWithoutRestart() throws Exception {
+    var calls = new java.util.concurrent.atomic.AtomicInteger();
+
+    try (var drive =
+        new RecoveringDrive(
+            () -> {
+              if (calls.incrementAndGet() == 1)
+                throw new IllegalStateException("simulated late bus");
+              return new DriveIO() {
+                boolean first = true;
+
+                public void read(DriveInputs in, double now) {
+                  if (first) {
+                    first = false;
+                    throw new IllegalStateException("simulated read");
+                  }
+                  in.fault = "";
+                  in.healthy = true;
+                }
+              };
+            })) {
+      var in = new DriveIO.DriveInputs();
+      long deadline = System.nanoTime() + 5_000_000_000L;
+      do {
+        drive.read(in, 1);
+        if (in.fault.contains("simulated read")) break;
+        Thread.sleep(10);
+      } while (System.nanoTime() < deadline);
+      assertTrue(in.fault.contains("simulated read"));
+      assertFalse(in.healthy);
+      drive.read(in, 2);
+      assertTrue(in.healthy);
+      assertEquals(2, calls.get());
+    }
+  }
+
+  @Test
+  void configRetryDoesNotRepeatSuccess() {
+    try (var retry = new Retry()) {
+      int[] calls = {0, 0};
+      retry.add("a", () -> ++calls[0] > 0);
+      retry.add("b", () -> ++calls[1] > 1);
+      retry.attempt();
+      assertEquals("b", retry.remaining());
+      retry.attempt();
+      assertEquals("", retry.remaining());
+      assertArrayEquals(new int[] {1, 2}, calls);
+    }
+  }
+
+  @Test
+  void driverSlewIsOptionalFieldRelativeAndPathsBypassIt() throws Exception {
+    var goal = new ChassisVelocities(2, 0, 0);
+    assertEquals(2, Drive.limit(RobotTest.sim(), new ChassisVelocities(), goal, .02).vx);
+    var c = RobotConfig.parse(RobotConfig.SIM + "\nacceleration=1", null);
+    var io = new Fake();
+    try (var d = new Drive(c, io)) {
+      d.read(1);
+      d.fieldRelative(goal);
+      d.commit(true, .02);
+      assertEquals(.02, io.output[0].velocity, 1e-9);
+      d.stop();
+      d.resetHeading(Rotation2d.PI);
+      d.fieldRelative(goal);
+      d.commit(true, .02);
+      assertEquals(-.04, io.output[0].velocity, 1e-9);
+      d.path(goal, new double[4]);
+      d.commit(true, .02);
+      assertEquals(2, io.output[0].velocity, 1e-9);
+      d.commit(false, .02);
+      d.fieldRelative(goal);
+      d.commit(true, .02);
+      assertEquals(-.02, io.output[0].velocity, 1e-9);
+    }
+  }
+
+  @Test
+  void allDeployedFilesLoadWithPinnedLibrary() throws Exception {
+    AutoBuilder.resetForTesting();
+    try (var d = new Drive(RobotTest.sim(), new Fake())) {
+      Paths.configure(d, () -> false);
+      var root = Paths.root();
+      assertTrue(Files.isRegularFile(root.resolve("settings.json")));
+      var gui = com.pathplanner.lib.config.RobotConfig.fromGUISettings();
+      assertEquals(74.088, gui.massKG, 1e-9);
+      try (var files = Files.walk(root)) {
+        for (var file : files.filter(Files::isRegularFile).toList()) {
+          String name = file.getFileName().toString();
+          if (name.endsWith(".path"))
+            assertNotNull(
+                PathGraph.fromPathFile(
+                        root.resolve("paths")
+                            .relativize(file)
+                            .toString()
+                            .replace('\\', '/')
+                            .replaceFirst("\\.path$", ""))
+                    .getStartNode());
+          if (name.endsWith(".auto"))
+            assertNotNull(
+                Paths.load(
+                        root.resolve("autos")
+                            .relativize(file)
+                            .toString()
+                            .replace('\\', '/')
+                            .replaceFirst("\\.auto$", ""))
+                    .command());
+        }
+      }
+      var auto = Paths.load("Test - Forward 0.5m");
+      assertEquals(2, auto.start(false).getX(), 1e-8);
+      assertEquals(14.54, auto.start(true).getX(), 1e-8);
+      assertEquals(Math.PI, Math.abs(auto.start(true).getRotation().getRadians()), 1e-8);
+      assertTrue(auto.command().requires(d));
+      var original = d.pose();
+      AutoBuilder.resetOdom(auto.start(true)).run(null);
+      assertEquals(original, d.pose());
+    } finally {
+      AutoBuilder.resetForTesting();
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "version": "2027.1",
+  "nodes": [
+    {
+      "id": "0",
+      "editorPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "waypoint": {
+        "type": "pose",
+        "events": [],
+        "position": {
+          "x": 6.27,
+          "y": 2.035
+        },
+        "rotation": {
+          "value": 3.141592653589793
+        },
+        "useDefaultConstraints": false,
+        "maxVelocity": 0.5,
+        "maxAngularVelocity": 180,
+        "maxAngularAcceleration": 360
+      },
+      "endTolerance": {
+        "distanceMeters": 0.02,
+        "angleDegrees": 3
+      }
+    },
+    {
+      "id": "1",
+      "editorPosition": {
+        "x": 320,
+        "y": 0
+      },
+      "waypoint": {
+        "type": "pose",
+        "events": [],
+        "position": {
+          "x": 5.77,
+          "y": 2.035
+        },
+        "rotation": {
+          "value": 3.141592653589793
+        },
+        "useDefaultConstraints": false,
+        "maxVelocity": 0.5,
+        "maxAngularVelocity": 180,
+        "maxAngularAcceleration": 360
+      },
+      "endTolerance": {
+        "distanceMeters": 0.02,
+        "angleDegrees": 3
+      }
+    }
+  ],
+  "branches": [
+    {
+      "id": "forward",
+      "sourceId": "0",
+      "targetId": "1",
+      "transition": {
+        "type": "distance",
+        "distanceMeters": 0.1
+      },
+      "events": []
+    }
+  ],
+  "folder": null
+}
