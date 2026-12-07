@@ -1,135 +1,217 @@
-# Systemcore installation and migration checklist
+# Commissioning checklist
 
-Use the [build and deployment guide](README.md) with this checklist. Record the physical port, firmware, controller identity, module alignment and first good log for each robot. Neither chassis has been run with this software.
+"Commissioning" means checking, one piece at a time, that a robot and this program work together **before** anyone drives it for real. Neither robot has run this program yet, so every box below needs a tick on each robot.
 
-## Before installing either controller
+How to use this page:
 
-- Back up SPARK, CANcoder, Talon, Pigeon and camera settings before changing firmware. Photograph wiring and label module corners. Preserve both original robot projects for rollback on their original controllers.
-- Check the [WPILib compatibility table](https://github.com/wpilibsuite/SystemcoreTesting), [Phoenix firmware and CANivore packages](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md), [REV notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/REV.md) and [logging notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/AdvantageKit.md). The tested software targets the alpha/beta 14+ image family. Confirm the delivered board revision supports the chosen image. Use compatible 2027 Driver Station software, team 7768 and Phoenix 26.70.X device firmware. Confirm SPARK firmware in REV's tools. Both robots use CTRE sensors.
-- Keep all drive motors, steering motors, four absolute encoders and the Pigeon together on one drive network. Check power, termination at both ends, cable continuity, unique IDs and the configured bus mode. Reserve another native CAN network for mechanisms. Label it consistently on both robots.
-- Select the actual Systemcore port using WPILib `CAN_S0` through `CAN_S4` after checking the board and port configuration. The code passes the `CANPort` enum directly to REV and Phoenix. These are possible API selections. Availability and pin configuration must be verified on the installed controller. Motioncore D ports are outside these profiles. No roboRIO aliases, wildcard CANivore selection or automatic fallback are used.
-- For COMPETITION with CANivore, install the USB package for the exact image and verify `Steve` in Phoenix Tuner X Preview. Use `driveBus=CANivore:Steve`. To move to native CAN, rewire the entire drive network and set its confirmed S port. Check bus utilization and licensing again.
-- With mechanisms absent leave `motor=OFF` and `mechanismBus=NONE`. When installed use a separate S port. The same numeric IDs may be reused on physically distinct networks. Maintain one mechanism ID list and check for collisions as new devices are added.
-- Confirm each controller's machine ID is stable and unique. Provision its local file as described in the README. Enable a reduced `speedFraction` for checkout. Keep cameras empty and `testAuto=false`. Deploy to one connected target at a time. Confirm the printed identity, port, optional devices and USB log creation while disabled. Stop on startup errors, unexpected IDs or stale measurements.
+* This page lists **what** to check. The [developer guide](docs/DEVELOPER.md) shows **how**, step by step. Each section below says which part of the guide to follow.
+* Print it or copy it, and tick the boxes for one robot at a time. Write down anything that doesn't match.
+* If a check fails, **stop** and fix it before moving on. Don't skip ahead to driving.
+* Keep a notebook (or a shared doc) for each robot with: firmware versions, the controller ID, which CAN port the drive uses, the wheel offsets, and the name of the first good log file. Don't put controller IDs or logs in the public GitHub repo.
 
-## Wiring and calibration from the reference projects
+## Safety rules
 
-IDs are drive / steer / absolute encoder. Signs refer to drive inversion. Read offsets in rotations.
+* One person stands at the Driver Station ready to disable (Enter or spacebar) the whole time.
+* The first enable on any robot is **on blocks**, with all four wheels off the ground.
+* Start at reduced speed (`speedFraction=0.2` in the profile).
+* Pick the **00 Hold** auto whenever you aren't testing an auto.
+* A warning in the Driver Station does **not** always stop the robot. If something looks wrong, disable it yourself.
 
-| Corner | TEST | COMPETITION | Competition magnet offset |
+## Wiring reference
+
+Both robots keep all drive motors, steering motors, the four CANcoders and the Pigeon on **one** CAN bus. Mechanisms go on a different bus.
+
+IDs are listed as drive motor / steering motor / CANcoder. "+" or "−" is whether that corner's drive motor is inverted. Competition offsets are in rotations.
+
+| Corner | TEST | COMPETITION | COMPETITION wheel offset |
 |---|---|---|---|
 | Front left | 2 / 3 / 4, + | 1 / **30** / 3, + | 0.01611328125 |
 | Front right | 5 / 6 / 7, − | 4 / 5 / 6, − | 0.454345703125 |
 | Back left | 11 / 12 / 10, + | 7 / 8 / 9, + | 0.2158203125 |
 | Back right | 8 / 9 / 13, − | 10 / 11 / 12, − | 0.194580078125 |
-| Pigeon 2 | 14 | 13 | Verify positive counterclockwise yaw |
+| Pigeon 2 | 14 | 13 | Turning counterclockwise must count up |
 
-### TEST · REV
+Note the COMPETITION front left steering motor is **30**, not 2.
 
-Source revision `frc2026-testbot` at `0d26a33`, especially `Constants`, `Drivetrain`, `SwerveModule` and `RobotContainer`. Both old projects used Java 17, GradleRIO 2026.2.1, roboRIO deployment and Commands v2. TEST used a custom periodic pose estimator and a no-motion autonomous placeholder.
+## 1. Before touching either robot
 
-- Check all eight brushless SPARK MAX devices and their saved settings. The original steering controller configuration and CANcoder offsets were on the devices. No measured numeric TEST offsets were in Java. Restore those calibrations if firmware updates reset them. Check steering direction, drive encoder units of motor rotations and RPM, and magnet alignment before enabling.
-- Verify module centres at ±0.432 m in each axis, 6.75 drive reduction and 0.3191858136 m wheel circumference. Forward rolling should produce positive distance **and velocity** at all four corners. The migrated velocity calculation corrects the old missing right-side sign.
-- Verify drive brake mode, zero controller ramp, signed `12 × wheel m/s ÷ 5.2` voltage scaling, continuous negative steering PID output with gains 1/0/0, optimization and cosine compensation. The original drive loop used voltage scaling. The steering PID still runs in the robot loop.
-- Check the 4.4196 m/s and π rad/s normal ceilings. The checkout had an unused fast-spin helper and commented limiter code. No active asymmetric acceleration tuning was present. Review optional slew settings with drivers. Verify native WPILib CAN counters and the REV current readings against the vendor tool.
+Guide: [developer guide Part 1](docs/DEVELOPER.md) (laptop setup).
 
-### COMPETITION · Phoenix
+- [ ] `.\validate.ps1` passes on your laptop.
+- [ ] Settings are backed up from every SPARK MAX (REV Hardware Client), Talon, CANcoder and Pigeon (Phoenix Tuner X), and every camera.
+- [ ] Wiring is photographed and each module corner is labeled FL, FR, BL, BR.
+- [ ] Our 2026 robot programs are kept, so we can go back if needed.
+- [ ] The controller image, WPILib, Driver Station, Phoenix firmware (26.70.x) and SPARK firmware match the [Systemcore compatibility table](https://github.com/wpilibsuite/SystemcoreTesting). Also read the [CTRE](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md), [REV](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/REV.md) and [AdvantageKit](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/AdvantageKit.md) notes there. The Driver Station is set to team 7768.
+- [ ] The drive CAN bus has power, termination at both ends, good cables, and no duplicate IDs.
+- [ ] You know which Systemcore CAN port (CAN_S0 to CAN_S4) the drive bus plugs into. Check the board. Don't guess.
 
-Source revision `frc2026` at `1ab551d`, especially `generated/TunerConstants`, `ModuleIOTalonFX`, `PhoenixOdometryThread`, `Drive`, `DriveCommands` and the vision classes.
+## 2. Profile and first boot (each robot)
 
-- The original real container constructed AdvantageKit Talon modules and Pigeon IO from Tuner constants. The generated native drivetrain subclass was unused. The port keeps that active architecture, Phoenix on-device `VelocityVoltage` and `PositionVoltage`, continuous steering wrap and one WPILib estimator. Running a second native drivetrain would compete for the same devices.
-- Check ±13.75 in module coordinates, 2 in wheel radius, 5.357142857142857 drive reduction, 18.75 steering reduction, inverted steering and counterclockwise-positive CANcoders. Verify each offset above with wheels straight. This adapter writes CANcoder configuration. The generated 3.125 coupling ratio remains recorded. The original active module code applied no separate coupling correction.
-- Compare drive P 0.3 and V 0.124, steering P 20, D 0.5, S 0.1 and V 2.33, brake mode, 70 A drive supply and 120 A drive stator settings. The generated template also declares a 60 A steering limit. The original active adapter built a fresh steering configuration and did not apply that template limit. **This port now applies the 60 A steer stator limit from TunerConstants.** Read it back on each device and check steering response under load.
-- Confirm FusedCANcoder licensing and status on all modules. Resolve unsupported feature faults before enabling. Verify Pigeon mounting and calibration. Check the 5.76 m/s ceiling and geometry-derived angular ceiling.
-- Inspect `Drive/Times`, `Dropped`, `Fault`, measured states and CAN diagnostics. Expect a requested 250 Hz blocking sample rate on FD CANivore and 100 Hz polling on native or non-FD buses. Actual rates depend on bus load, firmware and synchronization. Each queued sample contains all four positions and gyro yaw, with mean signal latency removed from monotonic time. The 64-sample queue counts overflow and empty samples. Check per-signal validity, queue losses and yaw fallback. Measure loaded bus timing on the actual network.
+Guide: developer guide Part 4.2 (TEST) or Part 5.1 (COMPETITION).
 
-## Deployment and diagnostic checks
+- [ ] `/etc/machine-id` reads the same value after a reboot, and it is different on the two robots.
+- [ ] The profile has this robot's ID, the right `robot=` name and the right `driveBus=`.
+- [ ] COMPETITION only: the CANivore package matching the image is installed, and Tuner X shows the bus named exactly **Steve**.
+- [ ] `speedFraction=0.2`, `cameras=` empty, `quest=off`, `motor=OFF`, `testAuto=false`.
+- [ ] After deploying, the Driver Station console shows `Team 7768` and the right robot and bus, with no `Startup inhibited` message.
+- [ ] A log file appears on the robot's USB stick.
+- [ ] `Drive/Incomplete` in AdvantageScope is empty, and there are no drive warnings.
 
-* Run `.\gradlew.bat listDeployFiles` and `.\gradlew.bat deploy --dry-run`. Use `-Ppathplanner=false` on build and deploy for standalone operation. Expect the planner-off alert and verify Drive, Hold and the optional built-in checkout. A dry run cannot verify the remote filesystem.
-* **On the first real deployment, inspect `/home/systemcore/deploy/pathplanner` on the robot.** Compare autos, paths and settings against the printed destinations. All of `src/main/deploy` is sent. Back up controller edits. The planner artifact deletes retired files under this subtree. Verify removal on hardware. The deploy task leaves unrelated files in place. Keep the identity file outside this tree.
-* Compare `Drive/PhoenixFaultWords` with Tuner on the installed firmware before relying on decoded names. The bit assignments are provisional. COMPETITION logs Pigeon first, then drive, steer and encoder for each corner. TEST logs Pigeon then four encoders. Check hardware and sensor alerts after 0.5 s. Inspect `Drive/Faults` and rising-event counts under `Drive/FaultCounts` for current limits, undervoltage and brownout even when the DS is quiet. Check the example motor's telemetry and hardware faults if installed.
-* Confirm Pigeon and Talon optimization follows configuration retries. Recheck odometry and diagnostic rates after configuration changes. On TEST, check that loss of bus traffic appears in `Drive/Incomplete` and clears after recovery.
-* Secure TEST with wheels clear. Verify that an invalid absolute encoder stops both motors at that corner after 0.5 s and leaves other corners commanded. Verify 0.5 s of continuous valid feedback before resumption. Check `Drive/StoppedModules`. Steering zeros immediately on invalid angle. CTRE closes steering locally and has no equivalent software cutoff.
+## 3. Sensors and wheels (on blocks, disabled)
 
-## First motion and acceptance on each robot
+Guide: developer guide Parts 4.3 and 4.4 (TEST) or Part 5.2 (COMPETITION).
 
-1. Select **00 Hold**. Secure the chassis with wheels clear, a clear perimeter and a person at disable. Confirm the controller profile, logger, neutral stick and expected sensors. Rotate wheels by hand. Fix identity, syntax and file errors and restart. They inhibit startup. A hardware alert alone permits motion.
-2. While disabled, test delayed bus availability and one missing device under controlled bench conditions. Check `Drive/Incomplete` names, retry and recovery without a program restart. Configuration can finish while enabled. Resolve incomplete configuration, licensing, brownout, current and communication warnings before driving. Review individual named alerts and CAN counters. On TEST verify immediate zero steering on invalid angle, followed by the debounced drive stop. Do not rely on a fault to stop motion.
-3. Verify corner order, steering convergence, small forward, lateral and positive yaw requests, immediate disable and joystick loss. Center the stick before reconnecting. Verify the Pigeon loss alert and wheel-based yaw, then continuity on reconnect. Check a measured metre of straight travel with one missing wheel signal under controlled conditions. The estimator infers the missing delta from responding wheels and rebases on reconnection. Expect degraded accuracy. Loss alerts wait 0.5 s. Raw invalid data is excluded immediately.
-4. On the floor, start at reduced `speedFraction`. Compare requested, limited and measured motion and stopping distance. Driver slew defaults off on both robots. Optional `acceleration`, `braking` and `angularAcceleration` act in the field frame. Disable, stop and loss of driver requests clear slew history. Check the transition back from paths. Paths bypass slew and can demand more speed than the reduced wheel ceiling allows. Set low path speeds directly. Check field axes and disabled button 8 on each alliance. A tap changes heading only on release. A two-second hold requests full placement. Verify that a later trusted fix can seed and that fallback still works without one.
-5. After drive checkout, set `testAuto=true`, restart and try **Checkout 0.5 m (relative)** on a clear floor. Verify travel along the current heading and stop. Select Hold afterward. Turning the option off hides only the relative checkout. File autos remain selectable in the planner build.
-6. Add one fixed Limelight at a time. The 2026 TEST container ran left and right vision (300, linear 0.02, angular 0.06) and QuestNav. COMPETITION defined factor 60 and 0.02/0.04 but did not construct shared Vision in its active container. Measure mounts, check tag layout and blue origin, then compare raw fiducials, timestamp, latency, noise and rejected frames. Leave moving mounts out. Confirm on each Limelight which pipelines are AprilTag pipelines. Leave switching off until the configured calibration pipeline and both configured mode pipelines produce usable tag poses. A connected camera without a valid disabled pose for 10 seconds raises an alert. Use `/Tunables/Vision/CalibrateLimelights`. Exercise calibration (calibrationPipeline.NAME defaults to 0, IMU 1), clear the dashboard toggle, then check `enabledPipeline.NAME` (default 0), IMU 0 and continuous orientation publishing for optional MegaTag2. Check translation-only fusion.
-7. If using `quest=on`, verify the installed headset app against the pinned library and measure the mount. Compare `Pose/ResetCount` and `Quest/AlignedReset` after seeding, repeated button presses and enabled recovery. Check that delayed Limelight frames still fuse after newer Quest frames. Check enabled tracking, timestamp alignment, axis signs and recovery from tracking loss before trusting the 0.02/0.02/0.035 weighting. Disconnect during a stationary test and verify wheel and camera estimates continue. The desktop client test does not check a headset.
-8. For each match, select alliance and auto while disabled. Inspect `Pose/SeedState`, `LastFixAge`, `CameraCount`, `ErrorToAutoStart` and heading. Verify a trusted absolute fix can seed from a large initial error. Compare against tape marks. Correct bad placement before enabling. Check `Pose/FreshVision` for this disabled period. A prior VISION label alone cannot prevent fallback. Move the disabled robot and check correction after five agreeing trusted frames. Hold and relative checkout have no placement target.
-9. Test **Test - Forward 0.5m** on a clear measured reference. First restart with cameras off and place exactly at the specified start. Verify AUTO_FALLBACK, alliance flip and stop. Repeat with vision on and verify VISION survives enable and placement error is logged. Repeat the same file twice without restarting. Then hide tags for one disabled period and verify fallback. Review target, measured motion and `pathFeedforwardScale` (TEST 0.5, COMPETITION 1 by default). Check an isolated enabled outlier is rejected and investigate every re-seed. Teleop without a seed retains odometry. The notice is informational without cameras.
-10. Verify placement protection in simulation first. Defaults warn beyond 0.5 m or 15°. With a fresh misplaced pose, `autoStartMode=hold` must stay stationary. Default `run` limits corrections to 1 m/s and 90°/s until near the segment. Inspect `Pose/AutoHeld`, `StartOutsideTolerance` and `CorrectionLimited`. Without vision the robot assumes physical placement, so check it manually even in hold mode. PathPlanner must never reset odometry. Review moving re-seeds against the capture-time offset.
-11. Save and replay a real log from each robot. Compare faults, pose, transitions and actual versus requested velocities in AdvantageScope. Archive the validated profile, firmware versions, matching deploy files and calibration. Repeat after transfers.
+- [ ] Rolling each wheel forward by hand makes its distance go **up**, on all four corners.
+- [ ] Turning the robot counterclockwise (seen from above) makes the heading go **up**.
+- [ ] With all wheels pointed straight ahead, each module angle reads about 0°.
+- [ ] TEST: if an angle was wrong, it was fixed with the CANcoder's magnet offset in Tuner X. TEST has no wheel offsets in Java.
+- [ ] COMPETITION: the offsets in [TunerConstants](src/main/java/frc/robot/TunerConstants.java) match the table above, or were re-measured and committed.
+- [ ] COMPETITION: Tuner X shows every steering motor with a FusedCANcoder license and a 60 A stator current limit after the program starts.
+- [ ] Firmware and IDs in Tuner X (and the REV Hardware Client on TEST) match the wiring table.
 
-## Making a new auto
+## 4. First enable (on blocks)
 
-Install [PathPlanner v2027.0.0-alpha-7-dev-12](https://github.com/JosephTLockwood/pathplanner/releases/tag/v2027.0.0-alpha-7-dev-12) for the pinned Commands v3 -2 library. Open the project root, verify the drawing dimensions and field symmetry, draw a slow blue path, set its auto start and leave Reset Odometry off. Save the 2027.1 files. Follow the [authoring and simulation steps](README.md#making-a-new-auto) before deployment. Check both alliances in simulation and test with the actual chassis. GUI graph tracking uses the team adapter with translation and yaw P = 5. Compare the moving target and actual pose. The editor preview can differ. Measure TEST planning parameters and both bumper envelopes. The reference field is provisional. Check the controller for obsolete files after deploying. Verify the intended OpMode appears while disabled.
+Guide: developer guide Part 4.5.
 
-Compare each Phoenix fault with Tuner X on the bench. The pinned source exposes
-named signals but no verified aggregate bit map. Raw words and TentativeBits
-are diagnostic only. Alerts use device-specific named signals. Check diagnostic
-traffic and immediate zero REV steering on stale absolute angle, then the
-0.5 s stop and recovery debounce. Verify Quest epoch acknowledgement after
-each push. Without it, translation agreement within 0.10 m or questResetWait
-(default 0.25 s of capture time) releases the guard. Test with the app version in use.
+- [ ] A tiny push forward: all four wheels point the same way and spin forward.
+- [ ] A tiny push left: all wheels turn sideways and spin the same way.
+- [ ] A tiny counterclockwise twist: the wheels make a circle and the robot would turn counterclockwise.
+- [ ] Disabling stops everything at once.
+- [ ] Unplugging the joystick stops the wheels.
+- [ ] Unplugging the Pigeon shows the "Disconnected gyro" warning, and the robot keeps a heading from the wheels. Plugging it back in clears the warning.
+- [ ] With one device unplugged before power-up, `Drive/Incomplete` names it. Plugging it back in clears it without restarting the program.
+- [ ] TEST only: unplugging one CANcoder turns that wheel's steering off at once and stops that corner after half a second ("REV module stopped"). The other corners keep working. It recovers half a second after plugging back in.
 
-## Move cameras and Quest between robots
+## 5. Driving on the floor
 
-Disable both robots. Back up their private properties separately. Preserve each
-controller identity, buses and drive calibration. Remove names and all associated
-camera options from the donor, set cameras empty and quest off. On the receiver
-list the names and copy their tuned linear, angular, factor, MT2 and pipeline
-settings. Measure each robot-to-camera transform on the receiver, especially
-COMPETITION. Replace all six placeholders. A device mount stays on the camera
-and may be wrong after a move. Measure questMount separately and enable quest.
-Restart both. Check MountSource, heartbeat, tag agreement and Quest reset alignment
-against a known blue pose. TEST defense needs no auto or sensors. Leave speedFraction
-at one for normal driving.
+Guide: developer guide Part 4.6.
 
-While disabled, tap 8 to set alliance heading on release. Hold for two seconds
-to use the selected alliance start. Hold with 00 Hold leaves pose unchanged.
-Under /Tunables/Pose, pulse SetToAutoStart or write Manual [x m,y m,deg] in blue
-coordinates and pulse ApplyManual. Writing a configured name to Preset applies it
-immediately. Actions clear after polling and are ignored while enabled. MANUAL,
-including explicit boot startPose, lasts through this enable for fallback selection.
-Trusted vision can supersede it. A later auto without fresh placement uses its start.
+- [ ] At 20% speed: 1 m straight, 1 m sideways and one full turn each match `Drive/Pose` within a few centimetres.
+- [ ] Stopping distance from top (reduced) speed is short and repeatable.
+- [ ] The controls feel right from both the blue and the red driver station.
+- [ ] Speed was raised step by step, and each step stopped cleanly.
+- [ ] A saved log from this session replays on a laptop (see the [README](README.md)).
+
+## 6. Test drive (relative checkout)
+
+- [ ] With `testAuto=true`, **Checkout 0.5 m (relative)** drives half a metre straight ahead and stops, on a clear floor.
+- [ ] Set `testAuto=false` again afterward.
+
+## 7. Cameras (one at a time)
+
+Guide: [developer guide Part 6](docs/DEVELOPER.md).
+
+- [ ] The camera has a unique name and the right AprilTag field map uploaded **to the camera**.
+- [ ] The AprilTag pipeline number is written down.
+- [ ] The mount numbers are measured, entered, and the camera shows in the right place in the Limelight web page's 3D view.
+- [ ] Disabled on a known spot: POSE says VISION, `MountSource` says `config`, and `Drive/Pose` is within a few centimetres of the real spot.
+- [ ] After a quarter turn in place, the position still matches.
+- [ ] After 60 seconds sitting still, `Pose/RefineResets` is 0 or 1.
+- [ ] Covering the camera for 10 seconds while disabled shows "connected but no valid disabled pose". Unplugging it shows "missing heartbeat" after 2 seconds.
+- [ ] If pipeline switching is used: all three pipeline numbers are checked on the camera before setting `switchModes=true`, and calibration mode switches and switches back (Xbox RB or `/Tunables/Vision/CalibrateLimelights`).
+- [ ] The second camera passes the same checks, and the two cameras agree (no "Check calibration and mounts" warning).
+- [ ] The [practice tests](PRACTICE.md) are done.
+
+## 8. QuestNav
+
+Guide: [developer guide Part 7](docs/DEVELOPER.md).
+
+- [ ] The headset app matches the [pinned QuestNav version](third_party/questnav/README.md).
+- [ ] The mount is measured and entered, and `quest=on`.
+- [ ] Disabled: POSE shows `Quest yes`. `Quest/Push` updates about four times a second.
+- [ ] After every position reset, `Quest/AlignedReset` catches up with `Pose/ResetCount`.
+- [ ] A measured 1 m drive and a full turn track correctly.
+- [ ] Covering the headset shows the QuestNav warning, and the position stays sensible.
+
+## 9. Autos and pre-match routine
+
+Guides: [developer guide Part 9](docs/DEVELOPER.md) and the [field setup card](docs/FIELD_SETUP.md).
+
+- [ ] Picking, un-picking and re-picking an auto while disabled updates the Driver Station each time.
+- [ ] With no FMS, Drive, Test controls or nothing selected shows plain TELEOP. With FMS attached and no auto, it shows red NOT_READY. An incomplete drive always shows red.
+- [ ] MOVE and ERROR match a tape-measured offset on both alliances.
+- [ ] With no cameras, READY is yellow and the placement was checked by eye.
+- [ ] **Test - Forward 0.5m** with cameras off: placed exactly on its start, POSE becomes AUTO_FALLBACK, and the robot drives 0.5 m and stops. Repeat on red.
+- [ ] The same auto with cameras on: POSE stays VISION through enable.
+- [ ] Placed 1 m off the start: the robot slows its corrections (or stays still with `autoStartMode=hold`).
+- [ ] Nothing in the log says `Auto/Reset` was used. PathPlanner must never reset the position.
+- [ ] Elastic (optional): the team layout loads, the robot and start appear in the right places, and Start disappears when 00 Hold is picked.
+
+## 10. Final sign-off
+
+- [ ] A log from each robot replays on a laptop and matches.
+- [ ] The working profile, firmware versions, wheel offsets and deploy files are written down and backed up for each robot.
+- [ ] `speedFraction`, `testAuto` and `testController` are back to their match values.
 
 ## Controller checkout
 
-1. Plug the driving joystick into DS port 0. Stay disabled.
-2. Press only the physical button labeled **8**. Check the raw `Joystick/Buttons` mask in AdvantageScope. Expect **128** and then zero on release.
-3. If it reads **256**, verify the hardware label and DS mapping. Change the single conversion in `Controls.labelToBit` to match the observed numbering. Update the mask test and simulation input. Repeat the check before driving.
-4. Record the stick model, printed label, raw mask, result, `Joystick/Type` and `Joystick/Gamepad` in the commissioning log at the first DS session.
+Guide: [developer guide Part 3](docs/DEVELOPER.md). Do this the first time on each Driver Station laptop.
 
-Xbox buttons on port 1 use the pinned WPILib zero-based values directly.
+- [ ] Joystick in USB slot 0, Xbox controller in slot 1.
+- [ ] Holding only the button **printed 8** shows `Joystick/Buttons` = **128**, and **0** after letting go. If it shows **256**, stop: the conversion in `Controls.labelToBit` needs to change (tell a mentor).
+- [ ] The joystick model, `Joystick/Type` and `Joystick/Gamepad` are written down. With the default `driverStick=any`, an unexpected type only warns. Use `driverStick=strict` only after checking these values.
+- [ ] An Xbox controller in slot 0 is refused with a warning.
+- [ ] The Xbox controller in slot 1 shows as Xbox 360 or Xbox One.
+- [ ] In Utility mode with **Test controls**: A points the wheels straight and B points them sideways, without driving. Letting go stops. Pressing two buttons stops everything.
+- [ ] On a clear floor: X drives half a metre, Y also turns 90°, and LT + left stick drives slowly. Letting go stops each one.
+- [ ] Back + Start sets 0° (facing away from the **blue** wall) on either alliance. The joystick's button 8 sets "away from your own wall" instead.
+- [ ] A disabled tap of button 8 that turns the heading more than 10° clears the camera or manual position. Set it again afterward.
+- [ ] Teleop ignores the Xbox controller unless `testController=true`. Put it back to false afterward.
+- [ ] The Xbox controller is unplugged before going to a match.
 
-| Physical control | Raw input | Test |
+The Xbox buttons use WPILib's own numbering directly:
+
+| Button | Raw input | Test |
 |---|---|---|
-| A / B | Bits 0 / 1 | Point modules straight / sideways |
+| A / B | Bits 0 / 1 | Point wheels straight / sideways |
 | X / Y | Bits 2 / 3 | Relative checkout / checkout with alignment |
 | LB / RB | Bits 9 / 10 | Set remembered auto start / toggle calibration |
 | View + Menu (Back + Start) | Bits 4 and 6 together | Set blue zero for calibration |
-| Left trigger and left stick | Axis 4 above halfway, axes 0 and 1 | Hold for slow robot-relative translation |
+| Left trigger and left stick | Axis 4 above halfway, axes 0 and 1 | Slow robot-relative driving |
 
+## Move cameras and Quest between robots
 
-For the Xbox calibration check, face blue +X at a surveyed mark. View + Menu must read 0° on either alliance. Compare camera and Quest orientation there. The driver’s printed 8 resets to alliance forward instead. A large disabled tap clears current manual or vision placement. Verify the start again.
+Guide: [developer guide Part 8](docs/DEVELOPER.md). This is done by editing the two profiles. **No code changes.**
 
-Verify USB 0 exposes axes 0–2. The default `driverStick=any` warns and permits driving for an unexpected type or gamepad flag. Use `driverStick=strict` to require UNKNOWN and gamepad=false. Both policies reject recognized Xbox controllers. Verify USB 1 reports Xbox 360 or One. Check raw button numbers, wrong-port warnings and replay. On blocks select Utility / Test controls. Verify neutral arming, steering, cancellation, mode exit and calibration restore. Test travel only on a clear floor. Check teleop lockout, deliberate opt-in, speed cap and deadman release. Restore testController=false and unplug the pad before matches. Verify field lockout in simulation. See the [developer guide](docs/DEVELOPER.md).
+- [ ] Both robots are disabled and both profiles are backed up.
+- [ ] Each robot keeps its own controller ID, CAN bus and wheel calibration.
+- [ ] Donor robot: `cameras=` empty, `quest=off`, and every setting for the moved cameras and `questMount` removed.
+- [ ] Receiver robot: the camera names listed, their trust and pipeline settings copied, and **new mount measurements** taken on this robot. `questMount` is measured on this robot too.
+- [ ] Each profile was sent to its own robot with only that robot turned on.
+- [ ] The receiver passes sections 7 and 8 again.
+- [ ] The donor drives normally with no sensor warnings. TEST as a defense robot needs no cameras and no autos. Its `speedFraction` is back to 1.
 
-## Pre-match checklist
+### Setting the position by hand from the dashboard
 
-* Select, deselect and reselect an auto while disabled. Confirm the DS changes
-  without enabling. Verify Hold and unknown alliance with a file auto. With a complete drive and no FMS, Drive, Test controls and an empty selection show neutral TELEOP. Under FMS those selections must show red until an auto is selected. Incomplete drive always takes priority. Check the
-  colored readiness line and verify each incomplete drive device by name.
-* Compare error and MOVE against measured offsets on blue and red. Confirm fix
-  age, last tag count, camera count, Quest and manual state. With no sensors
-  expect CHECK and verify the physical start. Confirm the configured placement guard.
-* In Elastic back up the current layout and import dashboard/elastic-layout.json
-  with Ctrl+O. Check Robot and Start against the blue-origin display. Verify Start
-  disappears on Hold. Set the correct field image and robot dimensions.
-* On enable verify the short mode, pose, warnings and alignment display. Review
-  the recorded selection and placement after replay.
+Under `/Tunables/Pose` in AdvantageScope or Elastic, while disabled:
+
+* Set `SetToAutoStart` to true to use the selected auto's start.
+* Or type `[x, y, degrees]` (blue origin) into `Manual` and set `ApplyManual` to true.
+* Or type the name of a `posePreset` from the profile into `Preset`.
+
+These clear themselves after use and do nothing while enabled. A manual position lasts through the next enable, unless the cameras replace it first.
+
+## Reference: where the settings came from
+
+These notes record what the 2026 programs did, so you can compare if something looks wrong.
+
+**TEST (REV)**, from our 2026 testbot code at commit `0d26a33`:
+
+* Module centers are ±0.432 m from the robot center. Drive reduction 6.75. Wheel circumference 0.3191858136 m.
+* Steering offsets and steering controller settings were saved on the devices, not in Java.
+* Drive used brake mode and voltage control of `12 × wheel speed ÷ 5.2`. Steering PID 1/0/0, run in the robot loop.
+* Top speeds 4.4196 m/s and π rad/s. Rolling forward must give positive distance **and** speed on all four corners. The old code had a sign mistake on the right side, which is fixed here.
+
+**COMPETITION (CTRE)**, from our 2026 competition code at commit `1ab551d`:
+
+* Module centers ±13.75 in. Wheel radius 2 in. Drive reduction 5.357142857142857. Steering reduction 18.75. Steering inverted. CANcoders count up counterclockwise.
+* Drive P 0.3 and V 0.124. Steering P 20, D 0.5, S 0.1, V 2.33. Brake mode. Drive current limits 70 A supply, 120 A stator.
+* The 2026 code didn't apply the 60 A steering limit from its own settings file. **This program does**, so check it in Tuner X.
+* Top speed 5.76 m/s.
+* With a CANivore the code asks for 250 samples per second. On a plain CAN bus it uses 100. Check `Drive/Times` and `Drive/Dropped` on the real bus.
+
+## Reference: deploy checks
+
+* `.\gradlew.bat deploy --dry-run` shows what would be sent without sending it. Use `-Ppathplanner=false` to deploy without PathPlanner.
+* The first time you deploy, look in `/home/systemcore/deploy/pathplanner` on the robot. Deploying deletes old files in that folder only. Other deploy files are left alone. Keep the profile outside the deploy folder.
+* CTRE fault names are still being checked. Compare `Drive/PhoenixFaultWords` with what Tuner X shows before trusting the named faults. `Drive/Faults` and `Drive/FaultCounts` show current limiting, low voltage and brownouts even when the Driver Station is quiet.

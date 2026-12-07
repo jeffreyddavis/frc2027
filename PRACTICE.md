@@ -1,109 +1,125 @@
-# Practice-floor validation
+# Practice-field tests
 
-Run [commissioning](COMMISSIONING.md) first. Use a clear measured area, spotter,
-accessible disable and conservative speed limits. Stop on unexpected motion.
-Change connections with the robot disabled. Save the private configuration,
-firmware versions, battery state, floor, trial direction and tape measurements
-with each local log. Compare repeated trials in both directions. Never publish
-controller logs or identities.
+These tests check that the cameras, QuestNav, line-up and braking work on a real floor. The automatic desktop tests can't check those, because they can't measure wheel slip, real camera delay, mount errors or stopping distance.
 
-Desktop tests exercise synthetic timing, gates, command outcomes and replay.
-They cannot measure slip, real latency, mount accuracy or stopping distance.
-Use the [settings table](README.md#practice-settings) as a starting point.
+Do these **after** [commissioning](COMMISSIONING.md). The [developer guide](docs/DEVELOPER.md) explains the setup steps they mention.
 
-## Reading one observation
+## Before every session
 
-Open the WPILOG in AdvantageScope. Outputs are under RealOutputs, or ReplayOutputs
-on replay. For each camera compare raw packets with `Vision/<name>`. Scalar
-outputs show the last result. Pair `Reasons` with rows of `Frames` for batches.
-Each row holds capture, polling arrival and their difference in seconds, stream
-(1 MT1, 2 MT2), tag count, linear and angular standard deviations, then residual
-X, Y and wrapped degrees against capture-time odometry. Missing residuals are
-NaN. Quest uses the primary stream slot. Counts accumulate once per final reason.
-PAIRED consumes the companion without a second estimator update.
+* Use a clear, measured area. Put tape marks on the floor at a few known positions, measured from the blue corner (the field origin).
+* Have a spotter at the Driver Station ready to disable.
+* Start with low speed limits.
+* Only plug or unplug things while the robot is disabled.
+* For each run, write down: the robot, the profile settings, battery voltage, which direction you drove, and the tape measurements. Keep this with the log file.
+* Don't put logs or controller IDs in the public GitHub repo.
 
-The [Limelight NT array](https://docs.limelightvision.io/docs/docs-limelight/apis/complete-networktables-api)
-has six pose values, total latency, tag count, reported span, mean distance and
-mean area. Each appended group of seven carries ID, two normalized offsets,
-area, two ranges and ambiguity. These lack independent field coordinates for
-computing tag separation. Use the published span at index 8. For multiple tags
-the provisional penalty falls from 2 to 1 as reported span rises from 0 to 1.
-Base deviations scale with factor × mean distance squared / tag count. Multiply
-by 1 + spin gain × absolute measured rad/s at capture + age gain × processing
-age in seconds. Single-tag MT1 inflates yaw. MT2 translation uses mt2Linear.NAME, default 1.0. A lone MT2 update cannot refresh the independent fix age. Check the installed firmware against this contract.
+[README: Practice settings](README.md#practice-settings) lists every setting and its default. Only change a setting when the logs show why.
 
-## 1. Stationary references
+## How to read a camera's log
 
-For the refinement check, sit still for 60 s. Pose/RefineResets should stay at 0 or 1.
-Investigate repeated changes before tuning the thresholds.
+Open the `.wpilog` file in AdvantageScope. Values calculated by the code are under `RealOutputs`. Raw camera data is under `Vision/` and the camera name.
 
-Mark several known blue poses and headings. Record 15 seconds each with one
-camera, two, then Quest. Compare MountSource, tag count, Observation, CaptureSeconds,
-ArrivalSeconds, AgeSeconds, StdDev, Residual, Result and Counts with Drive/Pose,
-Pose/SeedState, FreshVision and ResetCount. Good runs seed after agreement,
-stay near the marks and avoid repeated resets across short disables. Check heading
-on both sides of 180°. Verify total latency against camera capture plus pipeline
-and the robot clock. Confirm no extra subtraction.
+For each camera, under `RealOutputs/Vision/` and its name:
 
-Inspect Vision/Disagreement for pairs within 50 ms. A five-second median above
-0.15 m or 5° raises an informational alert. Correct calibration before adjusting
-weights. Agreement only supplies disabled trust. Check Quest/Push, AlignedReset,
-Residual, tracking and epoch. Confirm the old coordinate frame stays excluded
-after a push until acknowledgement, proximity or guard expiry. Check drift
-against tape independently.
+| Value | What it tells you |
+|---|---|
+| Observation | Where this camera thinks the robot is |
+| Residual | How far that is from the robot's own estimate. Small and random is good. Always off in the same direction means a mount measurement is wrong |
+| StdDev | How much the code trusted this frame. Bigger means less trust |
+| CaptureSeconds, ArrivalSeconds, AgeSeconds | When the picture was taken, when it arrived, and the difference |
+| Result, Counts | Why the last frame was used or thrown away, and a running count of each reason |
+| Frames, Reasons | The same details for every frame, when several arrive at once |
 
-## 2. Translation and rotation
+How much the code trusts a camera frame depends on:
 
-Run straight and strafe at 1, 2 and 3 m/s where space permits. Separately rotate
-in place at 1, 2 and 3 rad/s within chassis limits. Log Drive/RequestedField,
-RequestedRobot, Limited and MeasuredRobot, camera ages, residuals, deviations,
-reason counts and resets. At 3 m/s and 100 ms delay a correct observation is
-about 0.30 m behind the current position yet close to capture-time history.
-Good residuals have little directional bias. Age and spin increase uncertainty.
-Investigate systematic offsets, frequent history misses and any recovery at high spin.
+* the trust factor in the profile (`camera.NAME=300,...`) and the `linear` and `angular` settings,
+* distance to the tags (farther is trusted less) and the number of tags (more is trusted more),
+* how fast the robot is spinning and how old the frame is (both lower trust),
+* single-tag frames: their heading is trusted less.
 
-Repeat with MT2 enabled. Match raw timestamps and image cadence to paired counts.
-Slow paired observations use orbital translation and MT1 heading. Fast pairs
-prefer MT1. A lone MT2 has infinite heading deviation. Verify one fusion per image
-on the moving robot. Timestamp matching is approximate. Adjust tolerance below
-adjacent image spacing and check staggered arrivals, missing streams and latency.
+MegaTag2 frames (`mt2.NAME=true`) use `mt2Linear.NAME` for their position trust. They never update the heading or the "last fix" time on their own.
 
-## 3. Loss and recovery
+## 1. Standing still
 
-Cover one camera. Expect heartbeat to continue while useful tags disappear.
-After ten seconds disabled expect the no-pose warning. Unplug and reconnect
-that camera while the other remains active. Check connected count, heartbeat
-warning after two seconds, RECONNECT drops for queued frames, DUPLICATE counts
-and independent fusion from the other camera. Good recovery clears stale history
-for that stream and accepts new observations without a jump or restart.
+**Goal:** the position from cameras is right, and stays steady.
 
-## 4. Final approach
+1. Put the robot on a tape mark, facing a known direction. Leave it disabled.
+2. Record 15 seconds with one camera, then with two cameras, then with QuestNav added.
+3. Repeat on a few different marks, including headings on both sides of 180°.
+4. Sit still for 60 seconds.
 
-With testAuto enabled, repeat Checkout align 0.5 m from measured starts, first
-with vision and then with cameras empty and Quest off. Mark the half-metre endpoint
-and +90° heading. Log Auto/TargetPose, TranslationError, HeadingError, all Align
-outputs, pose, measured speeds and actual endpoint scatter. Good SUCCESS holds
-all four bounds continuously for the dwell and stops. Verify NO_LOCALIZATION
-with stale configured cameras, TIMEOUT for an unmet target and INTERRUPTED on
-cancel. Confirm the next action stays gated. OdometryOnly success can miss the
-mark. Tune on both chassis before using a scoring action.
+**Good result:**
+
+* POSE becomes VISION quickly, and `Drive/Pose` is within a few centimetres of the tape mark.
+* `Pose/RefineResets` stays at 0 or 1 during the 60 seconds.
+* Short disables don't cause repeated resets (`Pose/ResetCount`).
+* `Vision/Disagreement` between the two cameras stays small. If it stays above 0.15 m or 5° for five seconds, the robot shows a "Check calibration and mounts" warning.
+* With QuestNav, `Quest/AlignedReset` catches up after each reset and QuestNav doesn't drift from the tape.
+
+**If not:** recheck the mount measurements and the field map on the camera before changing any trust settings.
+
+## 2. Driving and turning
+
+**Goal:** cameras still help while the robot moves.
+
+1. Drive straight and sideways at 1, 2 and 3 m/s where you have room.
+2. Separately, spin in place at 1, 2 and 3 rad/s.
+3. Log the whole thing.
+
+**Good result:**
+
+* Residuals stay small and random, without a direction they always lean toward.
+* A camera frame taken while moving is behind the robot by a predictable amount. At 3 m/s with 0.1 s of camera delay that is about 0.3 m, and the code accounts for it using the time the picture was taken.
+* There are no big position jumps while spinning fast.
+
+Then turn on MegaTag2 and repeat. Each picture should only be used once (check the PAIRED count against the frame rate).
+
+**If not:** look for frames that are always rejected as too old, or residuals that lean one way. Both point to a timing or mount problem.
+
+## 3. Losing a camera
+
+**Goal:** losing one camera doesn't confuse the robot.
+
+1. Cover one camera while disabled. ✅ After 10 seconds: the "no valid disabled pose" warning appears for that camera.
+2. Unplug that camera while the other keeps working. ✅ After 2 seconds: the "missing heartbeat" warning appears, and the other camera keeps updating the position.
+3. Plug it back in. ✅ The warning clears and the position doesn't jump. No restart is needed.
+
+## 4. Lining up on a target
+
+**Goal:** the line-up routine really ends where it should.
+
+1. Set `testAuto=true`. Put the robot on a measured mark.
+2. Mark the spot half a metre ahead, and the 90° heading.
+3. Run **Checkout align 0.5 m** with cameras on. Repeat several times.
+4. Repeat with `cameras=` empty and `quest=off`.
+
+**Good result:**
+
+* `Align/Outcome` is SUCCESS and the robot actually stops on the mark, every time.
+* With old or missing camera data and cameras configured, the outcome is NO_LOCALIZATION.
+* An unreachable target gives TIMEOUT. Disabling during the routine gives INTERRUPTED.
+* The next action only runs after SUCCESS.
+
+Without cameras, SUCCESS only means the wheels think the robot arrived (`Align/OdometryOnly`). Measure the real stop with tape. Tune on both robots before using line-up for scoring.
 
 ## 5. Braking
 
-At the same measured entry speed release the stick at a marked line. Repeat
-with slew off and with known acceleration and braking. Compare command release,
-limited velocity, measured velocity, wheel slip, time to rest and tape distance.
-For limited motion compare the command integral with v²/(2 × braking). The unit
-test allows 10 percent. Measure real extra travel separately. With slew off expect
-immediate zero request. Set clearance from the longest physical stop.
+**Goal:** know how far the robot travels after the driver lets go.
 
-## 6. Transfer and defense
+1. Drive at a set speed across a tape line and let go of the stick right at the line.
+2. Measure how far the robot goes before it stops.
+3. Repeat with no slew limits, then with your chosen `acceleration` and `braking` settings.
 
-Follow the [move procedure](COMMISSIONING.md#move-cameras-and-quest-between-robots).
-Repeat stationary, motion and approach checks on COMPETITION using its measured
-mounts. Check both alliance signs, Quest orientation and camera heartbeat.
-On TEST verify empty cameras, Quest off and testAuto false. Try Hold, disabled
-tap, manual preset and ordinary full-speed defense driving after low-speed checks.
-Expect no missing-sensor faults. Log selection, seed, alerts and measured response.
-Verify manual placement survives the next enable and later fallback still works.
-Replay both logs and compare decisions with the originals.
+**Good result:** the stops are repeatable. With slew limits off, the requested speed drops to zero at once. With `braking` set, the stopping distance is about speed² ÷ (2 × braking).
+
+Use the longest stop you measured when planning how close the robot can get to things.
+
+## 6. Moving sensors and the defense robot
+
+Follow [Move cameras and Quest between robots](COMMISSIONING.md#move-cameras-and-quest-between-robots).
+
+1. On COMPETITION, repeat tests 1 to 4 with the newly measured mounts. Check both alliances.
+2. On TEST, check `cameras=` is empty, `quest=off` and `testAuto=false`.
+3. On TEST, try 00 Hold, a disabled tap of button 8, a manual preset, and normal full-speed defense driving after low-speed checks.
+
+**Good result:** TEST shows no missing-sensor warnings. A manual position lasts through the next enable, and the auto-start backup still works afterward. Both robots' logs replay and match.

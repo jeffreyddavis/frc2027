@@ -112,11 +112,21 @@ Do this once on every Driver Station laptop, and again if you change joysticks.
 
 1. Plug the **joystick** into the laptop. In the Driver Station USB tab, drag it to **slot 0**.
 2. Plug the **Xbox controller** in. Drag it to **slot 1**.
-3. ✅ Check: slot 0 shows a joystick (not a gamepad) with at least 3 axes. Slot 1 shows an Xbox 360 or Xbox One controller.
-4. Select the joystick and press the button **printed 8**. Write down the number the Driver Station lights up.
-5. Deploy the code, leave the robot disabled, and tap that same button once. ✅ Check: in AdvantageScope, the heading in `RealOutputs/Drive/Pose` jumps to 0° on blue or 180° on red when you let go.
-6. If the robot reacted to a different physical button than the one printed 8, write down which one it was and tell Jeff before the drive team practices. Joystick numbering is one of the things being fixed for the 2027 libraries, so this check matters.
-7. Put a sticker on each joystick button the robot uses.
+3. ✅ Check: slot 0 shows the joystick with at least 3 axes. Slot 1 shows an Xbox 360 or Xbox One controller.
+4. Deploy the code and leave the robot **disabled**. Connect AdvantageScope live.
+5. Press and hold only the button **printed 8** on the joystick. ✅ Check: the value `Joystick/Buttons` reads **128** while you hold it and **0** after you let go. (`Joystick` is the raw controller input, so it isn't under `RealOutputs`.)
+6. If it reads **256** instead, the libraries count buttons differently than expected. Stop and tell Jeff. The fix is a one-line change in [Controls.labelToBit, line 9](../src/main/java/frc/robot/Controls.java#L9), plus its test, and it must be made before anyone drives.
+7. Tap the button printed 8 once. ✅ Check: when you let go, the heading in `RealOutputs/Drive/Pose` jumps to 0° on blue or 180° on red.
+8. Write down the joystick model and the values of `Joystick/Type` and `Joystick/Gamepad`. Keep them with your commissioning notes.
+9. Put a sticker on each joystick button the robot uses.
+
+### Joystick type warnings
+
+The Driver Station reports what kind of device each controller is. The robot expects the joystick to show `Joystick/Type` = UNKNOWN and `Joystick/Gamepad` = false.
+
+* By default (`driverStick=any`), a different type only shows a warning like `Unexpected port 0 type=...` and **driving still works**. This is the safe choice until you know how your joystick reports itself.
+* Once you have checked the values above, you may add `driverStick=strict` to the profile. Then driving only works with a joystick that reports exactly UNKNOWN and gamepad false.
+* With either setting, an Xbox controller in slot 0 is always refused, so it can't be used to drive by mistake.
 
 ## Part 4: Commission the TEST robot (REV)
 
@@ -495,7 +505,7 @@ Notes on each control:
 * **X** drives forward half a metre the way the robot is facing. **Y** does the same and then turns 90°. Both need a clear floor.
 * **LB** sets the robot's position to the start of the auto you picked most recently. Pick an auto in the Driver Station first, then switch to Test controls.
 * **RB** switches cameras that have `switchModes` turned on to their calibration pipeline. Press again to switch back.
-* **Back + Start** makes the robot treat its current direction as 0° (facing away from the blue wall).
+* **Back + Start** makes the robot treat its current direction as 0°, which means facing away from the **blue** wall, on either alliance. It's for calibrating cameras and QuestNav: point the robot straight away from the blue wall at a marked spot, press it, then compare what the cameras and QuestNav report. For driving, the joystick's button 8 is the one to use, because it sets "away from your own wall".
 * **LT + left stick** drives slowly relative to the robot's front, at 25% of full speed by default. The speed is the `testSpeedFraction` setting.
 
 ✅ Check: `RealOutputs/Test/Active` is true while a control runs.
@@ -538,7 +548,7 @@ private Command mark() {
 
 ## Part 11: Add a joystick button
 
-This example makes the button printed **3** write a time to the log while driving. It's safe to try, and it shows the pattern for any new button.
+This example makes the button printed **3** on the joystick write a time to the log while driving. It's safe to try, and it shows the pattern for any new button.
 
 1. If you haven't already, add the `markPractice` method to [Drive](../src/main/java/frc/robot/Drive.java) (Part 10.2 step 1).
 2. Open [DriverControls](../src/main/java/frc/robot/DriverControls.java). Find [DriverControls.BINDINGS, line 23](../src/main/java/frc/robot/DriverControls.java#L23). The next line ends with an opening parenthesis `(`. Add this new line right after it, as the first item in the list. Keep the comma at the end:
@@ -547,7 +557,7 @@ This example makes the button printed **3** write a time to the log while drivin
 new Binding(3, "Mark", "Mark practice time.", "Drive teleop", DriverControls::mark),
 ```
 
-The parts are: the button number, a short name, a description, when it works, and the method to run. Use the same button numbering as the joystick table below, and check the new button on the Driver Station as in Part 3. Don't reuse a number that's already in the table.
+The parts are: the number **printed on the joystick button**, a short name, a description, when it works, and the method to run. The code turns the printed number into the Driver Station's own numbering for you. Check the new button on the Driver Station as in Part 3 (button printed 3 shows `Joystick/Buttons` = 4). Don't reuse a number that's already in the table.
 
 3. In the same file find [DriverControls.heading, line 102](../src/main/java/frc/robot/DriverControls.java#L102). On the line above `private void heading(Button button) {`, add:
 
@@ -625,7 +635,8 @@ public final class FieldConstantsProvider implements FieldProvider {
 
 6. [FieldGeometry.season, line 32](../src/main/java/frc/robot/field/FieldGeometry.java#L32) takes the field size and tags from that layout. Regenerate the navgrid in the PathPlanner GUI. ✅ Check: `RealOutputs/Field/Source` in simulation names the new provider, and there is no field size warning.
 7. Check their file against the official field drawings. Follow [Field geometry validation](../VALIDATION.md#field-geometry): create src/test/resources/official-2027.json from the official layout, then delete the `@Disabled` line above [FieldConstantsValidationTest.officialLayout, line 53](../src/test/java/frc/robot/field/FieldConstantsValidationTest.java#L53). ✅ Check: that test passes.
-8. Upload the new map to every Limelight, update the Elastic field picture, check every path on both alliances, and run `.\validate.ps1`.
+8. Check how the red side relates to the blue side on the new field. Most FRC fields are **rotated** (red is blue turned 180°), which is the default. If the 2027 field is **mirrored** (red is blue flipped left to right), the code needs to know. Ask Jeff. It can be set in the provider or with `fieldSymmetry=mirrored` in the profile. ✅ Check: `RealOutputs/Field/Symmetry` in simulation shows the right one.
+9. Upload the new map to every Limelight, update the Elastic field picture, check every path on both alliances, and run `.\validate.ps1`.
 
 ## Part 14: Elastic dashboard setup
 
@@ -656,7 +667,8 @@ Read the first specific message. Keep the robot disabled while fixing wiring or 
 | Text or identifying phrase | Meaning and next action |
 |---|---|
 | Startup inhibited | The code refused to start. Read the rest of the message. Usual causes: wrong controller ID, a duplicate or misspelled setting, a bad port name. Fix the profile, send it, restart. |
-| Missing driver joystick on port 0 / Xbox on port 0 / Port 0 needs a non-gamepad joystick | Put the joystick in USB slot 0. |
+| Missing driver joystick on port 0 / Xbox on port 0 / Port 0 needs a joystick with axes 0, 1 and 2 | Put the joystick in USB slot 0. |
+| Unexpected port 0 type=… | The joystick reports an unusual type. With `driverStick=any` driving still works. With `driverStick=strict` driving is blocked. See Part 3. |
 | Port 1 needs an Xbox gamepad / Test controller ignored (match/FMS) | Put the Xbox controller in slot 1. "Ignored" is normal outside Test controls. |
 | Drive configuration incomplete / Drive communications / Drive read or output errors | Check the named device ID, bus, power, termination, firmware and license. The code keeps retrying. Wait for it to clear before driving. |
 | REV module stopped, check CANcoder | TEST only. That corner's angle sensor failed, so the corner stopped itself. Check the CANcoder and its cable. |

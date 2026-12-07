@@ -1,125 +1,162 @@
-# Team 7768 · 2027 Systemcore robot
+# Team 7768 · 2027 robot code
 
-[Developer guide](docs/DEVELOPER.md) · [Printable field setup](docs/FIELD_SETUP.md) · [Driver guide](docs/DRIVER.md) · [Season field package](src/main/java/frc/robot/field/README.md)
+[Developer guide](docs/DEVELOPER.md) · [Field setup card](docs/FIELD_SETUP.md) · [Driver guide](docs/DRIVER.md) · [Commissioning](COMMISSIONING.md) · [Practice tests](PRACTICE.md) · [Validation results](VALIDATION.md)
 
-One Java application runs the REV test chassis and the CTRE competition chassis. The controller keeps its own identity and wiring file across code deployments. Desktop simulation starts without hardware.
+This is the 2027 robot program for FRC Team 7768. One Java program runs **two different robots**, and it can also run on a laptop as a simulation with no robot at all:
 
-**[Desktop validation passed](VALIDATION.md). Both chassis still need [commissioning](COMMISSIONING.md).** Start with wheels clear, optional devices off and **00 Hold** selected. A fault alert can appear while the robot continues driving.
+| Name in the code | Robot | Drive hardware |
+|---|---|---|
+| TEST | Our practice and defense robot | REV SPARK MAX motor controllers, CTRE CANcoders and Pigeon 2 |
+| COMPETITION | Our match robot | CTRE Kraken (Talon FX) motors on a CANivore named "Steve", CTRE CANcoders and Pigeon 2 |
+| SIM | A simulated robot on your laptop | None. It copies the TEST robot's size |
 
-## Build and run
+It uses the new **Systemcore** controller and the 2027 WPILib **alpha** (early test) releases. Other teams are welcome to read it and borrow ideas.
 
-Open this directory as the project. Use JDK 25 and the included Gradle 9.4.1 wrapper. Install the [WPILib alpha 8 tools](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.0.0-alpha-8) and the matching 2027 Driver Station for hardware work. A network connection is needed to populate a fresh Gradle cache.
+> **Status:** the code builds, and all of its desktop tests and simulations pass ([results](VALIDATION.md)). It has **not** been run on either real robot yet. Before driving, follow [commissioning](COMMISSIONING.md). For the first enable, put the robot on blocks with the wheels off the ground and pick the **00 Hold** auto.
+
+## Which document do I need?
+
+| You are… | Read |
+|---|---|
+| Setting up a laptop, a robot, cameras, autos or buttons | [Developer guide](docs/DEVELOPER.md) (step by step) |
+| Checking a robot before its first drive | [Commissioning checklist](COMMISSIONING.md) |
+| Testing cameras and driving on a practice field | [Practice tests](PRACTICE.md) |
+| Placing the robot before a match | [Field setup card](docs/FIELD_SETUP.md) |
+| Driving | [Driver guide](docs/DRIVER.md) |
+| Wondering what the automatic tests check | [Validation results](VALIDATION.md) |
+| An AI coding assistant | [AGENTS.md](AGENTS.md) |
+
+## Quick start
+
+You need Windows, **JDK 25**, the [WPILib 2027 alpha 8 tools](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.0.0-alpha-8) and an internet connection the first time (to download libraries). The [developer guide](docs/DEVELOPER.md) has the full install list.
+
+Open PowerShell in this folder and run:
 
 ```powershell
-# On the original development PC a private Temurin JDK is already here.
-# On another PC point JAVA_HOME at its JDK 25 instead.
-$env:JAVA_HOME = (Resolve-Path '.tools\jdk-25.0.5.1+2').Path
-.\gradlew.bat clean build verifySystemcore
+.\gradlew.bat build
 .\validate.ps1
 ```
 
-The default build enables PathPlanner when the [pinned local binary](third_party/pathplanner/README.md) is present. Force either mode with `-Ppathplanner=true` or `-Ppathplanner=false` on build, run or deploy. The wrapper never fetches the fork. Other dependencies still need a populated cache. Optional Java and tests live under `src/pathplanner` and `src/pathplannerTest`. Without the adapter, an alert reports PathPlanner is off. Drive, **00 Hold**, vision, logging and the gated relative checkout remain available.
+`build` compiles the code and runs the tests. `validate.ps1` does a much bigger check: it builds four different versions of the program, runs seven simulated matches and compares each one against a replay of its own log. It never sends anything to a robot. See [VALIDATION.md](VALIDATION.md) for what it checks.
 
-`validate.ps1` selects the private JDK when present. It builds and tests all four combinations of planner and QuestNav support, lists deployment destinations, runs deployment dry runs, simulates seven scenarios including alignment and manual placement and compares every pose and velocity change against replay. It never deploys. See [results and the original target plot](VALIDATION.md).
+To drive the simulated robot on your laptop:
 
-Use `.\gradlew.bat run` for continuous desktop operation or add `-PsimGui` to request the simulation GUI. This GradleRIO removed `simulateJava`. Keep extensions off for replay. Clear `AKIT_LOG_PATH` to return to SIM.
+```powershell
+.\gradlew.bat run -PsimGui
+```
 
-### Pinned development stack
+`run` starts the simulation and `-PsimGui` opens the WPILib simulation window, where you can pick an OpMode and enable the robot.
 
-| Component | Version | Basis |
+## Software versions
+
+FRC software for 2027 is still in early testing, and versions must match each other exactly. These are the versions this code is built and tested with. Don't upgrade one piece on its own.
+
+| Software | Version | Notes |
 |---|---|---|
-| WPILib, GradleRIO, Commands v3 | 2027.0.0-alpha-8 | [GradleRIO](https://plugins.gradle.org/plugin/org.wpilib.GradleRIO/2027.0.0-alpha-8) and [WPILib changes](https://docs.wpilib.org/en/latest/docs/yearly-overview/yearly-changelog.html) |
-| Phoenix 6 | 26.70.0-alpha-2 | [CTRE Systemcore release and firmware notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md) |
-| REVLib | 2027.0.0-alpha-9 | [REV release notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/REV.md) and [vendor manifest](https://software-metadata.revrobotics.com/REVLib-2027.json) |
-| AdvantageKit and AutoLog | 27.0.0-alpha-7 | [Official release and skeleton](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v27.0.0-alpha-7) |
+| WPILib, GradleRIO, Commands v3 | 2027.0.0-alpha-8 | [WPILib changes](https://docs.wpilib.org/en/latest/docs/yearly-overview/yearly-changelog.html) |
+| Phoenix 6 (CTRE) | 26.70.0-alpha-2 | [CTRE Systemcore notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md) |
+| REVLib | 2027.0.0-alpha-9 | [REV notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/REV.md) |
+| AdvantageKit | 27.0.0-alpha-7 | [Release](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v27.0.0-alpha-7) |
+| PathPlannerLib | 2027.0.0-alpha-7-commandsv3-2 | A community build for Commands v3. See [the PathPlanner notes](third_party/pathplanner/README.md) |
+| QuestNav | Source pinned to commit 172dc43 | No 2027 library was published yet. See [the QuestNav notes](third_party/questnav/README.md) |
 
-Alpha 8 shares the `2027_alpha7` vendor compatibility directory. Keep that value in the preferences, settings and vendor manifests. The [Systemcore matrix](https://github.com/wpilibsuite/SystemcoreTesting) groups alpha 7 and 8 together. REV's newer alpha 9 manifest targets that same directory. The Phoenix version number is intentional. All 14 resolved release archives target `linuxsystemcore`, including both vendors and AdvantageKit. Use the regular Phoenix library. AdvantageKit handles replay.
+Things to know about these versions:
 
-These are development builds. Recheck the matrix, controller image, firmware, Driver Station and CANivore package together before installing or upgrading. Run validation after every stack change. Neither 2026 project is a build dependency.
+* Alpha 8 uses the same vendor library folder as alpha 7 (`2027_alpha7`). That is expected. The [Systemcore compatibility table](https://github.com/wpilibsuite/SystemcoreTesting) groups them together.
+* Before upgrading anything, check that table, the controller image, motor firmware, Driver Station and CANivore package together. Then run `.\validate.ps1` again.
+* The official PathPlanner library for 2027 still used the older Commands v2 when this was written, so we use a community build. The program also works **without PathPlanner**. Add `-Ppathplanner=false` to any build, run or deploy command to leave it out. You still get driving, 00 Hold, vision, logging and the built-in test drive.
+* QuestNav can be left out the same way with `-Pquestnav=off`.
+* Neither of our 2026 robot programs is needed to build this one.
 
-## Select and deploy
+## How the program knows which robot it is on
 
-* **TEST** starts from [TEST.properties](config/TEST.properties). Supply the native drive port.
-* **COMPETITION** starts from [COMPETITION.properties](config/COMPETITION.properties). Verify the original CANivore name `Steve` or select a confirmed native port.
-* **SIM** is automatic on desktop without a replay path. It uses TEST geometry and never constructs real devices.
-* **REPLAY** uses the identity, limits, camera definitions and inputs in a log from this project. Desktop hardware outputs are disconnected.
+The same program is deployed to both robots. Each robot has a small **profile** file that says which robot it is and what is plugged in. The profile lives on the robot at `/home/systemcore/7768.properties`. Deploying code doesn't change it.
 
-Copy the appropriate template to `config/TEST.local.properties` or `config/COMPETITION.local.properties`. Local copies are ignored by Git. Both shipped templates deliberately fail validation until bound to a controller. Each controller must have a stable, distinct lowercase 32-digit hexadecimal `/etc/machine-id`. Verify this on the delivered image and again after reimaging. If missing or shared, leave the robot disabled and adapt the identity check to a verified unique controller identifier before use.
+* Templates are in the config folder: [TEST.properties](config/TEST.properties) and [COMPETITION.properties](config/COMPETITION.properties). Copy one to `config/TEST.local.properties` or `config/COMPETITION.local.properties` and edit the copy. Git ignores the `.local` copies.
+* Each profile contains the robot controller's unique ID (from `/etc/machine-id`). If the ID doesn't match the controller, the program refuses to start. That stops a TEST profile from being used on the COMPETITION robot by mistake.
+* The program also refuses to start if a setting is misspelled, listed twice, or has a bad value. The Driver Station shows `Startup inhibited:` and the reason.
+* The templates ship **unfinished on purpose** (the ID says `REPLACE_WITH_ETC_MACHINE_ID`), so nobody can deploy them without filling them in.
+* There is no automatic robot detection. The person who writes the profile chooses the robot.
 
-With only the intended team 7768 controller reachable, follow the [Systemcore SSH instructions](https://docs.wpilib.org/en/latest/docs/software/systemcore-info/systemcore-ssh.html). Substitute its verified address for `robot.local` if needed. Run the first command, finish editing the local file, then run the remaining commands. Change the profile filename for COMPETITION.
+[Developer guide Part 4](docs/DEVELOPER.md) walks through making and sending a profile. In short:
 
 ```powershell
 ssh systemcore@robot.local 'cat /etc/machine-id'
-# Set controller to that value and verify robot, driveBus and every optional setting.
+# Put that ID in config\TEST.local.properties, then:
 scp .\config\TEST.local.properties systemcore@robot.local:/home/systemcore/7768.properties
-ssh systemcore@robot.local 'cat /home/systemcore/7768.properties'
 .\gradlew.bat deploy
 ```
 
-Normal deploy sends the same application to either controller and leaves that file alone. Restart or redeploy after changing it. Verify the console and `Setup/Properties` before enabling. Missing files, duplicate or unknown keys, invalid ports, SIM on hardware and controller mismatches inhibit startup. There is no automatic chassis detection. The binding guards against copying another controller's file. The person provisioning the file must still select the right chassis. Never switch identities to diagnose a missing device.
+## How driving works
 
-## Drive behavior and faults
+* Pick **Drive** for teleop and **00 Hold** for an auto that stays still.
+* The joystick goes in Driver Station USB slot 0. Driving is **field-relative**: pushing away from you always drives away from your wall, whichever way the robot faces. The code flips directions for the red alliance. If the alliance is unknown it assumes blue.
+* The TEST robot uses a small linear dead zone (0.02). The COMPETITION robot uses a 0.1 round dead zone, squares the stick for finer control, and scales twist by 0.7. Those match our 2026 robots.
+* Field coordinates always start at the **blue** alliance wall: +X points away from blue, +Y points left when standing at blue, and positive angles are counterclockwise. Wheel modules are always listed front left, front right, back left, back right.
+* The robot stops driving if it is disabled, loses the Driver Station, loses the joystick in teleop, or gets a bad command. Center the stick before plugging it back in.
+* **A fault does not shut down the whole drivetrain.** If one device fails, the others keep working, and the code keeps trying to set up the missing one. Watch the Driver Station warnings and disable yourself if the robot isn't safe.
+* On the TEST robot only, if a wheel's angle sensor stops working for half a second, that wheel stops itself. It starts again after half a second of good data.
+* Speed and acceleration can be limited in the profile. See [Settings](#practice-settings).
 
-Select **Drive** for teleop and **00 Hold** for a stationary auto. Use USB 0. Negated axes 1, 0 and 2 request forward, left and counterclockwise turn. Red reverses translation. Unknown alliance uses blue. TEST keeps the linear 0.02 deadband. COMPETITION keeps the 0.1 radial deadband, squared magnitude and 0.7 twist scaling before deadband and signed squaring. The frame is blue origin, +X forward, +Y left, positive yaw counterclockwise. Module order is FL, FR, BL, BR.
+## How the robot knows where it is
 
-* The Commands v3 scheduler renews requests each cycle. Disable, loss of DS attachment, missing requests, a disconnected teleop stick, nonfinite requests or an invalid loop interval (outside 0 < dt ≤ 100 ms) stop output. Center controls before reconnecting.
-* Driver slew defaults off. Optional `acceleration` and `braking` (m/s²) control the field translation vector. Braking applies when the requested change opposes travel. `angularAcceleration` is in rad/s². Disable, stop, a missing driver request or a path command clears driver slew history. Paths bypass driver slew. `speedFraction` scales driver ceilings and wheel desaturation. It does not retime paths. Use conservative path constraints.
-* The robot converts to robot-relative speeds at commit, discretizes, desaturates, optimizes and cosine-scales. `Drive/RequestedFieldRelative` identifies the request frame. `Drive/Limited` is robot-relative.
-* **Faults do not disable the whole drivetrain.** Configuration failures retry in the background. A returning device can resume while enabled. Watch Team7768 alerts, `Drive/Incomplete`, bus counters and stale odometry. TEST checks native bus status and live sensor traffic continuously. COMPETITION optimizes Pigeon and Talon bus use after successful configuration, including subsequent configuration retries.
-* `Drive/Faults` records named device signals. Hardware and sensor alerts require 0.5 s of continuous fault. Current limiting, undervoltage and brownout stay in the log. `Drive/FaultCounts/<name>` counts new occurrences across devices. Raw Phoenix words are logged in `Drive/PhoenixFaultWords` for firmware verification. The example motor uses the same fault classification and requires valid telemetry.
-* Odometry validity bits 0–3 represent wheels and bit 4 represents yaw. Missing yaw uses wheel twist. With at least two valid wheel deltas the code fits rigid motion by least squares and estimates missing wheel travel. Returning encoders rebase to avoid double counting. Accuracy degrades with slip and multiple losses. Inspect `Drive/Valid`, `DebouncedValid` and `Dropped`.
-* **TEST only** zeros steering immediately on invalid absolute angle. It stops both motors of a module after 0.5 s of invalid absolute angle, then requires 0.5 s of valid angle before resuming. See `Drive/StoppedModules`. The other modules keep receiving requests. Disable if motion is unsafe.
+Before a match the robot sits on the field, powered and disabled, for about a minute. During that time the cameras look at AprilTags and work out where the robot is. The auto's starting position is only a backup.
 
-* TEST uses WPILib native bus diagnostics. The pinned REVLib alpha 9 still exposes `getOutputCurrent()`. The two callers use `Sparks.getMotorCurrent()`, which isolates that vendor spelling. CTRE bus diagnostics enter the shared log as plain values.
+The Driver Station POSE line shows where the current position came from:
 
-## Pit controls
+| Source | Meaning |
+|---|---|
+| UNSEEDED | Nothing has set the position yet. Driving still works. |
+| MANUAL | Someone set it by hand: by holding joystick button 8 for 2 seconds while disabled (uses the selected auto's start), with a `startPose` in the profile, or from the dashboard. |
+| VISION | The cameras set it. This beats MANUAL. Five camera frames that agree within one second are needed first. |
+| AUTO_FALLBACK | When autonomous started, there was no fresh camera or manual position, so the robot assumed it was exactly on the auto's start. |
 
-Driver bindings use printed labels. Pressing only 8 should log 128. USB 0 accepts connected devices with axes 0–2 except recognized Xbox controllers. Unusual classifications warn. Set `driverStick=strict` to require UNKNOWN and gamepad=false.
+More details:
 
-Alpha 8 uses Utility for the **Test controls** OpMode. A recognized Xbox on USB 1
-can interrupt Drive only with explicit teleop opt-in. FMS blocks all Xbox actions.
-Release controls to arm and hold one binding at a time. See the [Xbox controls](docs/DEVELOPER.md#part-10-the-xbox-test-controller) and [joystick bindings](docs/DRIVER.md#joystick-buttons).
-Run `.\gradlew.bat buttonDocs` to refresh bindings and source lines after edits.
+* **PathPlanner never resets the robot's position.** If an auto asks to reset odometry, the request is ignored and logged as `Auto/Reset`.
+* Tapping joystick button 8 sets which way is "forward" (0° on blue, 180° on red). A tap while disabled that changes the heading more than 10° also clears any camera or manual position, so it must be set again.
+* While enabled, cameras keep correcting the position. A big jump is only accepted after several frames agree.
+* **Placement guard.** If the robot is more than 0.5 m or 15° from the auto's start when autonomous begins, it either slows its corrections (the default, `autoStartMode=run`) or stays still (`autoStartMode=hold`). See `Pose/StartOutsideTolerance` and `Pose/AutoHeld` in the log.
 
-## Pre-match pose
+## Controllers
 
-Select the auto and alliance while disabled. Inspect `Pose/SelectedAuto`, `FreshVision`, `LastFixAge` (seconds, −1 if none), `CameraCount`, `HasAutoStart`, `DistanceToAutoStart` (metres), `HeadingErrorDegrees` and `ErrorToAutoStart` (estimated minus start, X/Y/yaw). Recorded outputs appear under `RealOutputs`.
+| Controller | USB slot | Used for |
+|---|---|---|
+| Joystick (3 axes) | 0 | Driving, in matches and practice |
+| Xbox controller | 1 | Pit testing only. Ignored whenever the robot is connected to a field (FMS) |
 
-1. **UNSEEDED** starts at the origin. Teleop keeps odometry. The notice is informational with no cameras. Button 8 sets driver-forward heading on a teleop press or a disabled tap released before two seconds. Enabling before release loses the tap. A large disabled change clears fresh vision or manual placement while preserving the seed label.
-2. **MANUAL** comes from explicit blue `startPose=x,y,yawDegrees` at boot, a two-second disabled hold of button 8 at the selected auto start, or [disabled dashboard actions](COMMISSIONING.md#move-cameras-and-quest-between-robots). It protects this placement through the next enable. A hold with no start leaves pose alone.
-3. **VISION** takes precedence. Trust multi-tag MT1, a close single tag (under 2 m and ambiguity at most 0.15) while disabled, or disabled cameras agreeing within 150 ms, 0.2 m and 5°. Initial seeding needs five mutually agreeing capture-time offsets in one second. Their circular heading mean handles wrap. Later agreeing observations renew freshness without a reset. Five trusted fixes can replace MANUAL. At rest (all measured wheels below 0.05 m/s), a mean beyond the refinement thresholds can correct small placement errors only with close tags and after the cooldown.
-4. **AUTO_FALLBACK** uses the selected alliance start when this enable has neither fresh disabled vision nor a current manual placement. Check placement physically. A retained state label alone grants no freshness. Hold and both relative checkouts lack a fixed start. PathPlanner reset requests only write `Auto/Reset`.
-
-A disabled placement warning defaults to 0.5 m or 15° (`autoStartMetres`, `autoStartDegrees`). At enable the robot logs pre-fallback distance and checks the resulting estimate. If still outside tolerance, `autoStartMode=hold` selects stationary Hold for that run. Default `run` bounds the graph feedback vector to 1 m/s and yaw correction to 90°/s until near the active segment and heading. Adjust `autoCorrectionMps` and `autoCorrectionDegPerSec`. These are correction limits. Verify physical stopping distance. Watch `Pose/StartOutsideTolerance`, `AutoHeld` and `CorrectionLimited`.
-
-Enabled frames inside the innovation gate fuse at capture time. Only gated-out trusted absolute evidence can relocate. For Limelight this requires multi-tag MT1. Five distinct consistent offsets must span at least 0.3 s within one second, with measured spin below the configured ceiling at capture. A reset applies the mean field error to the current pose, preserving travel, and requests Quest realignment. See `Pose/VisionReseeds` and `Pose/ResetCount`.
+* Joystick buttons are numbered by the number **printed on the button**. WPILib 2027 counts from 0 internally, so the code converts. Pressing only the button printed 8 should show `Joystick/Buttons` = 128 in the log.
+* The Xbox test controls run in the **Test controls** OpMode, which alpha 8 lists under Utility mode. They can also run during Drive if `testController=true`, which is meant for the pit only.
+* The button tables live in the [driver guide](docs/DRIVER.md#joystick-buttons) and [developer guide](docs/DEVELOPER.md#part-10-the-xbox-test-controller). They are generated from the code. After changing a button, run `.\gradlew.bat buttonDocs`.
 
 ## Making a new auto
 
-1. Install the [Commands v3 fork GUI v2027.0.0-alpha-7-dev-12](https://github.com/JosephTLockwood/pathplanner/releases/tag/v2027.0.0-alpha-7-dev-12). This project pins **PathPlannerLib 2027.0.0-alpha-7-commandsv3-2**. The [official compatibility matrix](https://github.com/wpilibsuite/SystemcoreTesting) and [official 2027 AutoBuilder](https://github.com/mjansen4857/pathplanner/blob/2027/pathplannerlib/src/main/java/com/pathplanner/lib/auto/AutoBuilder.java) still led to Commands v2 at review time. Keep the local JAR, source and licenses together. The archived upstream manifest is for provenance. Avoid the incompatible -1 build, v2 vendordep and old 2025.0 files.
-2. Open the **frc2027 project root**. The GUI reads [settings.json](src/main/deploy/pathplanner/settings.json). Use the matching field background. The example uses the fork's 16.54 × 8.07 m rotational reference. See the new season field procedure below. The library converts the GUI's rotated, centre-origin coordinates to blue origin.
-3. Draw a short blue path with a known first pose, low speed and a stopped endpoint. Create an auto with a single entry node, add the path and set the intended starting pose. Leave **Reset Odometry** off if shown. The graph editor can also mark `startingPoseInitialized` when saving. Robot code ignores library resets either way. Save the 2027.1 `.path` and `.auto` under `src/main/deploy/pathplanner/paths` and `autos`. Register future events in `Paths.registerNamedCommands` before discovery.
-4. Run `.\validate.ps1`. It loads every deployed path and auto with the pinned library and exercises the checkout routines. Then run `.\gradlew.bat run -PsimGui` and select **your new auto** in disabled autonomous mode. Confirm pose, alliance, trajectory, target and stop on both alliances before hardware use. Restart after editing files. Each valid file is its own OpMode. The alpha 8 simulated DS constructs the selected OpMode while disabled. No separate chooser is needed. Invalid files raise an alert and are skipped.
-5. Inspect `.\gradlew.bat listDeployFiles`, then deploy to the intended controller. The whole `src/main/deploy` tree goes under `/home/systemcore/deploy`. Back up local edits. Deployment mirrors only the planner subtree with deletion enabled. Keep unrelated files outside it and verify retired autos disappear. Verify selection and starting pose again and follow [commissioning](COMMISSIONING.md).
+The [developer guide, Part 9](docs/DEVELOPER.md) has the step-by-step version. The key facts:
 
-**Checkout routines.** Each file selection builds a new command at enable. `Test - Forward 0.5m` starts at (2, 2, 0°) on blue or (14.54, 6.07, 180°) on red. It drives forward 0.50 m at up to about 0.50 m/s. `Checkout 0.5 m (relative)` requires `testAuto=true`. Its built-in two-second velocity profile follows the initial heading, then allows 0.25 s to settle. No checkout routine checks for obstacles.
+1. Use the [PathPlanner GUI v2027.0.0-alpha-7-dev-12](https://github.com/JosephTLockwood/pathplanner/releases/tag/v2027.0.0-alpha-7-dev-12) from the Commands v3 fork. Other GUI versions save files this library can't read. Avoid the `-1` build, the v2 vendordep and old 2025 files.
+2. Open this project's root folder in the GUI. It reads [settings.json](src/main/deploy/pathplanner/settings.json).
+3. Draw on the **blue** side. The code flips paths for red. Keep **Reset Odometry off**.
+4. Files save to `src/main/deploy/pathplanner/paths` and `autos`. Each auto becomes its own OpMode in the Driver Station list.
+5. Run `.\validate.ps1`. It loads every path and auto. Then test in simulation on both alliances before trying it on a robot.
+6. Deploy. Deploy deletes old files in the robot's pathplanner folder, so removed autos disappear.
 
-**Control and models.** The build filters the fork's GraphController classes out of the runtime JAR. Our replacement uses PPHolonomicDriveController with translation and yaw P = 5. It tracks a moving point on the active segment and retains the graph's waypoint handoffs, branches, events and wheel setpoint generation. GUI preview dynamics can differ. Compare `Auto/Trajectory`, `Auto/Waypoint`, `Auto/TargetPose` and `Drive/Pose`. Wheel torque currents become signed resistive voltage alongside existing velocity control. `pathFeedforwardScale` ranges from 0 to 1, default 0.5 for TEST/SIM and 1 for COMPETITION. Check `Auto/TorqueCurrent` and `Drive/FeedforwardVolts` on the chassis.
+Built-in test routines:
 
-Runtime models come from `Paths.model`. COMPETITION uses 74.088 kg, 6.883 kg·m², COF 1.2, Kraken X60 FOC and Tuner geometry, gearing, speed and slip current. GUI settings describe this chassis. The 0.90 m drawing envelope and default acceleration and angular constraints are provisional. Measure them before planning clearances. TEST and SIM use NEO, ±0.432 m, 6.75 reduction, 0.3191858136 m circumference and 4.4196 m/s. Measure TEST mass, inertia, traction and current limit. The model temporarily borrows competition mass, inertia and COF and assumes 40 A.
+* **Test - Forward 0.5m** starts at (2, 2, 0°) on blue and drives forward 0.5 m at about 0.5 m/s.
+* **Checkout 0.5 m (relative)** and **Checkout align 0.5 m** only appear when `testAuto=true`. They drive half a metre from wherever the robot is. The align version then turns 90° and holds. None of the test routines check for obstacles.
 
-## Cameras, QuestNav and replay
+How paths are followed: our replacement controller uses a holonomic controller with P = 5 for position and heading. Compare `Auto/TargetPose` with `Drive/Pose` in the log. The planner's robot model (mass, inertia, motor and gearing) is set in `Paths.model`. The COMPETITION numbers come from Tuner X. The TEST numbers are still estimates and need measuring.
 
-Both real templates ship with sensors optional and off. TEST used two active Limelights and QuestNav in 2026. COMPETITION had different camera tuning. Follow the commented examples in each template.
+## Cameras, QuestNav and logs
 
-* Use `camera.NAME=factor,forward,left,up,roll,pitch,yaw` (metres, degrees) for each fixed mount. `device` uses the stored camera transform and raises an informational notice. See `MountSource`. Missing heartbeat warns after two seconds. A connected camera without a usable disabled pose warns after ten seconds.
-* Both templates show the former TEST tuning (300, 0.02, 0.06). The former COMPETITION definitions used 60, 0.02, 0.04. Measure on each chassis. Start with `cameras=` empty and `quest=off` if needed.
-* `mt2.NAME=true` publishes orientation. Enabled matching prefers orbital translation during slow turns and MT1 during fast turns. One update uses MT1 heading when available. Orbital yaw always has zero independent weight. Only MT1 supplies independent fix time. See [practice checks](PRACTICE.md) for association limits.
-* `switchModes.NAME` defaults false. When enabled, verify all three indices. `/Tunables/Vision/CalibrateLimelights` requests the configured calibration pipeline while disabled and IMU mode 1. Clear it after calibration. Enabling selects the configured enabled pipeline and IMU mode 0.
-* `quest=on` enables the [pinned QuestNav source](third_party/questnav/README.md). [Upstream Systemcore guidance](https://questnav.gg/docs/next/getting-started/systemcore-2027/) describes alpha-compatible source. We found no published matching vendordep. Verify headset compatibility on hardware. Default `questMount=0.254,0.0254,0.1651,0,0,180` is robot to headset in metres and degrees. Disabled pushes the transformed estimate at 4 Hz. Every estimator reset, including repeated heading changes and enabled vision recovery, triggers alignment on the next connected cycle. Watch `Quest/AlignedReset`. Enabled tracking supplies timestamped robot poses through the inverse mount with standard deviations 0.02 m, 0.02 m and 0.035 rad. Inspect `Quest/Mode`, `Push`, tracking and fusion results.
-* In [SIM.properties](config/SIM.properties), `simVision=true` generates noisy multi-tag observations from independently integrated truth starting at the blue checkout pose. Use blue for this example. With vision off, verify `AUTO_FALLBACK` on either alliance. Restart between scenarios. Ideal wheel motion does not model traction, latency or current limits.
+Both robots start with **no cameras and QuestNav off**. Either robot must work without them. Cameras and QuestNav are developed on TEST and then moved to COMPETITION by changing the two profiles only. [Developer guide Parts 6 to 8](docs/DEVELOPER.md) explain how.
 
-Use a supported logging USB drive and verify the AdvantageKit default `/U/logs` destination on the image. Check writer alerts. NT4 remains available live. See [AdvantageKit Systemcore notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/AdvantageKit.md) for media and alpha limitations. Open WPILOG files in a compatible AdvantageScope. Compare `Drive/Measured`, `Drive/Times`, `Drive/Yaw`, `Drive/Positions`, currents, voltages, bus errors, utilization and dropped samples with `RealOutputs/Drive` pose, measured chassis velocity, requests, limits and module targets. The setup log includes the controller ID.
+* Each Limelight is listed by name in `cameras=` and gets a line `camera.NAME=trust,forward,side,up,roll,pitch,yaw` (metres and degrees). The code sends that position to the camera. Check it in the Limelight web page's 3D view.
+* `mt2.NAME=true` also uses the Limelight's MegaTag2 mode.
+* `quest=on` turns on QuestNav, with `questMount=` for where the headset sits. QuestNav follows the robot's motion but can't find the robot on the field by itself.
+* The robot warns when a camera stops talking for 2 seconds, or sees no usable tags for 10 seconds while disabled.
+
+**Logs.** The robot logs everything with AdvantageKit to a USB stick (default `/U/logs`). Open logs in AdvantageScope. Simulation logs go to the `logs` folder. **Replay** reruns the code against a saved log, which lets you test a fix without the robot:
 
 ```powershell
 $env:AKIT_LOG_PATH = (Resolve-Path '.\my-match.wpilog').Path
@@ -127,101 +164,104 @@ $env:AKIT_LOG_PATH = (Resolve-Path '.\my-match.wpilog').Path
 Remove-Item Env:AKIT_LOG_PATH
 ```
 
-The sibling `_replay.wpilog` contains `ReplayOutputs`. Preserve original logs and use matching code and log schemas. Old 2026 logs use different timestamps and inputs. Desktop SIM writes under `logs/`. Keep the matching auto files and library versions with the log. Replay reads logged configuration, DS, named selection, pose controls, drive, calibration, camera and Quest inputs without opening hardware.
+Replay writes a new file ending in `_replay.wpilog`. Use the same code version and auto files as the original match. Logs from our 2026 robots can't be replayed with this program.
 
-## Add and transfer a mechanism
+## Adding a mechanism
 
-1. Copy the structure of `ExampleMotor`. Give the mechanism its own Commands v3 requirement, logged inputs, real IO and a disconnected or simulated IO. Keep bus, installed flag, IDs, measured settings and limits in configuration. Validate collisions on the mechanism bus as devices are added.
-2. Create hardware only for an installed real device. Read before scheduling, renew outputs each loop, stop on missing data, disable, cancellation and close. Bind a command only after reviewing current limits, direction, travel limits and interlocks for the actual mechanism.
-3. The example accepts `motor=OFF` or the actual brushless SPARK MAX ID on `mechanismBus`. It has no driver binding and uses stored device settings. `runVolts` illustrates ownership. Its disconnected implementation stays off in SIM and replay. Verify the hardware settings before using it.
-4. Use the same dedicated native mechanism port and ID plan on both robots wherever possible. Enable on TEST, tune, record and replay, then merge the validated code. Disable the mechanism in TEST, restart and verify. Power down, move the assembly, controllers and wiring, check termination and enable the same IDs in COMPETITION. Redeploy and repeat low-output checks. No chassis branch belongs in the mechanism.
+[ExampleMotor](src/main/java/frc/robot/ExampleMotor.java) is a pattern to copy. It is one SPARK MAX on its own CAN bus, turned off unless the profile says `motor=` followed by its CAN ID.
 
+1. Copy the pattern: its own command requirement, logged inputs, a real version and a "not installed" version.
+2. Put the CAN bus, IDs and limits in the profile, not in Java, so the mechanism can move between robots.
+3. Keep mechanisms on a separate CAN bus from the drivetrain (`mechanismBus=`). Use the same bus and IDs on both robots where possible.
+4. Only bind a button after checking current limits, direction and travel limits on the real mechanism.
+5. Develop it on TEST. When it moves to COMPETITION, turn it off in the TEST profile, turn it on in the COMPETITION profile, and test at low power again.
 
 ## New season field
 
-FieldGeometry selects the season provider, then navgrid field_size, then the
-16.54 × 8.07 m practice fallback. Check Field/Source and resolve mismatches.
-After kickoff install the provider and independent reference layout. Follow
-[geometry validation](VALIDATION.md#field-geometry). Update each Limelight’s own
-field map because botpose uses the map on the camera. Swap the Elastic Field
-background and verify Blue Wall coordinates. Check provider symmetry and any `fieldSymmetry` override (rotational or mirrored), regenerate
-the navgrid in the GUI and inspect every path on both alliances. The shipped grid
-contains no obstacles. Update the simulation expectations and rerun validation.
+When the 2027 field is released, the field size and AprilTag positions need updating. Until then the code uses the navgrid's field size, or 16.54 × 8.07 m.
 
-## Pre-match checklist
+[Developer guide Part 13](docs/DEVELOPER.md) and the [field package notes](src/main/java/frc/robot/field/README.md) explain how to drop in Mechanical Advantage's FieldConstants file. Then check it against the official drawings using the steps in [Validation: Field geometry](VALIDATION.md#field-geometry). Also:
 
-1. In the DS OpMode dropdown select the auto while disabled. Verify the alliance,
-   name, drive status and actual placement. Hold has no start. Readiness is advisory.
-2. Check pose source, age, last accepted tag count (clears after 0.5 s), connected cameras and Quest.
-   READY requires current disabled vision and placement within tolerance. CHECK
-   calls for a manual check. NOT_READY identifies missing prerequisites. Resolve
-   unexpected warnings before enabling. With a complete drive away from FMS, Drive, Test controls or no selection shows neutral TELEOP. FMS requires an auto selection. Incomplete drive always shows NOT_READY. The Elastic Ready box is green only for READY. Read the DS reason for all other states.
-3. MOVE is the translation to start in the driver's view. Positive forward goes
-   away from your wall. Positive left goes to your left. ERROR heading is estimate
-   minus target. With no fix, verify placement physically before using fallback.
-4. Optional Elastic display. Save your layout first. Use Ctrl+O to import
-   [elastic-layout.json](dashboard/elastic-layout.json), connect to team 7768 and
-   select Pre-match. The Field widget reads Pose2d Robot and Pose2d[] Start under
-   /AdvantageKit/RealOutputs/Dashboard/Field. Empty Start means no target.
-   Keep Blue Wall coordinates. Rebuilt is a provisional background and widget
-   dimensions are illustrative. Check the field and bumper sizes on the actual robots.
-   Use the DS for selection. The dashboard also works without planner files.
+* Upload the new field map to every Limelight. Cameras use their own map.
+* Check whether the field is rotated (the default) or mirrored. Set `fieldSymmetry` if needed.
+* Update the Elastic field picture, regenerate the navgrid in the PathPlanner GUI, and check every path on both alliances.
 
-## Final alignment and path response
+## Lining up on a target (for programmers)
 
-Enable `testAuto=true` for **Checkout align 0.5 m**. It follows Checkout from
-the measured start, turns to +90° relative at the half-metre endpoint and holds.
-Use `Align.toPose(drive, targetSupplier, drive.config.align())` and inspect
-`outcome()`. Wrap scoring with `Align.thenIfAligned(align, next)`. Only SUCCESS
-passes. TIMEOUT, INTERRUPTED and NO_LOCALIZATION stop. A zero-output loop separates
-alignment from the next action. With cameras, success needs a seed and recent
-absolute fix throughout settling. Without cameras it permits odometry alone,
-including UNSEEDED. Check `Align/OdometryOnly`. Never infer physical accuracy
-from odometry-only success.
-
-The pinned GraphFollower reads `drive.measured()` at initialization and seeds its
-previous chassis and module setpoint from that velocity. This remains unchanged.
-The replacement graph controller uses a moving lookahead with zero trajectory
-velocity at its feedback hook. The entire graph velocity is feedback, so these are also path limits. The pinned GraphWaypoint exposes angular acceleration. The guard allows the larger of that value and the configured angular rate, including the GUI default of 720°/s². It exposes no translation acceleration. Raise correctionAcceleration explicitly for faster paths. Auto/CorrectionLimited reports clipping by the shared limiter. Braking toward zero passes immediately. Wheel feasibility limits still apply. The placement cap and shared field-axis correction
-limiter run there, before the fork generates wheel setpoints and torque feedforward.
-Checkout limits its P correction separately from its triangular profile and keeps
-the total speed cap. Reductions toward zero pass immediately. Align uses the same
-helper. The fused pose stays unsmoothed. Driver shaping, speed ceilings and optional
-teleop slew are unchanged.
+[Align](src/main/java/frc/robot/Align.java) drives to a target pose and reports how it went. Use `Align.toPose(drive, targetSupplier, drive.config.align())`, then `Align.thenIfAligned(align, next)` to run the next action only if alignment succeeded. The outcome is SUCCESS, TIMEOUT, INTERRUPTED or NO_LOCALIZATION. With cameras configured, SUCCESS also needs a recent camera fix. Without cameras it can succeed on wheel odometry alone (`Align/OdometryOnly`), which may not be accurate on the real field.
 
 ## Practice settings
 
-Optional local properties apply to both robots. Values below are **starting points
-for practice tuning**. Check units, timing, mounts and measured errors before
-changing thresholds. Keep only one entry per key. Remove per-camera keys when
-removing the corresponding name.
+All of these go in a robot's profile. Leave them out to use the default. **Each setting may appear only once.** When you remove a camera from `cameras=`, also remove every setting ending in that camera's name.
 
-| Keys in order | Defaults | Meaning |
+These defaults are starting points. Change them only after looking at logs from practice ([PRACTICE.md](PRACTICE.md)).
+
+**Driving and testing**
+
+| Setting | Default | What it does |
 |---|---|---|
-| `visionGateMetres`, `visionGateDegrees` | 2, 60 | Historical innovation limits |
-| `reseedMetres`, `reseedDegrees`, `reseedFrames` | 0.3, 10, 5 | Pairwise offset agreement and minimum distinct frames |
-| `refineMetres`, `refineDegrees` | 0.05, 2 | Disabled stationary correction |
-| `refineMaxDistance`, `refineMinInterval`, `seedWindowSeconds` | 4 m, 1 s, 1 s | Tune stationary range, reset cooldown and disabled agreement window |
-| `visionExpiry`, `visionFuture`, `visionHold` | 1, 0.02, 0.06 s | History age (maximum 1.5 s), future tolerance, reorder hold |
-| `reseedMaxDegPerSec` | 90 | Recovery and paired MT2 preference spin ceiling |
-| `visionSpinGain`, `visionAgeGain` | 0.25 per rad/s, 1 per s | Additive uncertainty inflation above unity |
-| `singleTagHeading`, `mt2MatchSeconds` | 3, 0.010 s | Single-tag MT1 heading multiplier and same-camera matching tolerance |
-| `questLinear`, `questAngular`, `questResetWait` | 0.02 m, 0.035 rad, 0.25 s | Relative noise and reset guard. Unconfirmed alignment increases both deviations fivefold |
-| `mt2Linear.NAME` | 1.0 | Tune MT2 translation deviation multiplier |
-| `calibrationPipeline.NAME` | 0 | Verify the device index when switching |
-| `testController` | false | Explicit Xbox opt-in for Drive teleop away from FMS |
-| `testSpeedFraction` | 0.25 | Tune test speed ceiling in (0, 1] |
-| `enabledPipeline.NAME` | 0 | Camera pipeline index 0–9 when switching |
-| `correctionAcceleration`, `correctionAngularAcceleration` | 3 m/s², 6 rad/s² | Autonomous feedback increases |
-| `alignTranslationP`, `alignHeadingP` | 5, 5 per s | Field translation and wrapped heading gains |
-| `toleranceMetres`, `toleranceDegrees` | 0.03, 2 | Final pose bounds |
-| `settleMps`, `settleDegPerSec`, `settleSeconds` | 0.05, 5, 0.25 | Measured motion bounds and continuous dwell |
-| `alignTimeout`, `alignMaxFixAge` | 2, 1 s | Deadline and absolute localization age |
-| `alignMaxMps`, `alignMaxDegPerSec` | 1.5, 180 | Alignment speed limits |
-| `readyFixAge`, `readyMetres`, `readyDegrees` | 2 s, 0.15 m, 5° | Advisory readiness thresholds |
-| `posePreset.NAME` | none on hardware | Measured blue x, y, degrees. SIM defines Side for validation |
+| `speedFraction` | 1 | Top speed as a fraction (0.2 = 20%). Use a low value for first tests |
+| `acceleration`, `braking` | off | Limit how fast the robot speeds up and slows down (m/s²) |
+| `angularAcceleration` | off | Limit how fast turning speeds up (rad/s²) |
+| `driverStick` | any | `any` warns about an unusual joystick type but lets it drive. `strict` only drives with the expected type |
+| `testController` | false | Allows Xbox test controls during Drive. Pit only |
+| `testSpeedFraction` | 0.25 | Speed limit for Xbox test driving, from more than 0 up to 1 |
+| `testAuto` | false (true in SIM) | Shows the two relative checkout autos |
 
-The Gradle switch `-Pquestnav=vendored` is the default. Use `off` to omit the
-client. `vendordep` is reserved for a future compatible adapter. See the
-[upgrade checklist](third_party/questnav/README.md). The runtime `quest` property
-still defaults to off. See [practice validation](PRACTICE.md) before field use.
+**Starting position and autonomous**
+
+| Setting | Default | What it does |
+|---|---|---|
+| `startPose` | none | A fixed blue-origin start, `x,y,degrees` |
+| `posePreset.NAME` | none on robots | Named positions for the dashboard, `x,y,degrees`. SIM defines `Side` |
+| `autoStartMode` | run | `run` slows corrections when placement is off. `hold` stays still |
+| `autoStartMetres`, `autoStartDegrees` | 0.5, 15 | How far off is "off" |
+| `autoCorrectionMps`, `autoCorrectionDegPerSec` | 1, 90 | Correction speed limits while off |
+| `correctionAcceleration`, `correctionAngularAcceleration` | 3 m/s², 6 rad/s² | How fast autonomous corrections may grow |
+| `pathFeedforwardScale` | 0.5 TEST and SIM, 1 COMPETITION | How much of PathPlanner's motor torque estimate to use, 0 to 1 |
+| `fieldSymmetry` | from the field file (rotational) | `rotational` or `mirrored` |
+| `readyFixAge`, `readyMetres`, `readyDegrees` | 2 s, 0.15 m, 5° | Limits for a green READY |
+
+**Cameras** (replace NAME with the camera's name)
+
+| Setting | Default | What it does |
+|---|---|---|
+| `cameras` | empty | Comma-separated camera names |
+| `camera.NAME` | required for each camera | Trust factor then forward, side, up, roll, pitch, yaw. `device` uses the position stored on the camera |
+| `linear.NAME`, `angular.NAME` | 0.02, 0.04 | Base uncertainty in metres and radians. Bigger means less trust |
+| `mt2.NAME`, `mt2Linear.NAME` | false, 1.0 | Use MegaTag2, and how much to trust its position |
+| `switchModes.NAME` | false | Let the code change pipelines |
+| `disabledPipeline.NAME`, `enabledPipeline.NAME`, `calibrationPipeline.NAME` | 0 | Pipeline numbers 0 to 9 |
+
+**Vision tuning** (advanced)
+
+| Setting | Default | What it does |
+|---|---|---|
+| `visionGateMetres`, `visionGateDegrees` | 2, 60 | While enabled, frames farther than this from the current estimate aren't blended in. Several agreeing frames can still trigger a big correction |
+| `reseedMetres`, `reseedDegrees`, `reseedFrames` | 0.3, 10, 5 | How closely frames must agree before a big correction |
+| `refineMetres`, `refineDegrees` | 0.05, 2 | Smallest correction while disabled and still |
+| `refineMaxDistance`, `refineMinInterval`, `seedWindowSeconds` | 4 m, 1 s, 1 s | Tag distance limit, time between corrections, agreement window |
+| `visionExpiry`, `visionFuture`, `visionHold` | 1, 0.02, 0.06 s | How old a frame may be (at most 1.5 s), how far in the future, how long to wait for late frames |
+| `reseedMaxDegPerSec` | 90 | No big corrections while spinning faster than this |
+| `visionSpinGain`, `visionAgeGain` | 0.25 per rad/s, 1 per s | Trust less while spinning or when frames are old |
+| `singleTagHeading`, `mt2MatchSeconds` | 3, 0.010 s | Extra heading doubt for one tag, MegaTag2 matching window |
+| `questLinear`, `questAngular`, `questResetWait` | 0.02 m, 0.035 rad, 0.25 s | QuestNav uncertainty and reset wait |
+
+**Lining up** (`Align`)
+
+| Setting | Default | What it does |
+|---|---|---|
+| `alignTranslationP`, `alignHeadingP` | 5, 5 | How hard it corrects |
+| `toleranceMetres`, `toleranceDegrees` | 0.03, 2 | How close counts as lined up |
+| `settleMps`, `settleDegPerSec`, `settleSeconds` | 0.05, 5, 0.25 | How still, and for how long |
+| `alignTimeout`, `alignMaxFixAge` | 2, 1 s | Give-up time, and how old a camera fix may be |
+| `alignMaxMps`, `alignMaxDegPerSec` | 1.5, 180 | Speed limits |
+
+## Build options
+
+| Option | Values | Default |
+|---|---|---|
+| `-Ppathplanner=` | `true`, `false` | `true` when the [pinned PathPlanner jar](third_party/pathplanner/README.md) is present |
+| `-Pquestnav=` | `vendored`, `off`, `vendordep` | `vendored`. `vendordep` is reserved for a future official library |
+
+Add them to any `gradlew.bat` command, for example `.\gradlew.bat deploy -Ppathplanner=false`.

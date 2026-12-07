@@ -60,7 +60,7 @@ Button 8 does nothing during autonomous. Don't press it.
 
 This is for the field setup crew, not for driving. It is explained on the [field setup card](FIELD_SETUP.md).
 
-* A **short tap** sets which way the robot faces, the same as in teleop. It takes effect when you let go.
+* A **short tap** sets which way the robot faces, the same as in teleop. It takes effect when you let go. If that changes the heading by more than 10°, the robot also stops trusting the position it got from the cameras or the crew, and the crew has to set it again.
 * **Holding it for two seconds** tells the robot "I am sitting exactly on the start spot for the selected auto".
 
 Don't touch button 8 while the robot sits on the field waiting for the match unless the field setup crew asks you to.
@@ -91,7 +91,8 @@ While the robot is enabled, the Driver Station message area shows up to four lin
 |---|---|
 | Missing driver joystick on port 0 | The joystick is unplugged or in the wrong USB slot. The robot will not drive. Disable, fix the cable or the slot, center the stick, then enable. |
 | Xbox on port 0 | The Xbox controller is in slot 0. Unplug it and put the joystick in slot 0. |
-| Port 0 needs a non-gamepad joystick | Something other than the joystick is in slot 0. Put the joystick there. |
+| Port 0 needs a joystick with axes 0, 1 and 2 | Something other than the joystick is in slot 0. Put the joystick there. |
+| Unexpected port 0 type | The robot doesn't recognize the joystick type. Usually you can still drive. Tell a programmer after the match. |
 | Test controller ignored | An Xbox controller is plugged in. The robot is ignoring it, which is correct. Unplug it after the match. |
 | Teleop started without a field pose | The robot doesn't know where it is. You can still drive. Use button 8 if "away from you" is wrong. |
 | QuestNav disconnected or tracking lost | One of the position sensors has dropped out. Keep driving. Tell the coach after the match. |
