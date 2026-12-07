@@ -32,7 +32,7 @@ public final class Robot extends LoggedOpModeRobot {
   private Vision vision;
   private ExampleMotor motor;
   private double now, previous;
-  private Paths.Auto selected;
+  private AutoSource.Auto selected;
 
   private boolean red() {
     return MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
@@ -95,22 +95,18 @@ public final class Robot extends LoggedOpModeRobot {
     vision = new Vision(config, replay);
     addOpMode(RobotMode.TELEOPERATED, "Drive", () -> mode(null, this::manual, true));
     addOpMode(RobotMode.AUTONOMOUS, "00 Hold", () -> mode(null, drive::idle, false));
-    try {
-      Paths.configure(drive, this::red);
-      for (var auto : Paths.discover())
-        addOpMode(RobotMode.AUTONOMOUS, auto.name(), () -> mode(auto, auto::command, false));
-      if (config.testAuto())
-        addOpMode(
-            RobotMode.AUTONOMOUS,
-            Paths.RELATIVE,
-            () -> mode(null, () -> Paths.follow(Paths.checkout(drive.pose())), false));
-    } catch (RuntimeException | LinkageError e) {
-      Notices.warning("Planner", "PathPlanner unavailable " + e, true);
-    }
+    var source = AutoSource.open(drive, this::red);
+    for (var auto : source.autos())
+      addOpMode(RobotMode.AUTONOMOUS, auto.name(), () -> mode(auto, auto::command, false));
+    if (config.testAuto())
+      addOpMode(
+          RobotMode.AUTONOMOUS,
+          AutoSource.RELATIVE,
+          () -> mode(null, () -> Checkout.follow(drive), false));
     publishOpModes();
   }
 
-  private OpMode mode(Paths.Auto auto, Supplier<Command> factory, boolean teleop) {
+  private OpMode mode(AutoSource.Auto auto, Supplier<Command> factory, boolean teleop) {
     selected = auto;
     return new OpMode() {
       private Command command;

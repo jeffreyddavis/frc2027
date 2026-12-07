@@ -246,12 +246,10 @@ class RobotTest {
   void checkoutRespectsInitialHeadingAndRequirement() throws Exception {
     var c = sim();
     try (var d = new Drive(c, c.drive(false))) {
-      var p = Paths.checkout(new Pose2d(2, 3, Rotation2d.CCW_90DEG));
-      assertEquals(2, p.getPathPoses().getLast().getX(), 1e-9);
-      assertEquals(3.5, p.getPathPoses().getLast().getY(), 1e-9);
-      com.pathplanner.lib.command3.AutoBuilder.resetForTesting();
-      Paths.configure(d, () -> false);
-      assertTrue(Paths.follow(p).requires(d));
+      var end = Checkout.end(new Pose2d(2, 3, Rotation2d.CCW_90DEG));
+      assertEquals(2, end.getX(), 1e-9);
+      assertEquals(3.5, end.getY(), 1e-9);
+      assertTrue(Checkout.follow(d).requires(d));
     }
   }
 

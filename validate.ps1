@@ -1,6 +1,8 @@
 # Finite desktop check. Run from PowerShell with JDK 25 selected.
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
+$oldOff=$env:FRC_NO_PLANNER
+$planner="true"
 $oldOffset=$env:FRC_SIM_OFFSET
 $oldRed=$env:FRC_SIM_RED
 $oldVision=$env:FRC_SIM_VISION
@@ -8,7 +10,7 @@ $oldConfig=$env:FRC_SIM_CONFIG
 $oldJava = $env:JAVA_HOME
 $oldReplay = $env:AKIT_LOG_PATH
 function Gradle {
-    & .\gradlew.bat --console plain @args
+    & .\gradlew.bat --console plain "-Ppathplanner=$planner" @args
     if ($LASTEXITCODE -ne 0) { throw "Gradle failed ($LASTEXITCODE)" }
 }
 try {
@@ -18,7 +20,13 @@ try {
     Gradle clean build verifySystemcore
     Gradle deploy --dry-run
     $env:FRC_SIM_CONFIG = (Resolve-Path config/SIM.properties).Path
-    foreach ($scenario in 'blue','vision','offset','red') {
+    foreach ($scenario in 'blue','vision','offset','red','standalone') {
+        $env:FRC_NO_PLANNER = ($scenario -eq 'standalone').ToString().ToLowerInvariant()
+        if ($scenario -eq 'standalone') {
+            $planner="false"
+            Gradle build verifySystemcore
+            Gradle deploy --dry-run
+        }
         $env:FRC_SIM_RED = ($scenario -eq 'red').ToString().ToLowerInvariant()
         $env:FRC_SIM_OFFSET = ($scenario -eq 'offset').ToString().ToLowerInvariant()
         $env:FRC_SIM_VISION = ($scenario -in 'vision','offset').ToString().ToLowerInvariant()
@@ -41,6 +49,7 @@ try {
     $env:FRC_SIM_RED=$oldRed
     $env:FRC_SIM_VISION=$oldVision
     $env:FRC_SIM_OFFSET=$oldOffset
+    $env:FRC_NO_PLANNER=$oldOff
     Pop-Location
 }
 

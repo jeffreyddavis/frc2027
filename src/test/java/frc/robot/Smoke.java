@@ -24,7 +24,15 @@ public final class Smoke {
                       Thread.sleep(500);
                       var options = DriverStationSim.getOpModeOptions();
                       for (var option : options) System.out.println("DS option " + option.name);
-                      for (String name : new String[] {"Test - Forward 0.5m", Paths.RELATIVE}) {
+                      boolean off = Boolean.parseBoolean(System.getenv("FRC_NO_PLANNER"));
+                      if (off
+                          && java.util.Arrays.stream(options)
+                              .anyMatch(o -> o.name.equals("Test - Forward 0.5m")))
+                        throw new AssertionError("Planner still loaded");
+                      for (String name :
+                          off
+                              ? new String[] {"00 Hold", AutoSource.RELATIVE}
+                              : new String[] {"Test - Forward 0.5m", AutoSource.RELATIVE}) {
                         long id =
                             java.util.Arrays.stream(options)
                                 .filter(o -> o.name.equals(name))

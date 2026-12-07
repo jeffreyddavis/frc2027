@@ -4,7 +4,6 @@ import com.pathplanner.lib.command3.*;
 import com.pathplanner.lib.config.ModuleConfig;
 import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
-import com.pathplanner.lib.path.*;
 import com.pathplanner.lib.path2.*;
 import com.pathplanner.lib.util.*;
 import java.io.*;
@@ -12,18 +11,28 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import org.littletonrobotics.junction.Logger;
-import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.*;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.system.Filesystem;
 
-final class Paths {
-  static final String RELATIVE = "Checkout 0.5 m (relative)";
+final class Paths implements AutoSource {
+  private Pose2d target;
 
-  record Auto(String name, Pose2d blueStart, Command command) {
-    Pose2d start(boolean red) {
-      return red ? FlippingUtil.flipFieldPose(blueStart) : blueStart;
-    }
+  public Pose2d target() {
+    return target;
+  }
+
+  public List<Auto> autos() {
+    return discover();
+  }
+
+  public void connect(Drive drive, BooleanSupplier red) {
+    configure(drive, red);
+    GraphController.logTarget =
+        p -> {
+          target = p;
+          Logger.recordOutput("Auto/TargetPose", p);
+        };
   }
 
   static DCMotor motor(RobotConfig c) {
@@ -62,6 +71,8 @@ final class Paths {
   }
 
   static void configure(Drive drive, BooleanSupplier red) {
+    FlippingUtil.fieldSizeX = LENGTH;
+    FlippingUtil.fieldSizeY = WIDTH;
     registerNamedCommands();
     double resistance = motor(drive.config).R;
     AutoBuilder.configure(
@@ -124,21 +135,5 @@ final class Paths {
       Notices.warning("AutoFiles", "Cannot list autos " + e, true);
     }
     return autos;
-  }
-
-  static PathPlannerPath checkout(Pose2d start) {
-    var end = start.transformBy(new Transform2d(.5, 0, Rotation2d.ZERO));
-    var path =
-        new PathPlannerPath(
-            PathPlannerPath.waypointsFromPoses(start, end),
-            new PathConstraints(.5, .75, 1, 2),
-            new IdealStartingState(0, start.getRotation()),
-            new GoalEndState(0, start.getRotation()));
-    path.preventFlipping = true;
-    return path;
-  }
-
-  static Command follow(PathPlannerPath path) {
-    return AutoBuilder.followPath(path);
   }
 }

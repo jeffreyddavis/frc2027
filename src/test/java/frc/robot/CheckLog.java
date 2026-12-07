@@ -77,6 +77,17 @@ public final class CheckLog {
       if (!(Math.abs(startY - 2.3) < .03 && Math.abs(endY - 2) < .035))
         throw new AssertionError("No lateral convergence");
     }
+    if (Boolean.parseBoolean(System.getenv("FRC_NO_PLANNER"))) {
+      if (!sawPath
+          || !sawTarget
+          || enables != 3
+          || Math.abs(firstEnd) > .001
+          || Math.abs(pose[0] - .5) > .04
+          || turn < .1
+          || Arrays.stream(v).anyMatch(x -> x != 0))
+        throw new AssertionError("Standalone checkout failed");
+      return result;
+    }
     if (!sawPath
         || !sawTarget
         || !selectedDisabled
