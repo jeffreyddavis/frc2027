@@ -10,6 +10,43 @@ import org.wpilib.math.kinematics.*;
 import org.wpilib.networktables.*;
 
 class DelayedTest {
+  @Test
+  void slowSeedAndRefinementLimits() throws Exception {
+    for (double distance : new double[] {3, 6})
+      try (var d = new Drive(RobotTest.sim(), new MigrationTest.Fake())) {
+        for (int i = 0; i < 5; i++) {
+          double now = 1 + i / 6.0;
+          d.read(now);
+          d.addVision(fix(now, 0), true, true, true);
+        }
+        assertEquals(PoseSeeder.State.VISION, d.seed.state);
+        double last = -10;
+        for (int i = 0; i < 150; i++) {
+          double now = 2 + i * .02;
+          d.read(now);
+          long before = d.resets;
+          var p = new Pose2d((i / 10) % 2 == 0 ? .06 : -.06, 0, Rotation2d.ZERO);
+          d.addVision(new Vision.Measurement(now, p, 100, 100, distance), true, true, true);
+          if (d.resets != before) {
+            assertTrue(now - last >= 1);
+            last = now;
+          }
+        }
+        if (distance == 6) assertEquals(0, d.seed.refineResets);
+        else assertTrue(d.seed.refineResets > 0 && d.seed.refineResets <= 3);
+      }
+  }
+
+  @Test
+  void slowWindowNoticeClears() throws Exception {
+    var c = RobotTest.sim().vision();
+    var seed = new PoseSeeder();
+    for (int i = 0; i <= 5; i++) seed.observeWindow(i, false, c);
+    assertTrue(seed.waiting(5, c));
+    seed.observeWindow(6, true, c);
+    assertFalse(seed.waiting(6, c));
+  }
+
   private double convergence(boolean paired) throws Exception {
     String name = paired ? "pairWeight" : "singleWeight";
     var c =

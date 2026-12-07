@@ -34,6 +34,9 @@ age in seconds. Single-tag MT1 inflates yaw. MT2 translation uses mt2Linear.NAME
 
 ## 1. Stationary references
 
+For the refinement check, sit still for 60 s. Pose/RefineResets should stay at 0 or 1.
+Investigate repeated changes before tuning the thresholds.
+
 Mark several known blue poses and headings. Record 15 seconds each with one
 camera, two, then Quest. Compare MountSource, tag count, Observation, CaptureSeconds,
 ArrivalSeconds, AgeSeconds, StdDev, Residual, Result and Counts with Drive/Pose,

@@ -312,7 +312,7 @@ final class Drive implements Mechanism, AutoCloseable {
             m.pose().getTranslation().minus(h.get().getTranslation()),
             m.pose().getRotation().minus(h.get().getRotation()));
     residual = new double[] {offset.getX(), offset.getY(), offset.getRotation().getDegrees()};
-    var error = new Vision.Measurement(t, offset, m.xy(), m.theta());
+    var error = new Vision.Measurement(t, offset, m.xy(), m.theta(), m.tagDistance());
     if (disabled && trusted && absolute) {
       boolean manual = seed.state == PoseSeeder.State.MANUAL;
       boolean initial = !manual && seed.state != PoseSeeder.State.VISION;
@@ -320,18 +320,24 @@ final class Drive implements Mechanism, AutoCloseable {
       if (!initial && !manual && near) seed.fresh = true;
       var mean = seed.rescue(error, true, c);
       boolean still = Arrays.stream(inputs.measured).allMatch(w -> Math.abs(w.velocity) < .05);
+      seed.observeWindow(now, mean != null, c);
+      boolean eligible = still && seed.canRefine(now, c);
       boolean refine =
-          still
+          eligible
               && !PoseSeeder.agree(
                   offset, new Pose2d(), config.refineMetres(), config.refineDegrees());
-      if (mean != null
-          && (initial
-              || !PoseSeeder.agree(mean, new Pose2d(), c.reseedMetres(), c.reseedDegrees())
-              || still
-                  && !PoseSeeder.agree(
-                      mean, new Pose2d(), config.refineMetres(), config.refineDegrees()))) {
-        correct(mean, t, true);
-        return initial ? Reason.SEED : Reason.RESEED_DISABLED;
+      if (mean != null) {
+        boolean relocate =
+            !PoseSeeder.agree(mean, new Pose2d(), c.reseedMetres(), c.reseedDegrees());
+        boolean adjust =
+            eligible
+                && !PoseSeeder.agree(
+                    mean, new Pose2d(), config.refineMetres(), config.refineDegrees());
+        if (initial || relocate || adjust) {
+          if (!initial && !relocate) seed.refined(now);
+          correct(mean, t, true);
+          return initial ? Reason.SEED : Reason.RESEED_DISABLED;
+        }
       }
       if (manual && mean != null) {
         seed.vision(t);

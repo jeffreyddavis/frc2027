@@ -87,7 +87,7 @@ class MigrationTest {
   }
 
   static Vision.Measurement fix(double t, double x) {
-    return new Vision.Measurement(t, new Pose2d(x, 0, Rotation2d.ZERO), .1, .1);
+    return new Vision.Measurement(t, new Pose2d(x, 0, Rotation2d.ZERO), .1, .1, 2);
   }
 
   static Vision.Reason seed(Drive d, double end, double x) {
@@ -122,7 +122,8 @@ class MigrationTest {
       seed(d, 2, 0);
       assertTrue(d.seed.fresh);
       assertEquals(1, d.resets);
-      seed(d, 3, .1);
+      // Separate the two placements by more than the one-second averaging window.
+      seed(d, 3.1, .1);
       assertEquals(2, d.resets);
       assertEquals(.1, d.pose().getX(), 1e-8);
     }

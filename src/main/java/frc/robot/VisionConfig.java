@@ -3,6 +3,9 @@ package frc.robot;
 import java.util.Properties;
 
 record VisionConfig(
+    double refineMaxDistance,
+    double refineMinInterval,
+    double seedWindowSeconds,
     double visionGateMetres,
     double visionGateDegrees,
     double reseedMetres,
@@ -30,6 +33,9 @@ record VisionConfig(
     int n = Integer.parseInt(p.getProperty("reseedFrames", "5").trim());
     if (n < 2 || n > 100) throw new IllegalArgumentException("reseedFrames must be 2..100");
     return new VisionConfig(
+        RobotConfig.positive(p, "refineMaxDistance", 4),
+        RobotConfig.positive(p, "refineMinInterval", 1),
+        RobotConfig.positive(p, "seedWindowSeconds", 1),
         RobotConfig.positive(p, "visionGateMetres", 2),
         RobotConfig.positive(p, "visionGateDegrees", 60),
         RobotConfig.positive(p, "reseedMetres", 0.3),

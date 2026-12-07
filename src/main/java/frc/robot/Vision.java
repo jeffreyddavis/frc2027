@@ -6,7 +6,11 @@ import org.wpilib.math.geometry.*;
 import org.wpilib.networktables.*;
 
 final class Vision implements AutoCloseable {
-  record Measurement(double time, Pose2d pose, double xy, double theta) {}
+  record Measurement(double time, Pose2d pose, double xy, double theta, double tagDistance) {
+    Measurement(double time, Pose2d pose, double xy, double theta) {
+      this(time, pose, xy, theta, Double.POSITIVE_INFINITY);
+    }
+  }
 
   enum Reason {
     ACCEPTED,
@@ -110,13 +114,14 @@ final class Vision implements AutoCloseable {
             linear * scale,
             mt2
                 ? Double.POSITIVE_INFINITY
-                : angular * scale * (tags == 1 ? c.singleTagHeading() : 1)),
+                : angular * scale * (tags == 1 ? c.singleTagHeading() : 1),
+            a[9]),
         null);
   }
 
   static Measurement weight(Measurement m, double spin, double age, VisionConfig c) {
     double gain = 1 + c.visionSpinGain() * Math.abs(spin) + c.visionAgeGain() * Math.max(0, age);
-    return new Measurement(m.time, m.pose, m.xy * gain, m.theta * gain);
+    return new Measurement(m.time, m.pose, m.xy * gain, m.theta * gain, m.tagDistance);
   }
 
   static final class PoseWatch {

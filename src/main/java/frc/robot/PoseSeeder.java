@@ -35,6 +35,32 @@ final class PoseSeeder {
   double lastFix = Double.NEGATIVE_INFINITY;
   private final java.util.ArrayDeque<Vision.Measurement> window = new java.util.ArrayDeque<>();
   private int reseeds;
+  int refineResets;
+  private double lastRefine = Double.NEGATIVE_INFINITY,
+      waitingSince = Double.NaN,
+      lastTrusted = Double.NEGATIVE_INFINITY;
+
+  boolean canRefine(double now, VisionConfig c) {
+    return now - lastRefine >= c.refineMinInterval()
+        && window.stream().allMatch(f -> f.tagDistance() < c.refineMaxDistance());
+  }
+
+  void refined(double now) {
+    lastRefine = now;
+    refineResets++;
+  }
+
+  boolean waiting(double now, VisionConfig c) {
+    return now - waitingSince >= 5 && now - lastTrusted <= Math.max(2, c.seedWindowSeconds());
+  }
+
+  void observeWindow(double now, boolean filled, VisionConfig c) {
+    if (Double.isNaN(waitingSince) || now - lastTrusted > Math.max(2, c.seedWindowSeconds()))
+      waitingSince = now;
+    lastTrusted = now;
+    if (filled || fresh) waitingSince = Double.NaN;
+  }
+
   private boolean teleopUnseeded;
 
   static boolean agree(Pose2d a, Pose2d b, double metres, double degrees) {
@@ -45,6 +71,7 @@ final class PoseSeeder {
 
   void clear() {
     window.clear();
+    waitingSince = Double.NaN;
   }
 
   // Field-axis capture errors remove odometry travel between observations.
@@ -53,7 +80,7 @@ final class PoseSeeder {
     if (window.stream().anyMatch(f -> f.time() == m.time())) return null;
     if (!window.isEmpty() && m.time() < window.getLast().time()) return null;
     while (!window.isEmpty()
-        && (m.time() - window.getFirst().time() > (disabled ? .5 : 1)
+        && (m.time() - window.getFirst().time() > (disabled ? c.seedWindowSeconds() : 1)
             || window.stream()
                 .anyMatch(f -> !agree(f.pose(), m.pose(), c.reseedMetres(), c.reseedDegrees()))))
       window.removeFirst();
@@ -145,6 +172,12 @@ final class PoseSeeder {
       teleopUnseeded = false;
       Notices.warning("AutoStart", "Check starting position", false);
     }
+    Logger.recordOutput("Pose/RefineResets", refineResets);
+    Notices.show(
+        "SeedWindow",
+        "Vision frames arriving but no seed yet",
+        disabled && waiting(drive.now, drive.config.vision()),
+        Alert.Level.LOW);
     Logger.recordOutput("Pose/CorrectionLimited", limited);
     Logger.recordOutput("Pose/AutoHeld", held);
     Logger.recordOutput("Pose/DistanceToAutoStart", e.metres());
