@@ -91,7 +91,7 @@ scp .\config\TEST.local.properties systemcore@robot.local:/home/systemcore/7768.
 
 * Pick **Drive** for teleop and **00 Hold** for an auto that stays still.
 * Drive is field-relative. The left Xbox stick or flight stick moves the robot, and right X or twist turns it. Translation flips once for red. Unknown alliance defaults to blue.
-* TEST uses radial deadband 0.025, turn deadband 0.02, cubic blending and two layers of rate limiting. COMPETITION uses a 0.1 deadband, squared response and 0.7 turn input. The [developer guide](docs/DEVELOPER.md) explains the rates.
+* TEST uses flight stick deadbands of 0.025 radial and 0.02 turn or 0.08 for both on Xbox, cubic blending and two layers of rate limiting. COMPETITION uses a 0.1 deadband, squared response and 0.7 turn input. The [developer guide](docs/DEVELOPER.md) explains the rates.
 * Field coordinates always start at the **blue** alliance wall: +X points away from blue, +Y points left when standing at blue, and positive angles are counterclockwise. Wheel modules are always listed front left, front right, back left, back right.
 * The robot stops driving if it is disabled, loses the Driver Station, loses the selected driver in teleop, or gets a bad command. Center the stick before plugging it back in.
 * **A fault does not shut down the whole drivetrain.** If one device fails, the others keep working, and the code keeps trying to set up the missing one. Watch the Driver Station warnings and disable yourself if the robot isn't safe.
@@ -128,7 +128,7 @@ Both profiles use one field pose. The software heading integrates wheel rotation
 | T.16000M or T16000M | First matching slot when no Xbox is present | Drive using axes 0–2 and axis 3 for the live wheel cap |
 | Xbox | 1 only | Utility → Test controls, off FMS only |
 
-* Center translation and turn within 0.06 and release reset and stick 8 for 100 ms after connecting, changing devices or entering Drive. Invalid input stops manual motion. Check `Driver/Selected` and `Driver/CenteredAndReady`.
+* Center translation and turn within 0.06 on the flight stick or within the Xbox deadband (0.08 TEST, 0.10 COMPETITION) and release reset and stick 8 for 100 ms after connecting, changing devices or entering Drive. Invalid input stops manual motion. Check `Driver/Selected` and `Driver/CenteredAndReady`.
 * With the slider fully back, centered or fully forward the limit is 0%, 50% or 100% of the configured maximum. Autonomous ignores driver controls.
 * Flight stick labels start at 1. Button 8 alone reads 128. Xbox A uses bit 0.
 * The button tables live in the [driver guide](docs/DRIVER.md#joystick-buttons) and [developer guide](docs/DEVELOPER.md#part-10-the-xbox-test-controller). They are generated from the code. After changing a button, run `.\gradlew.bat buttonDocs`.

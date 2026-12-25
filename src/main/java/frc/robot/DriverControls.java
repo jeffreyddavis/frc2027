@@ -84,6 +84,7 @@ final class DriverControls {
   private final Drive drive;
   private final PosePanel panel;
   private boolean disabled, teleop, red, held, waiting;
+  private double unarmedSince = Double.NaN;
   private double since, neutralSince = Double.NaN, lastPoll = Double.NaN;
   private String name;
   private Pose2d start;
@@ -198,7 +199,8 @@ final class DriverControls {
       drive.stop();
       return;
     }
-    drive.manual(selected.forward, selected.left, selected.turn, red, selected.scale);
+    drive.manual(
+        selected.forward, selected.left, selected.turn, red, selected.scale, selected.xbox);
   }
 
   void update(boolean disabled, boolean teleop, boolean red, String name, Pose2d start) {
@@ -214,13 +216,14 @@ final class DriverControls {
         || !next.type.equals(selected.type)
         || !next.name.equals(selected.name)
         || !Double.isFinite(now)
-        || now < lastPoll
-        || now - lastPoll > .1 && !ready) {
+        || now < lastPoll) {
+      unarmedSince = Double.NaN;
       ready = false;
       neutralSince = Double.NaN;
       previous = NONE;
       held = true;
     }
+    if (!ready && now - lastPoll > .1) neutralSince = Double.NaN;
     lastPoll = now;
     selected = next;
     this.disabled = disabled;
@@ -229,13 +232,17 @@ final class DriverControls {
     this.name = name;
     this.start = start;
     if (!ready && allowed && next.valid && Double.isFinite(now)) {
+      double threshold = next.xbox ? Drive.xboxDeadband(drive.config) : .06;
       if (next.reset
           || next.stick(START)
-          || Math.hypot(next.forward, next.left) > .06
-          || Math.abs(next.turn) > .06) neutralSince = Double.NaN;
+          || Math.hypot(next.forward, next.left) > threshold
+          || Math.abs(next.turn) > threshold) neutralSince = Double.NaN;
       else if (Double.isNaN(neutralSince)) neutralSince = now;
       else ready = now - neutralSince >= .100 - 1e-9;
     }
+    if (!teleop || !next.valid || ready) unarmedSince = Double.NaN;
+    else if (Double.isNaN(unarmedSince)) unarmedSince = now;
+    Notices.warning("DriverNeutral", "Centre the sticks to start driving", now - unarmedSince >= 1);
     // Clear outputs on loss without synthesizing releases or taps.
     for (var binding : BINDINGS) binding.apply(this, ready ? next : NONE, previous);
     Logger.recordOutput(

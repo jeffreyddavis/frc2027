@@ -82,4 +82,43 @@ class RoundSevenTest {
       assertEquals(0, d.heading().getDegrees(), 1e-9);
     }
   }
+
+  @ParameterizedTest(name = "{0} neutral and drift")
+  @ValueSource(strings = {"TEST", "COMPETITION"})
+  void neutral(String id) throws Exception {
+    var io = new PracticeTest.Wheels();
+    try (var d = new Drive(profile(id), io);
+        var panel = new PosePanel(true)) {
+      var driver = new DriverControls(d, panel);
+      var pad = driver.ports[1];
+      ControllerTest.pad(pad);
+      pad.axes[1] = pad.axes[2] = .07;
+      for (int i = 0; i <= 15; i++) {
+        d.now = .02 * i;
+        driver.update(false, true, false, "Drive", null);
+        driver.driveStick();
+        d.commit(true, .02);
+      }
+      assertTrue(driver.ready);
+      assertNotNull(io.command);
+      assertEquals(0, io.peak(), 1e-9);
+      pad.connected = false;
+      ControllerTest.stick(driver.in);
+      driver.in.axes[0] = .07;
+      String message = "Centre the sticks to start driving";
+      for (int i = 0; i <= 50; i++) {
+        d.now = 1 + i * .02;
+        driver.update(false, true, false, "Drive", null);
+        assertFalse(driver.ready);
+        assertEquals(i == 50, Notices.warnings().contains(message));
+      }
+      driver.in.axes[0] = 0;
+      for (int i = 1; i <= 6; i++) {
+        d.now = 2 + i * .02;
+        driver.update(false, true, false, "Drive", null);
+      }
+      assertTrue(driver.ready);
+      assertFalse(Notices.warnings().contains(message));
+    }
+  }
 }

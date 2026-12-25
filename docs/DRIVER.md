@@ -11,6 +11,8 @@ Before the match, the field setup crew follows the [field setup card](FIELD_SETU
 3. Center both sticks or center the flight stick and its twist. Release A and the heading and start buttons. Stay centered for at least **0.1 second** after enabling Drive, after any swap and after a disconnect. The slider can be anywhere. Wait for `Driver/CenteredAndReady`.
 4. Check that the Driver Station shows the right alliance color (red or blue). If the alliance is unknown, the robot assumes blue. On the red alliance, that would make the controls go the wrong way.
 
+At the start of teleop, let go of the sticks for a moment so the robot can start driving. If you see “Centre the sticks to start driving”, release the sticks and reset buttons.
+
 ## How the robot drives
 
 The robot drives **field-relative**. That means directions are about the field as you see it from your driver station wall, not about which way the robot is facing.

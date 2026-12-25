@@ -229,6 +229,9 @@ class ControllerTest {
         assertFalse(d.testing || v.testCalibration);
         assertTrue(s.getRunningCommandsFor(d).isEmpty());
         assertEquals(0, d.heading().getDegrees(), 1e-8);
+        // The first REV input slew step is still inside the Xbox deadband.
+        driver.driveStick();
+        d.commit(true, .02);
         assertTrue(io.output[0].velocity > 0);
       }
     }

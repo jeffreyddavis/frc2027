@@ -361,6 +361,8 @@ class PracticeTest {
         driver.update(false, true, false, "Drive", null);
         driver.driveStick();
         d.commit(true, .02);
+        driver.driveStick();
+        d.commit(true, .02);
         assertTrue(io.peak() > 0);
         // DS lost with a still-populated device snapshot.
         driver.update(false, false, false, "Drive", null);

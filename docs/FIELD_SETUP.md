@@ -65,7 +65,7 @@ Looking down at the robot from above:
 
 ## 5. Buttons that help (robot disabled)
 
-Check the selected controller and wait centered for 0.1 second. Xbox takes priority. The two-second hold works only with a selected flight stick. With Xbox selected, use the dashboard to set the start.
+Check the selected controller. Let go of the sticks for 0.1 second when Drive starts. Xbox takes priority. The two-second hold works only with a selected flight stick. With Xbox selected, use the dashboard to set the start.
 
 | Do this on the active controller | What happens | When to use it |
 |---|---|---|

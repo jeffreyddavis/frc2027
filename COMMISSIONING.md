@@ -150,6 +150,7 @@ Guide: [developer guide Part 3](docs/DEVELOPER.md). Do this the first time on ea
 
 - [ ] With reduced `speedFraction` and a spotter, check `Driver/Selected` with the flight stick alone, then Xbox on 0, then a second Xbox on 1. USB 1 Xbox wins. Verify actual names, types, axis masks and button masks.
 - [ ] On a flight stick in slot 0, button 8 reads 128 and 2 reads 2 under `Joystick/Buttons`. Test forward, left and turn. Check red and blue forward with Xbox A, TEST stick 2 and COMPETITION stick 8. After a large disabled change, confirm placement again.
+- [ ] Record both Xbox sticks at rest. On TEST, check that values inside 0.08 let the robot start without creeping. A tilted stick should show “Centre the sticks to start driving” after one second in Drive.
 - [ ] Confirm zero drive on disconnect and with the replacement tilted or reset held. Center and release for 100 ms, including after enabling. Check the same behavior switching back.
 - [ ] Compare `Speed/PeakCommandMps` with `Speed/PeakMeasuredMps` after settling at 0, 25, 50, 75 and 100% slider. Repeat with combined turn and translation. Xbox ignores slider and triggers. Verify braking before increasing the profile limit.
 - [ ] In Drive, A aligns heading and no Xbox button starts pit actions. In Utility → Test controls off FMS, USB 1 Xbox A and B point the wheels straight and sideways. Release stops. Two actions together cancel.

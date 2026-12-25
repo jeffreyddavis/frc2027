@@ -436,10 +436,20 @@ final class Drive implements Mechanism, AutoCloseable {
   }
 
   private double manualScale = 1;
-  private boolean rawInput, red;
+  private boolean rawInput, red, xbox;
+
+  static double xboxDeadband(RobotConfig config) {
+    return config.competition() ? .10 : .08;
+  }
+
   private ChassisVelocities previousInput = new ChassisVelocities();
 
   void manual(double x, double y, double turn, boolean red, double scale) {
+    manual(x, y, turn, red, scale, false);
+  }
+
+  void manual(double x, double y, double turn, boolean red, double scale, boolean xbox) {
+    this.xbox = xbox;
     if (!Double.isFinite(scale) || scale <= 0) {
       stop();
       return;
@@ -491,11 +501,16 @@ final class Drive implements Mechanism, AutoCloseable {
               slew(previousInput.omega, axes.omega, 5 * dt));
       axes = previousInput;
     }
-    var v = shape(config, axes.vx, axes.vy, axes.omega, red);
+    var v = shape(config, axes.vx, axes.vy, axes.omega, red, xbox);
     return new ChassisVelocities(v.vx * manualScale, v.vy * manualScale, v.omega * manualScale);
   }
 
   static ChassisVelocities shape(RobotConfig c, double x, double y, double twist, boolean red) {
+    return shape(c, x, y, twist, red, false);
+  }
+
+  private static ChassisVelocities shape(
+      RobotConfig c, double x, double y, double twist, boolean red, boolean xbox) {
     if (c.competition()) {
       double mag = Math.hypot(x, y),
           s = MathUtil.applyDeadband(Math.min(1, mag), .1),
@@ -506,10 +521,14 @@ final class Drive implements Mechanism, AutoCloseable {
       twist *= Math.abs(twist);
     } else {
       double mag = Math.hypot(x, y);
-      double scale = mag == 0 ? 0 : curve(MathUtil.applyDeadband(Math.min(1, mag), .025)) / mag;
+      double scale =
+          mag == 0
+              ? 0
+              : curve(MathUtil.applyDeadband(Math.min(1, mag), xbox ? xboxDeadband(c) : .025))
+                  / mag;
       x *= scale;
       y *= scale;
-      twist = curve(MathUtil.applyDeadband(twist, .02));
+      twist = curve(MathUtil.applyDeadband(twist, xbox ? xboxDeadband(c) : .02));
     }
     double sign = red ? -1 : 1;
     return new ChassisVelocities(x * c.speed() * sign, y * c.speed() * sign, twist * c.turn());
