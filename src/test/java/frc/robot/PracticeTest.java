@@ -318,7 +318,7 @@ class PracticeTest {
     var h = new ContinuousHeading(11);
     h.update(0, null, 0);
     assertEquals(0, h.update(.01, null, 2 * Math.PI).getRadians());
-    assertEquals(0, h.update(.07, null, .01).getRadians());
+    assertEquals(.01, h.update(.07, null, .01).getRadians(), 1e-9);
   }
 
   @Test

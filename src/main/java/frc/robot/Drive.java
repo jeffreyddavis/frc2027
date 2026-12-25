@@ -147,7 +147,7 @@ final class Drive implements Mechanism, AutoCloseable {
     boolean reset = inputs.phoenixReset || inputs.uptimeDropped;
     if (reset) {
       resetEvents++;
-      continuous.invalidate();
+      continuous.resetDetected();
     }
     if (inputs.times.length == 0) connection(false);
     for (int i = 0; i < inputs.times.length; i++) integrate(i, reset);

@@ -125,7 +125,7 @@ Check each laptop with the robot disabled and the wheels clear. Use AdvantageSco
 
 ### Checking heading after a power interruption
 
-[ContinuousHeading](../src/main/java/frc/robot/ContinuousHeading.java) integrates plausible wheel motion when yaw drops, restarts or jumps. Gaps over 50 ms discard that step. After 80 ms of fresh samples it resumes wrapped yaw changes. The estimator retains the field offset for alignment, vision and auto placement. A program restart loses the running reference.
+[ContinuousHeading](../src/main/java/frc/robot/ContinuousHeading.java) integrates plausible wheel motion when yaw drops, restarts or jumps. A slow loop keeps a plausible yaw change or uses the wheel change. A reset during a gap over 50 ms drops that step. After 80 ms of fresh samples it resumes wrapped yaw changes. The estimator retains the field offset for alignment, vision and auto placement. A program restart loses the running reference.
 
 Compare `Heading/PigeonDeg`, `Heading/ContinuousDeg` and `Heading/EstimatedDeg`. Check `Heading/UsingWheelYaw`, `Heading/RejectedSteps`, `Heading/RecoveryStepDeg` and `Heading/PoseResets`. Compare `Heading/SignalDrops` and `Heading/PigeonResetEvents` with uptime and power logs. A Phoenix reset and a later uptime drop may describe the same reboot. Simulate faults on the laptop. Stop the robot if heading is unreliable.
 

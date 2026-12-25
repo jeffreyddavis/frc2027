@@ -9,7 +9,7 @@ import org.wpilib.math.geometry.Rotation2d;
  */
 final class ContinuousHeading {
   private static final double SETTLE_SECONDS = 0.080;
-  private static final double MAX_GAP_SECONDS = 0.050;
+  private static final double SLOW_LOOP_SECONDS = 0.050;
   private final double maxRate;
   private Rotation2d heading = Rotation2d.ZERO;
   private Rotation2d previousYaw;
@@ -30,6 +30,13 @@ final class ContinuousHeading {
     wheelMode = true;
   }
 
+  private boolean resetPending;
+
+  void resetDetected() {
+    invalidate();
+    resetPending = true;
+  }
+
   Rotation2d update(double time, Rotation2d yaw, double wheelDelta) {
     double dt = time - lastTime;
     if (!Double.isFinite(time) || (Double.isFinite(lastTime) && dt <= 0.0)) {
@@ -37,12 +44,18 @@ final class ContinuousHeading {
       return heading;
     }
     lastTime = time;
-    boolean gap = !Double.isFinite(dt) || dt > MAX_GAP_SECONDS + 1e-9;
-    if (gap) invalidate();
-    double maxStep = Math.toRadians(2.0) + maxRate * (gap ? 0.0 : dt);
-    // A bad encoder sample or a long gap cannot safely supply a rotation estimate.
+    // Wheel distances accumulate across slow loops. Suppress a long step only
+    // when there is explicit reset evidence, including a reset in an empty batch.
+    boolean elapsed = Double.isFinite(dt);
+    // A long gap during recovery cannot count as 80 ms of stable samples.
+    if (wheelMode && dt > SLOW_LOOP_SECONDS + 1e-9) invalidate();
+    boolean resetGap = resetPending && dt > SLOW_LOOP_SECONDS + 1e-9;
+    resetPending = false;
+    double maxStep = Math.toRadians(2.0) + maxRate * (elapsed ? dt : 0);
     double delta =
-        !gap && Double.isFinite(wheelDelta) && Math.abs(wheelDelta) <= maxStep ? wheelDelta : 0.0;
+        elapsed && !resetGap && Double.isFinite(wheelDelta) && Math.abs(wheelDelta) <= maxStep
+            ? wheelDelta
+            : 0;
     boolean useWheels = true;
     if (yaw == null || !Double.isFinite(yaw.getRadians())) {
       invalidate();
