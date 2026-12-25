@@ -6,7 +6,7 @@ Before the match, the field setup crew follows the [field setup card](FIELD_SETU
 
 ## Before you get to the field
 
-1. Plug in the controller you plan to drive with. **An Xbox always wins over the flight stick**, including at a match. USB 1 wins among Xbox controllers, then the lowest Xbox slot. With no Xbox, the first T.16000M or T16000M drives. Unplug extra controllers while disabled.
+1. Plug in the controller you plan to drive with. **An Xbox always wins over the flight stick**, including at a match. USB 1 wins among Xbox controllers, then the lowest Xbox slot. With no Xbox, the first matching joystick drives. The usual model is a T.16000M. Unplug extra controllers while disabled.
 2. Check `Driver/Selected` with your programmer. Only the selected device can drive or set heading. Xbox test buttons are locked out of Drive.
 3. Center both sticks or center the flight stick and its twist. Release A and the heading and start buttons. Stay centered for at least **0.1 second** after enabling Drive, after any swap and after a disconnect. The slider can be anywhere. Wait for `Driver/CenteredAndReady`.
 4. Check that the Driver Station shows the right alliance color (red or blue). If the alliance is unknown, the robot assumes blue. On the red alliance, that would make the controls go the wrong way.
@@ -88,7 +88,7 @@ While the robot is enabled, the Driver Station message area shows up to four lin
 
 | Warning text contains | What to do |
 |---|---|
-| Connect an Xbox or T.16000M | Disable and check the cable and the name in the USB tab. |
+| Connect an Xbox or configured joystick | Disable and check the cable and the name in the USB tab. |
 | Invalid driver axes or reset on USB | Disable and check that device’s axes, buttons and slider. Recenter after fixing it. |
 | Teleop started without a field pose | The robot doesn't know where it is. You can still drive. Use your heading button if "away from you" is wrong. |
 | QuestNav disconnected or tracking lost | One of the position sensors has dropped out. Keep driving. Tell the coach after the match. |

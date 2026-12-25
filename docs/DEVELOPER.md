@@ -110,7 +110,7 @@ If `robot.local` doesn't connect, use the robot's IP address in its place. Check
 
 Check each laptop with the robot disabled and the wheels clear. Use AdvantageScope for these signals. Outputs below are under `RealOutputs`. Raw USB inputs use `Joystick` for slot 0, `Xbox` for 1 and `Hid2` through `Hid5` for the rest, regardless of what is plugged in.
 
-1. Plug in a T.16000M alone. Check `Driver/Selected`. The first name containing `T.16000M` or `T16000M` wins regardless of case. It needs axes 0 through 3 and the heading button. The optional `driverStick=strict` also requires UNKNOWN type and a false gamepad flag.
+1. Plug in a T.16000M alone. Check `Driver/Selected`. Check `Configuration/DriverStickNames`. Set `driverStickNames` to a comma-separated list for a replacement. By default the first name containing `T.16000M` or `T16000M` wins regardless of case. It needs axes 0 through 3 and the heading button. The optional `driverStick=strict` also requires UNKNOWN type and a false gamepad flag.
 2. Check raw masks on the active port. Printed 2 is 2 and printed 8 is 128. Xbox A is 1. If printed 8 reads 256, stop and verify the Driver Station mapping. Use the printed labels only for flight sticks.
 3. Center translation and turn within 0.06 on the flight stick or within the Xbox deadband (0.08 TEST, 0.10 COMPETITION), release reset and Xbox Menu or stick 8, and check `Driver/CenteredAndReady` after 100 ms. Repeat at every Drive enable and after a swap or invalid input. Move the slider through back, center and forward. Expect `Driver/SpeedLimitPercent` to read 0, 50 and 100. That value alone does not indicate readiness.
 4. Add an Xbox on any port. USB 1 wins, then the lowest Xbox slot, then the first matching stick. Alpha 8 reports Xbox 360 or Xbox One types. A generic gamepad flag alone is insufficient. An invalid preferred device blocks motion. Check full Xbox range with both triggers and with the flight slider back.
@@ -660,7 +660,7 @@ Read the first specific message. Keep the robot disabled while fixing wiring or 
 | Text or identifying phrase | Meaning and next action |
 |---|---|
 | Startup inhibited | The code refused to start. Read the rest of the message. Usual causes: wrong controller ID, a duplicate or misspelled setting, a bad port name. Fix the profile, send it, restart. |
-| Connect an Xbox or T.16000M | Check the USB tab and the selected device in Part 3. |
+| Connect an Xbox or configured joystick | Check the USB tab and the selected device in Part 3. |
 | Invalid driver axes or reset on USB | Inspect the port’s masks and finite axis values, then recenter. |
 | Test controls require an Xbox on USB 1 | Move the Xbox to USB 1 for Utility. |
 | Drive configuration incomplete / Drive communications / Drive read or output errors | Check the named device ID, bus, power, termination, firmware and license. The code keeps retrying. Wait for it to clear before driving. |

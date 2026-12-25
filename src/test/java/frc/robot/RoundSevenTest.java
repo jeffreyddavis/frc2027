@@ -151,4 +151,34 @@ class RoundSevenTest {
       assertEquals(1, d.resets);
     }
   }
+
+  @ParameterizedTest(name = "{0} substitute stick")
+  @ValueSource(strings = {"TEST", "COMPETITION"})
+  void substitute(String id) throws Exception {
+    for (boolean listed : new boolean[] {false, true}) {
+      String override = listed ? "\ndriverStickNames=T.16000M,  eXtReMe 3d " : "";
+      var config = RobotConfig.parse(RobotTest.profile(id) + override, RobotTest.ID);
+      var io = new PracticeTest.Wheels();
+      try (var d = new Drive(config, io);
+          var panel = new PosePanel(true)) {
+        var driver = new DriverControls(d, panel);
+        ControllerTest.stick(driver.in);
+        driver.in.name = "Logitech Extreme 3D";
+        for (int i = 0; i <= 12; i++) {
+          d.now = i * .02;
+          if (i > 6) driver.in.axes[1] = -1;
+          driver.update(false, true, false, "Drive", null);
+          driver.driveStick();
+          d.commit(true, .02);
+        }
+        assertEquals(listed, driver.ready);
+        assertEquals(listed, io.peak() > 0);
+        driver.update(false, false, false, "", null);
+      }
+    }
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            RobotConfig.parse(RobotTest.profile(id) + "\ndriverStickNames=example,", RobotTest.ID));
+  }
 }

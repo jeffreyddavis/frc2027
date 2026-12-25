@@ -34,7 +34,7 @@ class ControllerTest {
     assertFalse(TestControls.permitted(in, true, false));
     in.connected = true;
     in.type = "UNKNOWN";
-    assertFalse(in.stick(false));
+    assertFalse(in.stick(RobotTest.sim()));
     assertFalse(TestControls.problem(in).isBlank());
     assertEquals(.25, RobotTest.sim().testSpeedFraction());
     assertThrows(
@@ -278,7 +278,7 @@ class ControllerTest {
       h[3].name = "usb T16000M";
       assertEquals(3, driver.select().port());
       h[3].gamepad = true;
-      assertFalse(h[3].stick(true));
+      assertFalse(h[3].stick(RobotConfig.parse(RobotConfig.SIM + "\ndriverStick=strict", null)));
       pad(h[2]);
       pad(h[0]);
       h[0].type = "XBOX_360";

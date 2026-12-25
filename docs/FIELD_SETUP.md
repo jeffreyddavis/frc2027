@@ -65,7 +65,7 @@ Looking down at the robot from above:
 
 ## 5. Buttons that help (robot disabled)
 
-Check the selected controller. Let go of the sticks for 0.1 second when Drive starts. Xbox takes priority. While disabled, hold Menu on the Xbox, or button 8 on the joystick, for 2 seconds.
+Check the selected controller. Ask a programmer to check the name of any spare joystick. Let go of the sticks for 0.1 second when Drive starts. Xbox takes priority. While disabled, hold Menu on the Xbox, or button 8 on the joystick, for 2 seconds.
 
 | Do this on the active controller | What happens | When to use it |
 |---|---|---|

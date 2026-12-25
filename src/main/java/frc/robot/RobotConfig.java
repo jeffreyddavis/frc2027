@@ -17,6 +17,7 @@ record RobotConfig(
     boolean testAuto,
     Optional<Symmetry> fieldSymmetry,
     boolean strictStick,
+    List<String> driverStickNames,
     double testSpeedFraction,
     boolean hasStart,
     Map<String, Pose2d> presets,
@@ -200,6 +201,14 @@ record RobotConfig(
                         "fieldSymmetry must be rotational or mirrored");
               });
     }
+    String models =
+        p.containsKey("driverStickNames") ? take(p, "driverStickNames") : "T.16000M,T16000M";
+    var stickNames =
+        Arrays.stream(models.split(",", -1))
+            .map(s -> s.strip().toUpperCase(Locale.ROOT))
+            .distinct()
+            .toList();
+    require(!stickNames.contains(""), "driverStickNames needs nonempty model names");
     String stick = p.containsKey("driverStick") ? take(p, "driverStick") : "any";
     require(Set.of("any", "strict").contains(stick), "driverStick must be any or strict");
     flag(
@@ -221,6 +230,7 @@ record RobotConfig(
         Boolean.parseBoolean(auto),
         symmetry,
         stick.equals("strict"),
+        stickNames,
         testSpeed,
         hasStart,
         Map.copyOf(presets),

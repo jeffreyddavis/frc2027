@@ -35,11 +35,11 @@ final class Controls {
           || type.equals(GenericHID.HIDType.XBOX_ONE.name());
     }
 
-    boolean stick(boolean strict) {
+    boolean stick(RobotConfig config) {
       String model = name.toUpperCase(java.util.Locale.ROOT);
       return !xbox()
-          && (model.contains("T.16000M") || model.contains("T16000M"))
-          && (!strict || !gamepad && type.equals("UNKNOWN"));
+          && config.driverStickNames().stream().anyMatch(model::contains)
+          && (!config.strictStick() || !gamepad && type.equals("UNKNOWN"));
     }
 
     boolean hasAxis(int i) {

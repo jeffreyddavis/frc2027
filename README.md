@@ -125,7 +125,7 @@ Both profiles use one field pose. The software heading integrates wheel rotation
 | Controller | USB slot | Used for |
 |---|---|---|
 | Xbox | 1 preferred, then lowest Xbox slot | Drive on or off FMS. Full configured speed regardless of slider or triggers |
-| T.16000M or T16000M | First matching slot when no Xbox is present | Drive using axes 0–2 and axis 3 for the live wheel cap |
+| Configured joystick | First matching slot when no Xbox is present | Drive using axes 0–2 and axis 3 for the live wheel cap |
 | Xbox | 1 only | Utility → Test controls, off FMS only |
 
 * Center translation and turn within 0.06 on the flight stick or within the Xbox deadband (0.08 TEST, 0.10 COMPETITION) and release reset and Xbox Menu or stick 8 for 100 ms after connecting, changing devices or entering Drive. Invalid input stops manual motion. Check `Driver/Selected` and `Driver/CenteredAndReady`.
@@ -208,7 +208,8 @@ These defaults are starting points. Change them only after looking at logs from 
 | `acceleration`, `braking` | TEST 7 and 15, COMPETITION off | Driver translation rates in m/s² |
 | `angularAcceleration` | TEST 12, COMPETITION off | Driver turn rate change in rad/s² |
 | `fastTurn` | false | TEST and SIM only, selects 4π instead of π rad/s |
-| `driverStick` | any | Both policies require the model name. `strict` additionally requires UNKNOWN and gamepad false |
+| `driverStickNames` | T.16000M,T16000M | Comma-separated parts of device names. Matching ignores case. Check `Configuration/DriverStickNames`. |
+| `driverStick` | any | Both policies require a configured name match. `strict` additionally requires UNKNOWN and gamepad false |
 | `testController` | retired | Accepted for older profiles. Test functions always require off-field Utility |
 | `testSpeedFraction` | 0.25 | Speed limit for Xbox test driving, from more than 0 up to 1 |
 | `testAuto` | false (true in SIM) | Shows the two relative checkout autos |

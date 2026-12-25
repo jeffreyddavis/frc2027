@@ -148,6 +148,8 @@ Guides: [developer guide Part 9](docs/DEVELOPER.md) and the [field setup card](d
 
 Guide: [developer guide Part 3](docs/DEVELOPER.md). Do this the first time on each Driver Station laptop.
 
+- [ ] At the first Driver Station session, try each device alone in USB 0. Write down `Joystick/Name`, `Joystick/Type`, `Joystick/Gamepad` and the axis order for the real T.16000M and Xbox. Check 0 X, 1 Y, 2 twist and 3 slider on the T.16000M. Check left X, left Y and right X on Xbox.
+- [ ] For a spare stick, add its model to `driverStickNames` and check `Configuration/DriverStickNames`. Verify the axes and buttons before enabling.
 - [ ] With reduced `speedFraction` and a spotter, check `Driver/Selected` with the flight stick alone, then Xbox on 0, then a second Xbox on 1. USB 1 Xbox wins. Verify actual names, types, axis masks and button masks.
 - [ ] On a flight stick in slot 0, button 8 reads 128 and 2 reads 2 under `Joystick/Buttons`. Test forward, left and turn. Check red and blue forward with Xbox A, TEST stick 2 and COMPETITION stick 8. After a large disabled change, confirm placement again.
 - [ ] Record both Xbox sticks at rest. On TEST, check that values inside 0.08 let the robot start without creeping. A tilted stick should show “Centre the sticks to start driving” after one second in Drive.

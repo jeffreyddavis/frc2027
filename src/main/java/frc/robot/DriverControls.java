@@ -163,7 +163,7 @@ final class DriverControls {
       if (h.xbox()) {
         if (i == 1 && legacyReplay) continue;
         if (xbox < 0 || i == 1) xbox = i;
-      } else if (stick < 0 && h.stick(drive.config.strictStick())) stick = i;
+      } else if (stick < 0 && h.stick(drive.config)) stick = i;
     }
     int port = xbox >= 0 ? xbox : stick;
     if (port < 0) return NONE;
@@ -257,14 +257,14 @@ final class DriverControls {
     for (var binding : BINDINGS) binding.apply(this, ready ? next : NONE, previous);
     Logger.recordOutput(
         "Driver/Selected",
-        next.port < 0 ? "None" : (next.xbox ? "Xbox" : "T.16000M") + " USB " + next.port);
+        next.port < 0 ? "None" : (next.xbox ? "Xbox" : next.name) + " USB " + next.port);
     Logger.recordOutput("Driver/SpeedLimitPercent", 100 * next.scale);
     Logger.recordOutput("Driver/CenteredAndReady", ready);
     Logger.recordOutput("Driver/Valid", next.valid);
     Notices.warning(
         "Joystick",
         next.port < 0
-            ? "Connect an Xbox or T.16000M"
+            ? "Connect an Xbox or configured joystick"
             : "Invalid driver axes or reset on USB " + next.port,
         allowed && !next.valid);
     panel.actions(drive, disabled, name, start);

@@ -108,6 +108,8 @@ public final class Robot extends LoggedOpModeRobot {
     }
     System.out.println("Team 7768 " + (replay ? "REPLAY " : "") + setup.properties);
     Logger.recordOutput("Configuration/Robot", config.id().name());
+    Logger.recordOutput(
+        "Configuration/DriverStickNames", config.driverStickNames().toArray(String[]::new));
     Logger.recordOutput("Configuration/MotorInstalled", config.motor() != null);
     Logger.recordOutput(
         "Configuration/Cameras",
