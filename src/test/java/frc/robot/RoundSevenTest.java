@@ -181,4 +181,103 @@ class RoundSevenTest {
         () ->
             RobotConfig.parse(RobotTest.profile(id) + "\ndriverStickNames=example,", RobotTest.ID));
   }
+
+  @Test
+  void obsoleteSettingsLeaveCompetitionDriveAvailable() throws Exception {
+    var c =
+        RobotConfig.parse(
+            RobotTest.profile("COMPETITION").replace("motor=OFF", "motor=50")
+                + "\ntestController=true",
+            RobotTest.ID);
+    assertNull(c.motor());
+    assertTrue(c.ignoredSpindexer());
+    assertTrue(c.legacyTestController());
+    Notices.configuration(c);
+    try (var panel = new PosePanel(true)) {
+      assertTrue(Notices.warnings().contains("Spindexer ID 50 is disabled; motor ignored"));
+      assertFalse(Notices.warnings().contains("testController"));
+      var io = new PracticeTest.Wheels();
+      try (var drive = new Drive(c, io)) {
+        var driver = new DriverControls(drive, panel);
+        ControllerTest.arm(driver, drive, true);
+        driver.in.axes[1] = -1;
+        driver.update(false, true, false, "Drive", null);
+        driver.driveStick();
+        drive.commit(true, .02);
+        assertEquals(5.76, io.peak(), 1e-9);
+      }
+    } finally {
+      Notices.configuration(profile("COMPETITION"));
+    }
+  }
+
+  @ParameterizedTest(name = "{0} sample timeout")
+  @ValueSource(strings = {"TEST", "COMPETITION"})
+  void sampleTimeout(String id) throws Exception {
+    class Queue implements DriveIO {
+      boolean empty;
+      double yaw;
+
+      public void read(DriveInputs in, double now) {
+        in.absoluteValid = 15;
+        var wheels = new SwerveModulePosition[4];
+        java.util.Arrays.fill(wheels, new SwerveModulePosition());
+        in.samples(
+            empty
+                ? java.util.List.of()
+                : java.util.List.of(new Sample(now, Rotation2d.fromDegrees(yaw), wheels)));
+      }
+    }
+    var io = new Queue();
+    try (var d = new Drive(profile(id), io)) {
+      for (int i = 0; i <= 5; i++) d.read(.02 * i);
+      io.empty = true;
+      d.read(.12);
+      assertFalse(d.continuous.usingWheels());
+      io.empty = false;
+      io.yaw = 2;
+      d.read(.14);
+      assertEquals(2, d.heading().getDegrees(), 1e-8);
+      io.empty = true;
+      d.read(.24);
+      assertEquals(0, d.signalDrops());
+      d.read(.25);
+      d.read(.27);
+      assertEquals(1, d.signalDrops());
+      assertTrue(d.continuous.usingWheels());
+      io.empty = false;
+      io.yaw = 22;
+      d.read(.29);
+      assertEquals(2, d.heading().getDegrees(), 1e-8);
+    }
+  }
+
+  @Test
+  void fmsPauseTracksTheCurrentMatch() throws Exception {
+    var progress = new Readiness.MatchProgress();
+    var none = Readiness.Placement.of(new Pose2d(), null, false);
+    var limits = RobotTest.sim().ready();
+    java.util.function.Function<Boolean, Readiness.Level> level =
+        required ->
+            Readiness.evaluate(
+                    new Readiness.Inputs(
+                        "Drive",
+                        true,
+                        required,
+                        "",
+                        false,
+                        PoseSeeder.State.UNSEEDED,
+                        false,
+                        -1,
+                        none,
+                        limits))
+                .level();
+    assertEquals(Readiness.Level.NOT_READY, level.apply(progress.requiresAuto(true, "Q1", false)));
+    progress.requiresAuto(true, "Q1", true);
+    assertEquals(Readiness.Level.TELEOP, level.apply(progress.requiresAuto(true, "Q1", false)));
+    assertEquals(Readiness.Level.NOT_READY, level.apply(progress.requiresAuto(true, "Q2", false)));
+    progress.requiresAuto(true, "Q2", true);
+    assertFalse(progress.requiresAuto(false, "", false));
+    assertTrue(progress.requiresAuto(true, "Q2", false));
+  }
 }

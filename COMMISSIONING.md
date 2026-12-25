@@ -41,6 +41,8 @@ Guide: [developer guide Part 1](docs/DEVELOPER.md) (laptop setup).
 - [ ] Settings are backed up from every SPARK MAX (REV Hardware Client), Talon, CANcoder and Pigeon (Phoenix Tuner X), and every camera.
 - [ ] Wiring is photographed and each module corner is labeled FL, FR, BL, BR.
 - [ ] Our 2026 robot programs are kept, so we can go back if needed.
+- [ ] Leave `motor=OFF` for COMPETITION. ID 50 gives a warning and stays off. Remove old `testController=true` lines. Xbox tests only work in Utility off the field.
+- [ ] If startup fails, compare `Setup/Properties` and `Configuration/Error` in the private log. Keep the file and logs off GitHub.
 - [ ] The controller image, WPILib, Driver Station, Phoenix firmware (26.70.x) and SPARK firmware match the [Systemcore compatibility table](https://github.com/wpilibsuite/SystemcoreTesting). Also read the [CTRE](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md), [REV](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/REV.md) and [AdvantageKit](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/AdvantageKit.md) notes there. The Driver Station is set to team 7768.
 - [ ] The drive CAN bus has power, termination at both ends, good cables, and no duplicate IDs.
 - [ ] You know which Systemcore CAN port (CAN_S0 to CAN_S4) the drive bus plugs into. Check the board. Don't guess.
@@ -78,6 +80,7 @@ Guide: developer guide Part 4.5.
 - [ ] A tiny counterclockwise twist: the wheels make a circle and the robot would turn counterclockwise.
 - [ ] Disabling stops everything at once.
 - [ ] Unplugging the joystick stops the wheels.
+- [ ] Check `Heading/SignalDrops` and `Heading/RejectedSteps` during normal driving. They should stay flat. `Heading/UsingWheelYaw` should be false after startup with a healthy Pigeon.
 - [ ] On TEST, check `Drive/StaleEncoderReads` in front left, front right, back left, back right order. Each count should stay flat. A steering reading over 100 ms old stops steering at that corner for the loop. Yaw still has a 30 ms limit.
 - [ ] Unplugging the Pigeon shows the "Disconnected gyro" warning, and the robot keeps a heading from the wheels. Plugging it back in clears the warning.
 - [ ] With one device unplugged before power-up, `Drive/Incomplete` names it. Plugging it back in clears it without restarting the program.
@@ -129,7 +132,7 @@ Guide: [developer guide Part 7](docs/DEVELOPER.md).
 Guides: [developer guide Part 9](docs/DEVELOPER.md) and the [field setup card](docs/FIELD_SETUP.md).
 
 - [ ] Picking, un-picking and re-picking an auto while disabled updates the Driver Station each time.
-- [ ] With no FMS, Drive, Test controls or nothing selected shows plain TELEOP. With FMS attached and no auto, it shows red NOT_READY. An incomplete drive always shows red.
+- [ ] With Drive selected, check for TELEOP off the field. On the field, no auto before the match shows red NOT_READY. After auto, Drive shows TELEOP during the pause.
 - [ ] MOVE and ERROR match a tape-measured offset on both alliances.
 - [ ] With no cameras, READY is yellow and the placement was checked by eye.
 - [ ] **Test - Forward 0.5m** with cameras off: placed exactly on its start, POSE becomes AUTO_FALLBACK, and the robot drives 0.5 m and stops. Repeat on red.

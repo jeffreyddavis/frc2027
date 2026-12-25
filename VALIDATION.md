@@ -2,7 +2,7 @@
 
 This page explains the automatic checks that run on a laptop, and records the latest results. **Passing them doesn't mean the robot is ready.** They don't use any real hardware. Each robot still needs [commissioning](COMMISSIONING.md) and [practice tests](PRACTICE.md).
 
-Desktop validation ran on December 25, 2026 with the December practice changes. No robot was deployed to or tested.
+Desktop validation ran on December 25, 2026 after Round 7. No robot was deployed to or tested.
 
 ## How to run it
 
@@ -21,7 +21,7 @@ It takes several minutes. The [README](README.md) explains setup. Run it after a
 1. **Builds four versions of the program**, with PathPlanner on or off and QuestNav on or off. The robot must work in all four, so a missing library can never stop us from driving.
 2. **Runs all the tests** (JUnit) in each version. These check things like the profile rules, the controller buttons, the readiness display, camera math and the guides.
 3. **Lists what deploy would send**, and does a "dry run" of deploying without actually sending anything.
-4. **Runs seven simulated matches.** Each one starts the program on the laptop, feeds it pretend Driver Station input (choose an auto, enable, drive, disconnect the driver controller, disable) and records a log.
+4. **Checks a startup typo and runs seven simulated matches.** The startup check confirms the raw setting and parse error survive replay with a good local file. Each one starts the program on the laptop, feeds it pretend Driver Station input (choose an auto, enable, drive, disconnect the driver controller, disable) and records a log.
 5. **Replays each log** and checks that the replay produces exactly the same positions and speeds as the original. This proves the code only depends on what it logged, so a real match log can later be replayed to find a bug.
 
 ## Latest results
@@ -32,10 +32,10 @@ All passed. Each build reruns the shared tests, so the counts overlap. One test 
 
 | PathPlanner | QuestNav | Tests passed |
 |---|---|---:|
-| On | Vendored | 93 |
-| Off | Vendored | 87 |
-| On | Off | 91 |
-| Off | Off | 85 |
+| On | Vendored | 108 |
+| Off | Vendored | 101 |
+| On | Off | 106 |
+| Off | Off | 99 |
 
 ### Deploy dry runs
 
@@ -47,13 +47,13 @@ Every run ended with teleop, a controller disconnect, a disable and zero speed. 
 
 | Scenario | X at end of auto | Final X | Final Y | Replay matched (position / speed changes) |
 |---|---:|---:|---:|---:|
-| Manual placement and line-up | 2.500 | 2.500 | 2.000 | 214 / 197 |
+| Manual placement and line-up | 2.500 | 2.500 | 2.000 | 215 / 197 |
 | Blue, no cameras, auto run twice | 2.480 | 2.980 | 2.000 | 256 / 241 |
-| Blue with cameras | 2.481 | 2.987 | 1.991 | 311 / 182 |
-| Blue with cameras, started 0.30 m off to the side | 2.474 | 2.968 | 1.992 | 320 / 195 |
-| Red, no cameras, rotated field | 14.059 | 13.559 | 6.070 | 196 / 183 |
-| Red, no cameras, mirrored field | 14.060 | 13.560 | 2.000 | 196 / 183 |
-| PathPlanner off, Hold then relative checkout | 0.000 | 0.500 | 0.000 | 150 / 121 |
+| Blue with cameras | 2.481 | 2.990 | 1.986 | 322 / 182 |
+| Blue with cameras, started 0.30 m off to the side | 2.479 | 2.987 | 1.988 | 318 / 195 |
+| Red, no cameras, rotated field | 14.060 | 13.559 | 6.070 | 195 / 183 |
+| Red, no cameras, mirrored field | 14.060 | 13.560 | 2.000 | 195 / 183 |
+| PathPlanner off, Hold then relative checkout | 0.000 | 0.500 | 0.000 | 135 / 121 |
 
 What these show:
 
@@ -64,6 +64,22 @@ What these show:
 * In the line-up scenario, the Xbox test controls were running and then a simulated field (FMS) connected. The test stopped at that exact moment, with the Xbox button still held.
 * In the standalone scenario an Xbox drove on USB 1 with the flight stick slider fully back. Holding B in Drive never activated Utility. Both the original run and its replay checked the selection and lockout.
 * Replay matched the original to within 0.000000001 at every change.
+
+### Round 7 profile checks
+
+The focused profile counts below include `PracticeTest` and `RoundSevenTest`. They overlap because seven practice tests and five Round 7 scenarios exercise both robots. The two extra TEST checks cover steering freshness and the physical heading bound. The extra COMPETITION check verifies the disabled motor and retired controller setting.
+
+| Profile | Passed in each build |
+|---|---:|
+| TEST | 14 |
+| COMPETITION | 13 |
+
+The FMS pause test runs once per build outside those counts. With PathPlanner enabled a separate test checks that TEST and SIM plan at 4.4196 m/s and COMPETITION stays at 5.76 m/s. TEST still uses 5 m/s for driver commands.
+
+* An 80 ms loop at 180°/s preserved the expected 14.4° change using fresh yaw or cumulative wheel travel when yaw was stale. Reset evidence dropped the step. An empty batch did not count as a signal drop until more than 100 ms had elapsed.
+* The Xbox armed at 0.07 with zero wheel commands. A flight stick at 0.07 stayed disarmed and showed the notice after one second. A configured spare stick drove on both profiles.
+* Disabled Xbox Menu set the selected start with both devices connected. Utility View + Menu only aligned to blue zero.
+* A deliberately misspelled setting appeared with its error in both the original log and the replay.
 
 ### Controllers and guides
 

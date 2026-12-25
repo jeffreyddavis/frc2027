@@ -120,6 +120,8 @@ More details:
 
 Both profiles use one field pose. The software heading integrates wheel rotation while yaw is missing or settling after a reboot. It resumes using yaw differences after 80 ms of stable data. No hardware zero is needed. Wheel slip can still cause drift.
 
+COMPETITION ignores `motor=50` with a warning. The spindexer stays off. Startup logs include `Setup/Properties` even if parsing fails. Keep these logs private.
+
 ## Controllers
 
 | Controller | USB slot | Used for |
@@ -210,7 +212,7 @@ These defaults are starting points. Change them only after looking at logs from 
 | `fastTurn` | false | TEST and SIM only, selects 4π instead of π rad/s |
 | `driverStickNames` | T.16000M,T16000M | Comma-separated parts of device names. Matching ignores case. Check `Configuration/DriverStickNames`. |
 | `driverStick` | any | Both policies require a configured name match. `strict` additionally requires UNKNOWN and gamepad false |
-| `testController` | retired | Accepted for older profiles. Test functions always require off-field Utility |
+| `testController` | retired | A true value shows a startup notice. Test functions always require off-field Utility |
 | `testSpeedFraction` | 0.25 | Speed limit for Xbox test driving, from more than 0 up to 1 |
 | `testAuto` | false (true in SIM) | Shows the two relative checkout autos |
 

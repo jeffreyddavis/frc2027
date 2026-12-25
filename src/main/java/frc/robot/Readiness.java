@@ -25,10 +25,22 @@ record Readiness(Level level, String reason) {
     }
   }
 
+  static final class MatchProgress {
+    private String match = "";
+    private boolean ranAuto;
+
+    boolean requiresAuto(boolean fms, String current, boolean autonomousEnabled) {
+      if (!fms || !match.equals(current)) ranAuto = false;
+      match = current;
+      if (fms && autonomousEnabled) ranAuto = true;
+      return fms && !ranAuto;
+    }
+  }
+
   record Inputs(
       String name,
       boolean known,
-      boolean fms,
+      boolean requiresAuto,
       String incomplete,
       boolean cameras,
       PoseSeeder.State state,
@@ -42,7 +54,7 @@ record Readiness(Level level, String reason) {
       return new Readiness(Level.NOT_READY, "drive configuration incomplete - " + i.incomplete);
     boolean utility = i.name.equals(TestControls.MODE);
     if (i.name.isEmpty() || i.name.equals("Drive") || utility) {
-      if (i.fms) return new Readiness(Level.NOT_READY, "FMS attached, no auto selected");
+      if (i.requiresAuto) return new Readiness(Level.NOT_READY, "FMS attached, no auto selected");
       return new Readiness(
           Level.TELEOP, (utility ? "test controls" : "teleop selected") + ", pose " + i.state);
     }

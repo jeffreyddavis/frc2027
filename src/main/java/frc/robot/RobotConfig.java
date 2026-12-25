@@ -13,6 +13,8 @@ record RobotConfig(
     String driveBus,
     CANPort mechanismBus,
     Integer motor,
+    boolean ignoredSpindexer,
+    boolean legacyTestController,
     List<Camera> cameras,
     boolean testAuto,
     Optional<Symmetry> fieldSymmetry,
@@ -102,9 +104,8 @@ record RobotConfig(
     require(!bus.equals(m), "Use a separate mechanism port");
     String device = take(p, "motor");
     Integer motor = device.equals("OFF") ? null : Integer.valueOf(device);
-    require(
-        id != Id.COMPETITION || motor == null || motor != 50,
-        "Competition spindexer ID 50 is disabled");
+    boolean ignoredSpindexer = id == Id.COMPETITION && motor != null && motor == 50;
+    if (ignoredSpindexer) motor = null;
     require(
         motor == null || (motor >= 0 && motor <= 62 && (port != null || id == Id.SIM)),
         "Motor needs a valid ID and bus");
@@ -211,8 +212,7 @@ record RobotConfig(
     require(!stickNames.contains(""), "driverStickNames needs nonempty model names");
     String stick = p.containsKey("driverStick") ? take(p, "driverStick") : "any";
     require(Set.of("any", "strict").contains(stick), "driverStick must be any or strict");
-    flag(
-        p, "testController"); // Legacy profiles are accepted. Utility exclusively owns pit actions.
+    boolean legacyTestController = flag(p, "testController");
     double testSpeed = positive(p, "testSpeedFraction", .25);
     require(testSpeed <= 1, "testSpeedFraction exceeds 1");
     var ready = ReadyConfig.parse(p);
@@ -226,6 +226,8 @@ record RobotConfig(
         bus,
         port,
         motor,
+        ignoredSpindexer,
+        legacyTestController,
         List.copyOf(cameras),
         Boolean.parseBoolean(auto),
         symmetry,

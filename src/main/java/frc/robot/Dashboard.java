@@ -4,19 +4,34 @@ import static org.wpilib.driverstation.DriverStationDisplay.*;
 
 import java.util.*;
 import org.littletonrobotics.junction.*;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.Pose2d;
 
 final class Dashboard {
   @AutoLog
   public static class DashboardInputs {
-    public String selectedAuto = "";
+    public String selectedAuto = "", match = "";
   }
 
+  private final Readiness.MatchProgress progress = new Readiness.MatchProgress();
   final DashboardInputsAutoLogged in = new DashboardInputsAutoLogged();
   final Map<String, AutoSource.Auto> autos = new HashMap<>();
 
   Pose2d read(String live, boolean replay, boolean red) {
-    if (!replay) in.selectedAuto = live;
+    if (!replay) {
+      in.selectedAuto = live;
+      in.match =
+          RobotState.isFMSAttached()
+              ? MatchState.getEventName()
+                  + "/"
+                  + MatchState.getMatchType()
+                  + "/"
+                  + MatchState.getMatchNumber()
+                  + "/"
+                  + MatchState.getReplayNumber()
+              : "";
+    }
     Logger.processInputs("Selection", in);
     var auto = autos.get(in.selectedAuto);
     return auto == null ? null : auto.start(red);
@@ -52,7 +67,7 @@ final class Dashboard {
             new Readiness.Inputs(
                 name,
                 known,
-                fms,
+                progress.requiresAuto(fms, in.match, !disabled && RobotState.isAutonomousEnabled()),
                 d.incomplete(),
                 d.config.hasCameras(),
                 seed.state,

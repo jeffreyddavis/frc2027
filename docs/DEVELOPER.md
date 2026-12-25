@@ -511,13 +511,13 @@ Notes on each control:
 
 ✅ Check: `RealOutputs/Test/Active` is true while a control runs.
 
-Old profiles containing `testController=true` still load. This key no longer enables any test action in Drive.
+Old profiles containing `testController=true` still load. A startup notice reminds you to use Utility. This key cannot enable any test action in Drive.
 
 ### 10.2 Add an Xbox test function
 
 This example adds the right stick click (RS) to write a time to the log. Use it as a pattern.
 
-1. Open [Drive](../src/main/java/frc/robot/Drive.java). Find the method [Drive.stop, line 471](../src/main/java/frc/robot/Drive.java#L471). On the line **above** `void stop() {`, add this new method:
+1. Open [Drive](../src/main/java/frc/robot/Drive.java). Find the method [Drive.stop, line 476](../src/main/java/frc/robot/Drive.java#L476). On the line **above** `void stop() {`, add this new method:
 
 ```java
 void markPractice() {

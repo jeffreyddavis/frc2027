@@ -26,4 +26,17 @@ final class Notices {
   static void warning(String id, String text, boolean active) {
     show(id, text, active, Alert.Level.MEDIUM);
   }
+
+  // Called once at startup. Both legacy settings are harmless to the drive.
+  static void configuration(RobotConfig config) {
+    warning(
+        "SpindexerDisabled",
+        "Spindexer ID 50 is disabled; motor ignored",
+        config.ignoredSpindexer());
+    show(
+        "LegacyTestController",
+        "testController is no longer used; Xbox tests run in Utility mode",
+        config.legacyTestController(),
+        Alert.Level.LOW);
+  }
 }

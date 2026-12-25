@@ -22,6 +22,10 @@ public final class Smoke {
                               ? org.wpilib.hardware.hal.AllianceStationID.RED_1
                               : org.wpilib.hardware.hal.AllianceStationID.BLUE_1);
                       Thread.sleep(500);
+                      if (Boolean.parseBoolean(System.getenv("FRC_INVALID_CONFIG"))) {
+                        Logger.end();
+                        System.exit(0);
+                      }
                       var options = DriverStationSim.getOpModeOptions();
                       for (var option : options) System.out.println("DS option " + option.name);
                       boolean off = Boolean.parseBoolean(System.getenv("FRC_NO_PLANNER"));

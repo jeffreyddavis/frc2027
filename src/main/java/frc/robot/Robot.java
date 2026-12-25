@@ -83,8 +83,8 @@ public final class Robot extends LoggedOpModeRobot {
                   + "\nsimVision="
                   + System.getenv("FRC_SIM_VISION");
       }
-      // Replay restores the effective symmetry even when a different provider is installed.
-      if (replay) Logger.processInputs("Setup", setup);
+      // Preserve the raw file even if parsing fails. Replay restores the recorded field too.
+      Logger.processInputs("Setup", setup);
       config = RobotConfig.parse(setup.properties, physical);
       if (!replay) {
         var field =
@@ -107,6 +107,7 @@ public final class Robot extends LoggedOpModeRobot {
       return;
     }
     System.out.println("Team 7768 " + (replay ? "REPLAY " : "") + setup.properties);
+    Notices.configuration(config);
     Logger.recordOutput("Configuration/Robot", config.id().name());
     Logger.recordOutput(
         "Configuration/DriverStickNames", config.driverStickNames().toArray(String[]::new));
@@ -197,12 +198,12 @@ public final class Robot extends LoggedOpModeRobot {
 
   @Override
   public void robotPeriodic() {
+    Logger.processInputs("Setup", setup);
     Logger.recordOutput("Configuration/Error", failure);
     if (!failure.isEmpty()) {
       Dashboard.failure(failure, replay);
       return;
     }
-    Logger.processInputs("Setup", setup);
     now = seconds(Logger.getTimestamp());
     boolean enabled = RobotState.isEnabled() && RobotState.isDSAttached();
     try {

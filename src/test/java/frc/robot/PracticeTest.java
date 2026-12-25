@@ -133,7 +133,7 @@ class PracticeTest {
         RobotTest.profile("COMPETITION")
             .replace("motor=OFF", "motor=50")
             .replace("mechanismBus=NONE", "mechanismBus=CAN_S2");
-    assertThrows(IllegalArgumentException.class, () -> RobotConfig.parse(forbidden, RobotTest.ID));
+    assertNull(RobotConfig.parse(forbidden, RobotTest.ID).motor());
   }
 
   @Test

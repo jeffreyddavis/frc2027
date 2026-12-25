@@ -66,6 +66,8 @@ On either robot, **hold Xbox Menu (Start) or flight stick 8 for two seconds** wh
 
 ## What the Driver Station shows during the match
 
+During the pause after auto, **TELEOP** with Drive selected is normal. Leave Drive selected. If you see a warning about spindexer 50, the motor stays off and you can still drive.
+
 While the robot is enabled, the Driver Station message area shows up to four lines.
 
 | Line | What it means |

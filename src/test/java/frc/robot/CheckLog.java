@@ -204,12 +204,11 @@ public final class CheckLog {
     System.out.println(name + " matched at " + times.size() + " change timestamps");
   }
 
-  static Map<Long, String> selection(String path, String root) throws Exception {
+  static Map<Long, String> strings(String path, String key) throws Exception {
     var result = new TreeMap<Long, String>();
     int entry = -1;
     for (var r : new DataLogReader(path)) {
-      if (r.isStart() && r.getStartData().name.equals(root + "Dashboard/SelectedAuto"))
-        entry = r.getStartData().entry;
+      if (r.isStart() && r.getStartData().name.equals(key)) entry = r.getStartData().entry;
       else if (r.getEntry() == entry) result.put(r.getTimestamp(), r.getString());
     }
     return result;
@@ -229,8 +228,20 @@ public final class CheckLog {
   public static void main(String[] args) throws Exception {
     if (lastCycle(args[0]) != lastCycle(args[1]))
       throw new AssertionError("Replay lost the final cycle");
-    var names = selection(args[0], "/RealOutputs/");
-    if (names.isEmpty() || !names.equals(selection(args[1], "/ReplayOutputs/")))
+    if (Boolean.parseBoolean(System.getenv("FRC_INVALID_CONFIG"))) {
+      for (int i = 0; i < 2; i++) {
+        String root = i == 0 ? "/RealOutputs/" : "/ReplayOutputs/";
+        if (strings(args[i], "/Setup/Properties").values().stream()
+                .noneMatch(v -> v.contains("driverStickTypo=true"))
+            || strings(args[i], root + "Configuration/Error").values().stream()
+                .noneMatch(v -> v.contains("Unexpected settings") && v.contains("driverStickTypo")))
+          throw new AssertionError("Missing startup setting or parse error " + root);
+      }
+      System.out.println("Invalid profile and startup error preserved in replay");
+      return;
+    }
+    var names = strings(args[0], "/RealOutputs/Dashboard/SelectedAuto");
+    if (names.isEmpty() || !names.equals(strings(args[1], "/ReplayOutputs/Dashboard/SelectedAuto")))
       throw new AssertionError("Dashboard selection diverged");
     Result a = read(args[0], "/RealOutputs/Drive/"), b = read(args[1], "/ReplayOutputs/Drive/");
     compare("pose", a.pose, b.pose);

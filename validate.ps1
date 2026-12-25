@@ -11,6 +11,8 @@ $oldVision=$env:FRC_SIM_VISION
 $oldConfig=$env:FRC_SIM_CONFIG
 $oldJava = $env:JAVA_HOME
 $mirrorConfig=$null
+$invalidConfig=$null
+$oldInvalid=$env:FRC_INVALID_CONFIG
 $oldReplay = $env:AKIT_LOG_PATH
 function Gradle {
     & .\gradlew.bat --console plain "-Ppathplanner=$planner" @args
@@ -39,8 +41,11 @@ try {
     $mirrorConfig = [IO.Path]::GetTempFileName()
     $mirrorText = (Get-Content -Raw $simConfig) -replace '(?m)^\s*fieldSymmetry\s*=.*$', ''
     [IO.File]::WriteAllText($mirrorConfig, $mirrorText + "`nfieldSymmetry=mirrored`n")
-    foreach ($scenario in 'align','blue','vision','offset','red','mirrored','standalone') {
-        $env:FRC_SIM_CONFIG = if ($scenario -eq 'mirrored') { $mirrorConfig } else { $simConfig }
+    $invalidConfig = [IO.Path]::GetTempFileName()
+    [IO.File]::WriteAllText($invalidConfig, $mirrorText + "`ndriverStickTypo=true`n")
+    foreach ($scenario in 'invalid','align','blue','vision','offset','red','mirrored','standalone') {
+        $env:FRC_INVALID_CONFIG = ($scenario -eq 'invalid').ToString().ToLowerInvariant()
+        $env:FRC_SIM_CONFIG = if ($scenario -eq 'invalid') { $invalidConfig } elseif ($scenario -eq 'mirrored') { $mirrorConfig } else { $simConfig }
         $env:FRC_ALIGN_DEMO = ($scenario -eq 'align').ToString().ToLowerInvariant()
         $env:FRC_REPEAT_AUTO = ($scenario -eq 'blue').ToString().ToLowerInvariant()
         $env:FRC_NO_PLANNER = ($scenario -eq 'standalone').ToString().ToLowerInvariant()
@@ -61,6 +66,8 @@ try {
         $original = $new[0].FullName
         $replayed = Join-Path $new[0].DirectoryName ($new[0].BaseName + '_replay.wpilog')
         $env:AKIT_LOG_PATH = $original
+        # Replay must reproduce the bad setting from the log even with a good file.
+        if ($scenario -eq 'invalid') { $env:FRC_SIM_CONFIG = $simConfig }
         Gradle run
         $expectedSymmetry = if ($scenario -eq 'mirrored') { 'MIRRORED' } else { 'ROTATIONAL' }
         Gradle checkLog "-Poriginal=$original" "-Preplayed=$replayed" "-PexpectedSymmetry=$expectedSymmetry"
@@ -69,6 +76,7 @@ try {
     $env:AKIT_LOG_PATH = $oldReplay
     $env:JAVA_HOME = $oldJava
     $env:FRC_SIM_CONFIG=$oldConfig
+    $env:FRC_INVALID_CONFIG=$oldInvalid
     $env:FRC_SIM_RED=$oldRed
     $env:FRC_SIM_VISION=$oldVision
     $env:FRC_SIM_OFFSET=$oldOffset
@@ -76,6 +84,7 @@ try {
     $env:FRC_ALIGN_DEMO=$oldAlign
     $env:FRC_REPEAT_AUTO=$oldRepeat
     Pop-Location
+    if ($invalidConfig) { Remove-Item -LiteralPath $invalidConfig }
     if ($mirrorConfig) { Remove-Item -LiteralPath $mirrorConfig }
 }
 

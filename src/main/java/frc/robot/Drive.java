@@ -149,7 +149,8 @@ final class Drive implements Mechanism, AutoCloseable {
       resetEvents++;
       continuous.resetDetected();
     }
-    if (inputs.times.length == 0) connection(false);
+    // The CTRE producer and scheduler are asynchronous. A single empty drain is normal.
+    if (inputs.times.length == 0 && now - last > .100 + 1e-9) connection(false);
     for (int i = 0; i < inputs.times.length; i++) integrate(i, reset);
     Logger.recordOutput("Drive/Gyro/Connected", connected);
     Logger.recordOutput("Heading/PigeonDeg", gyro.getDegrees());
@@ -248,6 +249,10 @@ final class Drive implements Mechanism, AutoCloseable {
             new SwerveModulePosition(
                 positions[i].distance + Math.hypot(dx, dy), new Rotation2d(Math.atan2(dy, dx)));
       }
+  }
+
+  long signalDrops() {
+    return drops;
   }
 
   private void connection(boolean valid) {
