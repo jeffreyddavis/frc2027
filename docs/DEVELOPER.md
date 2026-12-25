@@ -112,7 +112,7 @@ Check each laptop with the robot disabled and the wheels clear. Use AdvantageSco
 
 1. Plug in a T.16000M alone. Check `Driver/Selected`. The first name containing `T.16000M` or `T16000M` wins regardless of case. It needs axes 0 through 3 and the heading button. The optional `driverStick=strict` also requires UNKNOWN type and a false gamepad flag.
 2. Check raw masks on the active port. Printed 2 is 2 and printed 8 is 128. Xbox A is 1. If printed 8 reads 256, stop and verify the Driver Station mapping. Use the printed labels only for flight sticks.
-3. Center translation and turn within 0.06 on the flight stick or within the Xbox deadband (0.08 TEST, 0.10 COMPETITION), release reset and 8, and check `Driver/CenteredAndReady` after 100 ms. Repeat at every Drive enable and after a swap or invalid input. Move the slider through back, center and forward. Expect `Driver/SpeedLimitPercent` to read 0, 50 and 100. That value alone does not indicate readiness.
+3. Center translation and turn within 0.06 on the flight stick or within the Xbox deadband (0.08 TEST, 0.10 COMPETITION), release reset and Xbox Menu or stick 8, and check `Driver/CenteredAndReady` after 100 ms. Repeat at every Drive enable and after a swap or invalid input. Move the slider through back, center and forward. Expect `Driver/SpeedLimitPercent` to read 0, 50 and 100. That value alone does not indicate readiness.
 4. Add an Xbox on any port. USB 1 wins, then the lowest Xbox slot, then the first matching stick. Alpha 8 reports Xbox 360 or Xbox One types. A generic gamepad flag alone is insufficient. An invalid preferred device blocks motion. Check full Xbox range with both triggers and with the flight slider back.
 5. In a clear area at reduced `speedFraction`, check forward, left, turn and braking. The Xbox uses negative left Y, left X and right X. The stick uses negative axes 1, 0 and 2. Test a swap with the incoming device tilted or A held. Expect zero motion until centered and released. Verify Xbox B, X, Y, bumpers and triggers cannot start tests in Drive. Xbox A only aligns heading. Repeat on red and blue.
 
@@ -556,7 +556,7 @@ This example makes the button printed **3** on the joystick write a time to the 
 stick(3, "Mark", "Mark practice time.", "Drive teleop", DriverControls::mark),
 ```
 
-3. In the same class add this method above [DriverControls.heading, line 279](../src/main/java/frc/robot/DriverControls.java#L279). The binding sees only the selected stick. Check the mode in code because the table’s text only describes the action.
+3. In the same class add this method above [DriverControls.heading, line 289](../src/main/java/frc/robot/DriverControls.java#L289). The binding sees only the selected stick. Check the mode in code because the table’s text only describes the action.
 
 ```java
 private void mark(Button button) {
@@ -573,7 +573,7 @@ private void mark(Button button) {
 |---|---|---|---|
 | Xbox A | Heading | Face the alliance direction and press to align. | Disabled or Drive |
 | Stick 2 | Heading | TEST and SIM only. Align to the alliance direction. | Disabled or Drive |
-| Stick 8 | Heading or start | Tap for heading on COMPETITION. On either robot hold two seconds while disabled to set the selected start. | Disabled or Drive |
+| Xbox Menu (Start) or Stick 8 | Set start | Hold for two seconds while disabled to set the selected auto start. A short stick 8 tap aligns heading on COMPETITION. | Disabled for start, disabled or Drive for stick heading |
 | Stick 1 | Feed | Request logged only. Hardware off. | COMPETITION Drive |
 | Stick 2 | Deploy | Request logged only. Hardware off. | COMPETITION Drive |
 | Stick 4 | Retract | Request logged only. Hardware off. | COMPETITION Drive |

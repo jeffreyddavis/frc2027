@@ -121,4 +121,34 @@ class RoundSevenTest {
       assertFalse(Notices.warnings().contains(message));
     }
   }
+
+  @ParameterizedTest(name = "{0} Xbox Menu")
+  @ValueSource(strings = {"TEST", "COMPETITION"})
+  void menuHold(String id) throws Exception {
+    try (var d = new Drive(profile(id), new PracticeTest.Wheels());
+        var panel = new PosePanel(true)) {
+      var driver = new DriverControls(d, panel);
+      ControllerTest.stick(driver.in);
+      var pad = driver.ports[1];
+      ControllerTest.pad(pad);
+      var start = new Pose2d(3, 4, Rotation2d.PI);
+      long menu = 1L << org.wpilib.driverstation.XboxController.Button.MENU.value;
+      for (int i = 0; i <= 240; i++) {
+        d.now = i * .02;
+        pad.buttons = i < 120 || i >= 130 ? menu : 0;
+        driver.update(true, false, false, "File", start);
+        if (i < 120) assertFalse(driver.ready);
+        assertEquals(i < 230 ? 0 : 1, d.resets);
+      }
+      assertEquals(start, d.pose());
+      assertTrue(d.seed.manualFresh);
+      pad.buttons = 0;
+      driver.update(true, false, false, "File", start);
+      pad.buttons = menu;
+      driver.update(true, false, false, "File", start);
+      pad.buttons = 0;
+      driver.update(true, false, false, "File", start);
+      assertEquals(1, d.resets);
+    }
+  }
 }

@@ -88,7 +88,10 @@ class ControllerTest {
     try (var d = new Drive(c, wheels);
         var v = new Vision(c, true);
         var p = new PosePanel(true)) {
-      var pad = new TestControls(d, v, p, s, new HidInputsAutoLogged());
+      var driver = new DriverControls(d, p);
+      var pad = new TestControls(d, v, p, s, driver.ports[1]);
+      pad.in.availableButtons = 0xffff;
+      pad.in.availableAxes = 31;
       pad.in.connected = true;
       pad.in.type = "XBOX_360";
       pad.in.axes = new double[] {0, -1, 0, 0, 0};
@@ -144,9 +147,29 @@ class ControllerTest {
       assertEquals(180, Math.abs(d.heading().getDegrees()), 1e-8);
       pad.in.buttons = 0;
       pad.update(true, false);
-      pad.in.buttons = (1L << Button.VIEW.value) | (1L << Button.MENU.value);
+      long beforeChord = d.resets;
+      var forbiddenStart = new Pose2d(6, 3, Rotation2d.PI);
+      for (int i = 0; i <= 130; i++) {
+        d.now = i * .02;
+        pad.in.buttons = i >= 10 ? (1L << Button.VIEW.value) | (1L << Button.MENU.value) : 0;
+        driver.update(i < 120, false, true, TestControls.MODE, forbiddenStart);
+        pad.update(i >= 120, false);
+        s.run();
+        assertFalse(driver.ready);
+        assertEquals(beforeChord, d.resets);
+      }
+      // Releasing and pressing in Utility gives only the existing blue-zero action.
+      pad.in.buttons = 0;
       pad.update(true, false);
-      s.run();
+      for (int i = 0; i < 110; i++) {
+        d.now += .02;
+        pad.in.buttons = (1L << Button.VIEW.value) | (1L << Button.MENU.value);
+        driver.update(false, false, true, TestControls.MODE, forbiddenStart);
+        pad.update(true, false);
+        s.run();
+      }
+      assertEquals(beforeChord + 1, d.resets);
+      assertEquals(14.54, d.pose().getX(), 1e-8);
       assertEquals(0, d.heading().getDegrees(), 1e-8);
       pad.in.buttons = 0;
       pad.update(true, false);

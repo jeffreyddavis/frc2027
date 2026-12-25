@@ -63,12 +63,13 @@ final class DriverControls {
               (c, b) -> {
                 if (b.pressed && !c.useEight()) c.reset();
               }),
-          stick(
-              START,
-              "Heading or start",
-              "Tap for heading on COMPETITION. On either robot hold two seconds while disabled to"
-                  + " set the selected start.",
-              "Disabled or Drive",
+          new Binding(
+              "Xbox Menu (Start) or Stick " + START,
+              "Set start",
+              "Hold for two seconds while disabled to set the selected auto start. A short stick 8"
+                  + " tap aligns heading on COMPETITION.",
+              "Disabled for start, disabled or Drive for stick heading",
+              Input::startDown,
               DriverControls::heading),
           practice(1, "Feed"),
           practice(2, "Deploy"),
@@ -100,13 +101,15 @@ final class DriverControls {
       double turn,
       double scale,
       boolean reset,
+      boolean startDown,
       long stickButtons) {
     boolean stick(int label) {
       return (stickButtons & (1L << Controls.labelToBit(label))) != 0;
     }
   }
 
-  private static final Input NONE = new Input(-1, "", "", false, false, 0, 0, 0, 0, false, 0);
+  private static final Input NONE =
+      new Input(-1, "", "", false, false, 0, 0, 0, 0, false, false, 0);
   Input selected = NONE;
   boolean ready;
 
@@ -188,6 +191,13 @@ final class DriverControls {
         -h.axis(turn),
         !valid ? 0 : pad ? 1 : slider(h.axis(3)),
         h.button(reset),
+        (h.buttons
+                & h.availableButtons
+                & (1L
+                    << (pad
+                        ? org.wpilib.driverstation.XboxController.Button.MENU.value
+                        : Controls.labelToBit(START))))
+            != 0,
         pad ? 0 : h.buttons & h.availableButtons);
   }
 
@@ -234,7 +244,7 @@ final class DriverControls {
     if (!ready && allowed && next.valid && Double.isFinite(now)) {
       double threshold = next.xbox ? Drive.xboxDeadband(drive.config) : .06;
       if (next.reset
-          || next.stick(START)
+          || next.startDown
           || Math.hypot(next.forward, next.left) > threshold
           || Math.abs(next.turn) > threshold) neutralSince = Double.NaN;
       else if (Double.isNaN(neutralSince)) neutralSince = now;
@@ -277,7 +287,7 @@ final class DriverControls {
 
   // Disabled taps act on release. Enabling during the gesture consumes that release.
   private void heading(Button button) {
-    boolean tapEight = useEight();
+    boolean tapEight = !selected.xbox && useEight();
     if (!disabled) {
       waiting = false;
       held = true;

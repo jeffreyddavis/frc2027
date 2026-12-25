@@ -107,7 +107,7 @@ The Driver Station POSE line shows where the current position came from:
 | Source | Meaning |
 |---|---|
 | UNSEEDED | Nothing has set the position yet. Driving still works. |
-| MANUAL | Someone set it by hand: by holding active flight stick button 8 for 2 seconds while disabled (uses the selected auto's start), with a `startPose` in the profile, or from the dashboard. |
+| MANUAL | Someone set it by hand: by holding Xbox Menu or active flight stick button 8 for 2 seconds while disabled (uses the selected auto's start), with a `startPose` in the profile, or from the dashboard. |
 | VISION | The cameras set it. This beats MANUAL. Five camera frames that agree within one second are needed first. |
 | AUTO_FALLBACK | When autonomous started, there was no fresh camera or manual position, so the robot assumed it was exactly on the auto's start. |
 
@@ -128,7 +128,7 @@ Both profiles use one field pose. The software heading integrates wheel rotation
 | T.16000M or T16000M | First matching slot when no Xbox is present | Drive using axes 0–2 and axis 3 for the live wheel cap |
 | Xbox | 1 only | Utility → Test controls, off FMS only |
 
-* Center translation and turn within 0.06 on the flight stick or within the Xbox deadband (0.08 TEST, 0.10 COMPETITION) and release reset and stick 8 for 100 ms after connecting, changing devices or entering Drive. Invalid input stops manual motion. Check `Driver/Selected` and `Driver/CenteredAndReady`.
+* Center translation and turn within 0.06 on the flight stick or within the Xbox deadband (0.08 TEST, 0.10 COMPETITION) and release reset and Xbox Menu or stick 8 for 100 ms after connecting, changing devices or entering Drive. Invalid input stops manual motion. Check `Driver/Selected` and `Driver/CenteredAndReady`.
 * With the slider fully back, centered or fully forward the limit is 0%, 50% or 100% of the configured maximum. Autonomous ignores driver controls.
 * Flight stick labels start at 1. Button 8 alone reads 128. Xbox A uses bit 0.
 * The button tables live in the [driver guide](docs/DRIVER.md#joystick-buttons) and [developer guide](docs/DEVELOPER.md#part-10-the-xbox-test-controller). They are generated from the code. After changing a button, run `.\gradlew.bat buttonDocs`.

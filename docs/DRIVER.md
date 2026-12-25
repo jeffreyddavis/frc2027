@@ -41,7 +41,7 @@ The table below is generated from the robot code, so it always matches what the 
 |---|---|---|---|
 | Xbox A | Heading | Face the alliance direction and press to align. | Disabled or Drive |
 | Stick 2 | Heading | TEST and SIM only. Align to the alliance direction. | Disabled or Drive |
-| Stick 8 | Heading or start | Tap for heading on COMPETITION. On either robot hold two seconds while disabled to set the selected start. | Disabled or Drive |
+| Xbox Menu (Start) or Stick 8 | Set start | Hold for two seconds while disabled to set the selected auto start. A short stick 8 tap aligns heading on COMPETITION. | Disabled for start, disabled or Drive for stick heading |
 | Stick 1 | Feed | Request logged only. Hardware off. | COMPETITION Drive |
 | Stick 2 | Deploy | Request logged only. Hardware off. | COMPETITION Drive |
 | Stick 4 | Retract | Request logged only. Hardware off. | COMPETITION Drive |
@@ -62,7 +62,7 @@ Autonomous ignores these buttons. In Drive, Xbox A only aligns heading. The othe
 
 Only reset at the setup crew’s request. A short COMPETITION stick 8 tap acts on release. Xbox A and TEST stick 2 act on press. A large heading change (over 10° by default) requires the crew to confirm placement again.
 
-On either robot, **holding the active flight stick’s button 8 for two seconds** sets the selected auto start. See the [field setup card](FIELD_SETUP.md). If Xbox is selected, the flight stick is ignored.
+On either robot, **hold Xbox Menu (Start) or flight stick 8 for two seconds** while disabled to set the selected auto start. Release Menu before enabling Drive. See the [field setup card](FIELD_SETUP.md). If Xbox is selected, the flight stick is ignored.
 
 ## What the Driver Station shows during the match
 

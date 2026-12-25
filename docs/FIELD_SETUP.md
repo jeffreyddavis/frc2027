@@ -38,7 +38,7 @@ The Driver Station message area shows seven lines while the robot is disabled.
 | Yellow **CHECK** move to start | The robot is more than 15 cm from the start spot. | Nudge the robot using MOVE (below), wait a few seconds, and read again. |
 | Yellow **CHECK** check heading | The robot is turned more than 5° from the start heading. | Rotate the robot using ERROR (below), wait a few seconds, and read again. |
 | Yellow **CHECK** vision fix too old | The cameras haven't seen tags in the last 2 seconds. | Make sure nothing blocks the cameras and wait. If it doesn't turn green, treat it like "no vision fix". |
-| Yellow **CHECK** no vision fix, or no cameras | The robot will assume it is exactly on the start spot. | Line it up carefully by eye with the field marks. Then you may hold button 8 for 2 seconds (see below). |
+| Yellow **CHECK** no vision fix, or no cameras | The robot will assume it is exactly on the start spot. | Line it up carefully by eye with the field marks. Then use the hold below. |
 | Yellow **CHECK** manual pose - verify placement | Someone told the robot it is on the start spot. | Make sure it really is. |
 | Yellow **CHECK** NO AUTO POSE | 00 Hold is selected, so the robot won't move during autonomous. | Nothing, if Hold is what the coach wants. |
 | Red **NOT_READY** no auto start pose | The selected auto has no start spot. | Pick a different auto, or pick 00 Hold. |
@@ -65,11 +65,11 @@ Looking down at the robot from above:
 
 ## 5. Buttons that help (robot disabled)
 
-Check the selected controller. Let go of the sticks for 0.1 second when Drive starts. Xbox takes priority. The two-second hold works only with a selected flight stick. With Xbox selected, use the dashboard to set the start.
+Check the selected controller. Let go of the sticks for 0.1 second when Drive starts. Xbox takes priority. While disabled, hold Menu on the Xbox, or button 8 on the joystick, for 2 seconds.
 
 | Do this on the active controller | What happens | When to use it |
 |---|---|---|
-| **Hold the button printed 8 for 2 full seconds** | The robot sets its position to the selected auto's start spot. POSE changes to MANUAL. The Driver Station shows "Pose set to …". | Only when the cameras can't see tags and you have lined the robot up carefully by hand. |
+| **Hold Xbox Menu or joystick 8 for 2 seconds** | The robot sets its position to the selected auto's start spot. POSE changes to MANUAL. The Driver Station shows "Pose set to …". | Only when the cameras can't see tags and you have lined the robot up carefully by hand. |
 | Xbox A, TEST stick 2 or a short COMPETITION stick 8 tap | Resets which way the robot thinks it is facing. If that turns its heading by more than 10°, it also forgets the position from the cameras or from a hold. | Normally you don't need this. After an accidental tap, wait for POSE to say VISION again, or redo the 2-second hold. |
 
 If the cameras later see tags, they replace a manual position. That's fine.
