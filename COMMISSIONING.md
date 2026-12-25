@@ -141,25 +141,22 @@ Guides: [developer guide Part 9](docs/DEVELOPER.md) and the [field setup card](d
 
 - [ ] A log from each robot replays on a laptop and matches.
 - [ ] The working profile, firmware versions, wheel offsets and deploy files are written down and backed up for each robot.
-- [ ] `speedFraction`, `testAuto` and `testController` are back to their match values.
+- [ ] `speedFraction` and `testAuto` are back to their match values.
 
 ## Controller checkout
 
 Guide: [developer guide Part 3](docs/DEVELOPER.md). Do this the first time on each Driver Station laptop.
 
-- [ ] Joystick in USB slot 0, Xbox controller in slot 1.
-- [ ] Holding only the button **printed 8** shows `Joystick/Buttons` = **128**, and **0** after letting go. If it shows **256**, stop: the conversion in `Controls.labelToBit` needs to change (tell a mentor).
-- [ ] The joystick model, `Joystick/Type` and `Joystick/Gamepad` are written down. With the default `driverStick=any`, an unexpected type only warns. Use `driverStick=strict` only after checking these values.
-- [ ] An Xbox controller in slot 0 is refused with a warning.
-- [ ] The Xbox controller in slot 1 shows as Xbox 360 or Xbox One.
-- [ ] In Utility mode with **Test controls**: A points the wheels straight and B points them sideways, without driving. Letting go stops. Pressing two buttons stops everything.
-- [ ] On a clear floor: X drives half a metre, Y also turns 90°, and LT + left stick drives slowly. Letting go stops each one.
-- [ ] Back + Start sets 0° (facing away from the **blue** wall) on either alliance. The joystick's button 8 sets "away from your own wall" instead.
-- [ ] A disabled tap of button 8 that turns the heading more than 10° clears the camera or manual position. Set it again afterward.
-- [ ] Teleop ignores the Xbox controller unless `testController=true`. Put it back to false afterward.
-- [ ] The Xbox controller is unplugged before going to a match.
+- [ ] With reduced `speedFraction` and a spotter, check `Driver/Selected` with the flight stick alone, then Xbox on 0, then a second Xbox on 1. USB 1 Xbox wins. Verify actual names, types, axis masks and button masks.
+- [ ] On a flight stick in slot 0, button 8 reads 128 and 2 reads 2 under `Joystick/Buttons`. Test forward, left and turn. Check red and blue forward with Xbox A, TEST stick 2 and COMPETITION stick 8. After a large disabled change, confirm placement again.
+- [ ] Confirm zero drive on disconnect and with the replacement tilted or reset held. Center and release for 100 ms, including after enabling. Check the same behavior switching back.
+- [ ] Compare `Speed/PeakCommandMps` with `Speed/PeakMeasuredMps` after settling at 0, 25, 50, 75 and 100% slider. Repeat with combined turn and translation. Xbox ignores slider and triggers. Verify braking before increasing the profile limit.
+- [ ] In Drive, A aligns heading and no Xbox button starts pit actions. In Utility → Test controls off FMS, USB 1 Xbox A and B point the wheels straight and sideways. Release stops. Two actions together cancel.
+- [ ] In Utility on a clear floor, X drives half a metre, Y also turns 90° and LT plus left stick drives slowly. Back + Start sets blue zero on either alliance. Check FMS lockout.
+- [ ] Check the repaired Pigeon power connection with power off. Confirm USB recording or live capture, loop period near 20 ms, CAN timestamps and camera times. Monitor `Heading/PigeonDeg`, `Heading/ContinuousDeg` and `Heading/EstimatedDeg`. Stop on unreliable heading. Use simulation for fault injection.
+- [ ] Recheck measured module geometry, actual gearing and wheel radius against the planner. Run the short auto on each alliance at reduced speed, then verify team paths and registered actions. Keep spindexer ID 50 disabled.
 
-The Xbox buttons use WPILib's own numbering directly:
+The following table applies only in Test controls. The Xbox buttons use WPILib's own numbering directly:
 
 | Button | Raw input | Test |
 |---|---|---|
@@ -200,15 +197,17 @@ These notes record what the 2026 programs did, so you can compare if something l
 * Module centers are ±0.432 m from the robot center. Drive reduction 6.75. Wheel circumference 0.3191858136 m.
 * Steering offsets and steering controller settings were saved on the devices, not in Java.
 * Drive used brake mode and voltage control of `12 × wheel speed ÷ 5.2`. Steering PID 1/0/0, run in the robot loop.
-* Top speeds 4.4196 m/s and π rad/s. Rolling forward must give positive distance **and** speed on all four corners. The old code had a sign mistake on the right side, which is fixed here.
+* Nominal 5 m/s and π rad/s, optional 4π turn. Rolling forward must give positive distance **and** speed on all four corners. The old code had a sign mistake on the right side, which is fixed here.
 
 **COMPETITION (CTRE)**, from our 2026 competition code at commit `1ab551d`:
 
 * Module centers ±13.75 in. Wheel radius 2 in. Drive reduction 5.357142857142857. Steering reduction 18.75. Steering inverted. CANcoders count up counterclockwise.
-* Drive P 0.3 and V 0.124. Steering P 20, D 0.5, S 0.1, V 2.33. Brake mode. Drive current limits 70 A supply, 120 A stator.
+* December drive voltage slot P 0.06, I and D zero, S 0.26267 V and V 0.65899 V per wheel rotation/s. Steering P 20, D 0.5, S 0.1, V 2.33. Brake mode. Drive current limits 70 A supply, 120 A stator.
 * The 2026 code didn't apply the 60 A steering limit from its own settings file. **This program does**, so check it in Tuner X.
-* Top speed 5.76 m/s.
-* With a CANivore the code asks for 250 samples per second. On a plain CAN bus it uses 100. Check `Drive/Times` and `Drive/Dropped` on the real bus.
+* Nominal 5.76 m/s. At 18.05 wheel rotations/s the calculated forward feedforward is about 12.15 V before saturation. The Talon applies the reduction once. Verify this slot after Tuner regeneration and measure actual speed.
+* With CAN FD on the CANivore the code asks for 250 samples per second. On a plain CAN bus it uses 100. Check `Drive/Times` and `Drive/Dropped` on the real bus.
+
+The checked-in competition planner file uses the same 0.0508 m radius, reduction, ±0.34925 m module coordinates, 120 A limit and nominal 5.76 m/s as Java. TEST uses its separate runtime model. Confirm wheel wear, mass, inertia and center spacing before tuning paths. The included checkout does not call `Shoot` or `AutoAimOn`. Register and verify actual mechanisms before reusing old autos that call those names.
 
 ## Reference: deploy checks
 

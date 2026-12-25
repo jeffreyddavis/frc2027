@@ -16,6 +16,14 @@ interface DriveIO extends AutoCloseable {
   @AutoLog
   class DriveInputs {
     public boolean healthy;
+    public boolean phoenixReset,
+        uptimeDropped,
+        uptimeValid,
+        powerDataValid,
+        undervoltageSticky,
+        bootEnabledSticky,
+        rioBrownout;
+    public double pigeonUptimeSec, pigeonVolts, rioVolts;
     public int absoluteValid;
     public String fault = "", can = "", incomplete = "";
     public String[] faults = {};

@@ -90,10 +90,10 @@ scp .\config\TEST.local.properties systemcore@robot.local:/home/systemcore/7768.
 ## How driving works
 
 * Pick **Drive** for teleop and **00 Hold** for an auto that stays still.
-* The joystick goes in Driver Station USB slot 0. Driving is **field-relative**: pushing away from you always drives away from your wall, whichever way the robot faces. The code flips directions for the red alliance. If the alliance is unknown it assumes blue.
-* The TEST robot uses a small linear dead zone (0.02). The COMPETITION robot uses a 0.1 round dead zone, squares the stick for finer control, and scales twist by 0.7. Those match our 2026 robots.
+* Drive is field-relative. The left Xbox stick or flight stick moves the robot, and right X or twist turns it. Translation flips once for red. Unknown alliance defaults to blue.
+* TEST uses radial deadband 0.025, turn deadband 0.02, cubic blending and two layers of rate limiting. COMPETITION uses a 0.1 deadband, squared response and 0.7 turn input. The [developer guide](docs/DEVELOPER.md) explains the rates.
 * Field coordinates always start at the **blue** alliance wall: +X points away from blue, +Y points left when standing at blue, and positive angles are counterclockwise. Wheel modules are always listed front left, front right, back left, back right.
-* The robot stops driving if it is disabled, loses the Driver Station, loses the joystick in teleop, or gets a bad command. Center the stick before plugging it back in.
+* The robot stops driving if it is disabled, loses the Driver Station, loses the selected driver in teleop, or gets a bad command. Center the stick before plugging it back in.
 * **A fault does not shut down the whole drivetrain.** If one device fails, the others keep working, and the code keeps trying to set up the missing one. Watch the Driver Station warnings and disable yourself if the robot isn't safe.
 * On the TEST robot only, if a wheel's angle sensor stops working for half a second, that wheel stops itself. It starts again after half a second of good data.
 * Speed and acceleration can be limited in the profile. See [Settings](#practice-settings).
@@ -107,26 +107,30 @@ The Driver Station POSE line shows where the current position came from:
 | Source | Meaning |
 |---|---|
 | UNSEEDED | Nothing has set the position yet. Driving still works. |
-| MANUAL | Someone set it by hand: by holding joystick button 8 for 2 seconds while disabled (uses the selected auto's start), with a `startPose` in the profile, or from the dashboard. |
+| MANUAL | Someone set it by hand: by holding active flight stick button 8 for 2 seconds while disabled (uses the selected auto's start), with a `startPose` in the profile, or from the dashboard. |
 | VISION | The cameras set it. This beats MANUAL. Five camera frames that agree within one second are needed first. |
 | AUTO_FALLBACK | When autonomous started, there was no fresh camera or manual position, so the robot assumed it was exactly on the auto's start. |
 
 More details:
 
 * **PathPlanner never resets the robot's position.** If an auto asks to reset odometry, the request is ignored and logged as `Auto/Reset`.
-* Tapping joystick button 8 sets which way is "forward" (0° on blue, 180° on red). A tap while disabled that changes the heading more than 10° also clears any camera or manual position, so it must be set again.
+* Using Xbox A, TEST stick 2 or COMPETITION stick 8 sets which way is "forward" (0° on blue, 180° on red). A tap while disabled that changes the heading more than 10° also clears any camera or manual position, so it must be set again.
 * While enabled, cameras keep correcting the position. A big jump is only accepted after several frames agree.
 * **Placement guard.** If the robot is more than 0.5 m or 15° from the auto's start when autonomous begins, it either slows its corrections (the default, `autoStartMode=run`) or stays still (`autoStartMode=hold`). See `Pose/StartOutsideTolerance` and `Pose/AutoHeld` in the log.
+
+Both profiles use one field pose. The software heading integrates wheel rotation while yaw is missing or settling after a reboot. It resumes using yaw differences after 80 ms of stable data. No hardware zero is needed. Wheel slip can still cause drift.
 
 ## Controllers
 
 | Controller | USB slot | Used for |
 |---|---|---|
-| Joystick (3 axes) | 0 | Driving, in matches and practice |
-| Xbox controller | 1 | Pit testing only. Ignored whenever the robot is connected to a field (FMS) |
+| Xbox | 1 preferred, then lowest Xbox slot | Drive on or off FMS. Full configured speed regardless of slider or triggers |
+| T.16000M or T16000M | First matching slot when no Xbox is present | Drive using axes 0–2 and axis 3 for the live wheel cap |
+| Xbox | 1 only | Utility → Test controls, off FMS only |
 
-* Joystick buttons are numbered by the number **printed on the button**. WPILib 2027 counts from 0 internally, so the code converts. Pressing only the button printed 8 should show `Joystick/Buttons` = 128 in the log.
-* The Xbox test controls run in the **Test controls** OpMode, which alpha 8 lists under Utility mode. They can also run during Drive if `testController=true`, which is meant for the pit only.
+* Center translation and turn within 0.06 and release reset and stick 8 for 100 ms after connecting, changing devices or entering Drive. Invalid input stops manual motion. Check `Driver/Selected` and `Driver/CenteredAndReady`.
+* With the slider fully back, centered or fully forward the limit is 0%, 50% or 100% of the configured maximum. Autonomous ignores driver controls.
+* Flight stick labels start at 1. Button 8 alone reads 128. Xbox A uses bit 0.
 * The button tables live in the [driver guide](docs/DRIVER.md#joystick-buttons) and [developer guide](docs/DEVELOPER.md#part-10-the-xbox-test-controller). They are generated from the code. After changing a button, run `.\gradlew.bat buttonDocs`.
 
 ## Making a new auto
@@ -201,10 +205,11 @@ These defaults are starting points. Change them only after looking at logs from 
 | Setting | Default | What it does |
 |---|---|---|
 | `speedFraction` | 1 | Top speed as a fraction (0.2 = 20%). Use a low value for first tests |
-| `acceleration`, `braking` | off | Limit how fast the robot speeds up and slows down (m/s²) |
-| `angularAcceleration` | off | Limit how fast turning speeds up (rad/s²) |
-| `driverStick` | any | `any` warns about an unusual joystick type but lets it drive. `strict` only drives with the expected type |
-| `testController` | false | Allows Xbox test controls during Drive. Pit only |
+| `acceleration`, `braking` | TEST 7 and 15, COMPETITION off | Driver translation rates in m/s² |
+| `angularAcceleration` | TEST 12, COMPETITION off | Driver turn rate change in rad/s² |
+| `fastTurn` | false | TEST and SIM only, selects 4π instead of π rad/s |
+| `driverStick` | any | Both policies require the model name. `strict` additionally requires UNKNOWN and gamepad false |
+| `testController` | retired | Accepted for older profiles. Test functions always require off-field Utility |
 | `testSpeedFraction` | 0.25 | Speed limit for Xbox test driving, from more than 0 up to 1 |
 | `testAuto` | false (true in SIM) | Shows the two relative checkout autos |
 

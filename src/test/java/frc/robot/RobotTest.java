@@ -148,7 +148,8 @@ class RobotTest {
         RobotConfig.parse(
             RobotConfig.SIM + "\nacceleration=5\nbraking=10\nangularAcceleration=20", null);
     var v = Drive.limit(c, new ChassisVelocities(), new ChassisVelocities(10, 10, 20), .02);
-    assertEquals(.1, Math.hypot(v.vx, v.vy), 1e-9);
+    assertEquals(.1, v.vx, 1e-9);
+    assertEquals(.1, v.vy, 1e-9);
     assertEquals(.4, v.omega, 1e-9);
     assertEquals(
         .8, Drive.limit(c, new ChassisVelocities(1, 0, 0), new ChassisVelocities(), .02).vx, 1e-9);
@@ -258,7 +259,7 @@ class RobotTest {
   void profileLimitsAndSeed() throws Exception {
     String text = RobotConfig.SIM + "\nspeedFraction=0.2\nstartPose=3,4,90\nacceleration=1";
     var c = RobotConfig.parse(text, null);
-    assertEquals(0.2 * 4.4196, c.speed(), 1e-10);
+    assertEquals(0.2 * 5, c.speed(), 1e-10);
     assertEquals(
         .02,
         Drive.limit(c, new ChassisVelocities(), new ChassisVelocities(1, 0, 0), .02).vx,

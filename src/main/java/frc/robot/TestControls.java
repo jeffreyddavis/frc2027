@@ -19,7 +19,7 @@ final class TestControls {
       Function<TestControls, Command> action)
       implements Controls.Row {
     public String modes() {
-      return "Test controls or opted-in Drive, never FMS";
+      return "Test controls only, never FMS";
     }
   }
 
@@ -82,7 +82,7 @@ final class TestControls {
               "Hold the left trigger above halfway. Push forward or left in robot coordinates.",
               i -> i.axis(Axis.LEFT_TRIGGER.value) > .5,
               TestControls::slow));
-  final HidInputsAutoLogged in = new HidInputsAutoLogged();
+  final HidInputsAutoLogged in;
   private final Drive drive;
   private final Vision vision;
   private final PosePanel panel;
@@ -93,7 +93,8 @@ final class TestControls {
   private AutoSource.Auto lastAuto;
   private boolean red, known;
 
-  TestControls(Drive d, Vision v, PosePanel p, Scheduler s) {
+  TestControls(Drive d, Vision v, PosePanel p, Scheduler s, HidInputsAutoLogged portOne) {
+    in = portOne;
     drive = d;
     vision = v;
     panel = p;
@@ -107,15 +108,12 @@ final class TestControls {
     Logger.recordOutput("Test/StartName", lastAuto == null ? "" : lastAuto.name());
   }
 
-  static boolean permitted(
-      Controls.HidInputs in, boolean utility, boolean teleop, boolean optIn, boolean fms) {
-    return in.connected && in.xbox() && !fms && (utility || teleop && optIn);
+  static boolean permitted(Controls.HidInputs in, boolean utility, boolean fms) {
+    return in.connected && in.xbox() && !fms && utility;
   }
 
   static String problem(Controls.HidInputs in) {
-    return in.connected && !in.xbox()
-        ? "Port 1 needs an Xbox gamepad. Put the joystick on port 0"
-        : "";
+    return in.connected && !in.xbox() ? "Test controls require an Xbox on USB 1" : "";
   }
 
   private Command point(double degrees) {
@@ -186,15 +184,10 @@ final class TestControls {
   }
 
   // Return true while owning drive and on the release cycle, so normal driving resumes from zero.
-  boolean update(boolean utility, boolean teleop, boolean fms) {
-    boolean allowed = permitted(in, utility, teleop, drive.config.testController(), fms);
-    String problem = problem(in);
+  boolean update(boolean utility, boolean fms) {
+    boolean allowed = permitted(in, utility, fms);
+    String problem = utility && !fms ? problem(in) : "";
     Notices.warning("TestPort", problem, !problem.isEmpty());
-    Notices.show(
-        "TestIgnored",
-        "Test controller ignored (match/FMS)",
-        in.connected && in.xbox() && !allowed,
-        org.wpilib.util.Alert.Level.LOW);
     var pressed = BINDINGS.stream().filter(b -> b.held.test(in)).toList();
     boolean had = active != null;
     if (!allowed) {

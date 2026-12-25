@@ -36,7 +36,8 @@ final class DriveIORev implements DriveIO {
   final CANPort port;
   final CANBus bus;
   private String outputError = "";
-  final Pigeon2 gyro;
+  private final Pigeon2 gyro;
+  private final PigeonHealth health;
   final FaultNames.Phoenix gyroFaults;
   final Wheel[] wheels = new Wheel[4];
 
@@ -44,7 +45,10 @@ final class DriveIORev implements DriveIO {
     this.port = port;
     bus = new CANBus(port);
     gyro = new Pigeon2(PIGEON, bus);
+    health = new PigeonHealth(gyro, retry);
     gyroFaults = FaultNames.named(gyro);
+    var yaw = gyro.getYaw();
+    retry.add("Pigeon yaw rate", () -> yaw.setUpdateFrequency(100).isOK());
     for (int i = 0; i < 4; i++) wheels[i] = new Wheel(port, IDS[i]);
     stop();
     retry.start();
@@ -93,9 +97,7 @@ final class DriveIORev implements DriveIO {
       encoderFaults.read(faults, "CANcoder " + ids.absolute(), fault.getValue());
       Sparks.faults(drive, ids.drive(), faults);
       Sparks.faults(turn, ids.turn(), faults);
-      if (!a.getStatus().isOK()
-          || a.getTimestamp().getLatency() > .1
-          || !Double.isFinite(a.getValueAsDouble())) {
+      if (!PigeonHealth.fresh(a)) {
         in.measured[i] = new SwerveModuleVelocity(0, in.measured[i].angle);
         return false;
       }
@@ -150,12 +152,8 @@ final class DriveIORev implements DriveIO {
     var yaw = gyro.getYaw();
     in.phoenixFaultWords[0] = gyro.getFaultField().getValue();
     gyroFaults.read(faults, "Pigeon " + PIGEON, in.phoenixFaultWords[0]);
-    int mask =
-        yaw.getStatus().isOK()
-                && yaw.getTimestamp().getLatency() <= .1
-                && Double.isFinite(yaw.getValueAsDouble())
-            ? 16
-            : 0;
+    health.read(in);
+    int mask = PigeonHealth.fresh(yaw) ? 16 : 0;
     var p = new SwerveModulePosition[4];
     for (int i = 0; i < 4; i++) {
       p[i] = new SwerveModulePosition();

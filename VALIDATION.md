@@ -2,7 +2,7 @@
 
 This page explains the automatic checks that run on a laptop, and records the latest results. **Passing them doesn't mean the robot is ready.** They don't use any real hardware. Each robot still needs [commissioning](COMMISSIONING.md) and [practice tests](PRACTICE.md).
 
-Latest run: December 7, 2026, on the round 6 code. No robot was deployed to or tested.
+Desktop validation ran on December 25, 2026 with the December practice changes. No robot was deployed to or tested.
 
 ## How to run it
 
@@ -21,7 +21,7 @@ It takes several minutes. The [README](README.md) explains setup. Run it after a
 1. **Builds four versions of the program**, with PathPlanner on or off and QuestNav on or off. The robot must work in all four, so a missing library can never stop us from driving.
 2. **Runs all the tests** (JUnit) in each version. These check things like the profile rules, the controller buttons, the readiness display, camera math and the guides.
 3. **Lists what deploy would send**, and does a "dry run" of deploying without actually sending anything.
-4. **Runs seven simulated matches.** Each one starts the program on the laptop, feeds it pretend Driver Station input (choose an auto, enable, drive, unplug the stick, disable) and records a log.
+4. **Runs seven simulated matches.** Each one starts the program on the laptop, feeds it pretend Driver Station input (choose an auto, enable, drive, disconnect the driver controller, disable) and records a log.
 5. **Replays each log** and checks that the replay produces exactly the same positions and speeds as the original. This proves the code only depends on what it logged, so a real match log can later be replayed to find a bug.
 
 ## Latest results
@@ -32,10 +32,10 @@ All passed. Each build reruns the shared tests, so the counts overlap. One test 
 
 | PathPlanner | QuestNav | Tests passed |
 |---|---|---:|
-| On | Vendored | 85 |
-| Off | Vendored | 79 |
-| On | Off | 83 |
-| Off | Off | 77 |
+| On | Vendored | 93 |
+| Off | Vendored | 87 |
+| On | Off | 91 |
+| Off | Off | 85 |
 
 ### Deploy dry runs
 
@@ -43,39 +43,42 @@ Both passed. In the robot's `/home/systemcore/deploy/pathplanner` folder deploy 
 
 ### Simulated matches
 
-Every run ended with teleop, a joystick unplug, a disable and zero speed. Positions are in metres from the blue corner. Exact counts change a little from run to run.
+Every run ended with teleop, a controller disconnect, a disable and zero speed. Positions are in metres from the blue corner. Exact counts change a little from run to run.
 
 | Scenario | X at end of auto | Final X | Final Y | Replay matched (position / speed changes) |
 |---|---:|---:|---:|---:|
-| Manual placement and line-up | 2.500 | 2.500 | 2.000 | 229 / 193 |
-| Blue, no cameras, auto run twice | 2.480 | 2.980 | 2.000 | 269 / 236 |
-| Blue with cameras | 2.481 | 2.984 | 2.000 | 317 / 177 |
-| Blue with cameras, started 0.30 m off to the side | 2.478 | 2.981 | 2.001 | 380 / 190 |
-| Red, no cameras, rotated field | 14.059 | 13.559 | 6.070 | 209 / 178 |
-| Red, no cameras, mirrored field | 14.060 | 13.560 | 2.000 | 209 / 177 |
-| PathPlanner off, Hold then relative checkout | 0.000 | 0.500 | 0.000 | 149 / 116 |
+| Manual placement and line-up | 2.500 | 2.500 | 2.000 | 214 / 197 |
+| Blue, no cameras, auto run twice | 2.480 | 2.980 | 2.000 | 256 / 241 |
+| Blue with cameras | 2.481 | 2.987 | 1.991 | 311 / 182 |
+| Blue with cameras, started 0.30 m off to the side | 2.474 | 2.968 | 1.992 | 320 / 195 |
+| Red, no cameras, rotated field | 14.059 | 13.559 | 6.070 | 196 / 183 |
+| Red, no cameras, mirrored field | 14.060 | 13.560 | 2.000 | 196 / 183 |
+| PathPlanner off, Hold then relative checkout | 0.000 | 0.500 | 0.000 | 150 / 121 |
 
 What these show:
 
 * The test auto drives about 0.5 m and stops, on both alliances.
-* Starting 0.30 m off to the side, the cameras corrected the robot from Y = 2.308 to 2.004 during the auto.
+* Starting 0.30 m off to the side, the cameras corrected the robot from Y = 2.299 to 2.004 during the auto.
 * The manual run used a preset, typed coordinates and a 2-second button hold, then lined up with SUCCESS.
 * Red works for both kinds of field. On a rotated field both X and Y flip. On a mirrored field only X flips, so Y stays at 2.0.
 * In the line-up scenario, the Xbox test controls were running and then a simulated field (FMS) connected. The test stopped at that exact moment, with the Xbox button still held.
+* In the standalone scenario an Xbox drove on USB 1 with the flight stick slider fully back. Holding B in Drive never activated Utility. Both the original run and its replay checked the selection and lockout.
 * Replay matched the original to within 0.000000001 at every change.
 
 ### Controllers and guides
 
-* Holding the button printed 8 in simulation logged `Joystick/Buttons` as 0, then 128, then 0. A test rejects 256.
-* A log recorded before the button fix (round five) still replays correctly.
+* The same tests run with TEST and COMPETITION configurations and fake hardware. They exercise invalid input, device priority, neutral handoff, reset isolation, all five slider marks, combined wheel caps, direct path commands and TalonFX voltage calculations. Utility actions remain blocked in Drive even with legacy opt-in.
+* The December fixture in `src/test/resources/heading-events.csv` supplies 11 drops, 19 indications and six alignment times. Each profile runs 54,001 synthetic 4 ms samples through the drive and estimator. These events do not establish the number of physical reboots, measured accuracy or actual REV sampling frequency.
+* Separate tests cover a silent yaw jump, wrap, missing and non-finite yaw, unusable timestamps and large wheel steps. Old single-port logs retain printed-button conversion. Historical motion can differ with new response curves and handoff timing.
+* A mixed batch on both profiles starts at 75°, adds 10° from the wheels through a dropout and zeroed return, then accepts a trusted 5° change for 90°. X and Y stay fixed.
+* Both button examples from the developer guide compiled together against the current build in a separate folder.
 * The guide tests check that the button tables in the guides match the code, that every link works, and that every "line N" link points at the right line. Run `.\gradlew.bat buttonDocs` after moving code they point at.
-* The example code in the developer guide (the Mark named command and both button examples) was compiled together in a separate copy, and the controller and guide tests passed there.
 
 ## What these checks can't tell you
 
 The simulation drives perfectly: no wheel slip, no real camera delay, no current limits. These still need real hardware:
 
-* **Controllers:** real USB types, button numbers, axis directions, unplugging, wrong-slot warnings, and every Xbox test control on the real Driver Station. LB uses the right auto, RB restores the camera mode, and teleop opt-in stays off for matches.
+* **Controllers** require in-person confirmation of Driver Station names, Xbox types, signs, USB priority, neutral handoff, speed limits, braking, reset direction and Utility actions on both robots.
 * **Cameras:** the field map on each camera, the timing, MegaTag2 trust, how often it resets while standing still, the pipeline numbers, and the two cameras agreeing on both robots. The Driver Station colors, Elastic display and alliance directions. See [practice tests](PRACTICE.md).
 * **Field:** real 2027 dimensions, symmetry and drawings, path clearances, and the TEST robot's planner numbers (mass and inertia are still estimates).
 * **Drive hardware:** CTRE fault names compared with Tuner X, bus rates, retries, encoder recovery, steering current limits, and feedforward on both robots. A fake device tests the TEST wheel-stop timing, but only a bench test proves the motors do it.
@@ -103,7 +106,9 @@ No 2027 field positions are assumed anywhere in the code yet.
 The code uses one clock everywhere, so camera, wheel and QuestNav data line up.
 
 * In [WPILib alpha 8](https://github.com/wpilibsuite/allwpilib/tree/v2027.0.0-alpha-8), the robot's monotonic time, NetworkTables' local time stamps and AdvantageKit's log time all come from the same steady clock in nanoseconds. No offset is needed. Replay restores the logged loop times.
-* CTRE samples subtract their average signal delay. REV and simulation use the loop time.
+* CTRE queues wheel positions and yaw in the same sample with one timestamp and individual validity bits. The average delay includes only valid, finite signals aged −2 to 30 ms, with small negative delays clamped to zero. Non-increasing sample times break yaw continuity. REV and simulation use the logged loop time. The real scheduler retains normal timing. Only replay disables pacing. The drive uses measured loop seconds for discretization.
+* Reset indications apply to the whole sampled batch. The software ignores raw yaw in that batch, integrates plausible wheel rotation and establishes a new sensor baseline. A gap above 50 ms discards the rotation step. During the next 80 ms it uses wheels and rejects implausible changes above 2° plus twice the physical angular speed times elapsed seconds. The physical bound uses nominal wheel speed divided by chassis radius, independent of the slider.
+* For power checks, compare `Drive/PhoenixReset` and `Drive/UptimeDropped` against `Heading/PigeonUptimeSec` and `Heading/UptimeValid`. Check `Heading/PowerDataValid` before interpreting Pigeon voltage and sticky faults. Compare controller voltage and brownout state. A full process restart loses the in-memory heading.
 * The [Limelight](https://docs.limelightvision.io/docs/docs-limelight/apis/complete-networktables-api) puts its total delay (capture plus processing, in ms) at index 6 of its pose array. The code subtracts it once from the time the value was published. `ArrivalSeconds` is when the robot read it, and `AgeSeconds` is the difference.
 * QuestNav (commit 172dc43) sends a capture time in nanoseconds, which the code converts to seconds. The robot must host NetworkTables. Older headset apps without capture times fall back to receive time, which is less accurate.
 * `ClockTest` and `QuestClientTest` check the units with made-up values. Real firmware, network jitter, CTRE sample ages and QuestNav timing still need checking on the robots.

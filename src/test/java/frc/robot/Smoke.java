@@ -49,7 +49,8 @@ public final class Smoke {
                             DriverStationSim.setRobotMode(RobotMode.AUTONOMOUS);
                             DriverStationSim.setOpMode(i >= 10 && i < 20 ? 0 : file);
                             DriverStationSim.setEnabled(false);
-                            DriverStationSim.setJoystickAxesAvailable(0, 7);
+                            DriverStationSim.setJoystickName(0, "T.16000M");
+                            DriverStationSim.setJoystickAxesAvailable(0, 15);
                             DriverStationSim.setJoystickButtonsMaximumIndex(0, 8);
                             DriverStationSim.setJoystickButtonsAvailable(0, 0x1ff);
                             DriverStationSim.setJoystickButton(0, 7, i >= 40 && i < 155);
@@ -122,8 +123,20 @@ public final class Smoke {
                         DriverStationSim.setDsAttached(true);
                         DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
                         DriverStationSim.setOpMode(teleop);
-                        DriverStationSim.setJoystickAxesAvailable(0, i < 45 ? 7 : 0);
-                        DriverStationSim.setJoystickAxis(0, 2, -0.3);
+                        DriverStationSim.setJoystickName(0, "T.16000M");
+                        DriverStationSim.setJoystickAxesAvailable(0, i < 45 ? 15 : 0);
+                        DriverStationSim.setJoystickButtonsAvailable(0, i < 45 ? 0xffff : 0);
+                        // Standalone drives via USB 1 with the flight stick fully throttled back.
+                        if (off) {
+                          DriverStationSim.setJoystickGamepadType(1, 3);
+                          DriverStationSim.setJoystickIsGamepad(1, true);
+                          DriverStationSim.setJoystickAxesAvailable(1, i < 45 ? 7 : 0);
+                          DriverStationSim.setJoystickButtonsAvailable(1, i < 45 ? 15 : 0);
+                          DriverStationSim.setJoystickAxis(1, 2, i >= 23 ? -.55 : 0);
+                          DriverStationSim.setJoystickButton(1, 1, i >= 23 && i < 40);
+                        }
+                        DriverStationSim.setJoystickAxis(0, 3, off ? 1 : -1);
+                        DriverStationSim.setJoystickAxis(0, 2, i >= 23 ? -.55 : 0);
                         DriverStationSim.setEnabled(i >= 10 && i < 55);
                         // Deliver the packet without refreshing the robot thread DS cache
                         // mid-cycle.

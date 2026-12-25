@@ -108,11 +108,11 @@ Without cameras, SUCCESS only means the wheels think the robot arrived (`Align/O
 
 1. Drive at a set speed across a tape line and let go of the stick right at the line.
 2. Measure how far the robot goes before it stops.
-3. Repeat with no slew limits, then with your chosen `acceleration` and `braking` settings.
+3. Compare the profile defaults with your chosen `acceleration` and `braking` settings. TEST has input slew plus per-axis acceleration and braking. COMPETITION has no default slew limits.
 
-**Good result:** the stops are repeatable. With slew limits off, the requested speed drops to zero at once. With `braking` set, the stopping distance is about speed² ÷ (2 × braking).
+Aim for repeatable measured stops. Record the controller, slider percentage and speed profile. Compare `Speed/PeakCommandMps` with `Speed/PeakMeasuredMps`. Test diagonal motion plus turn at each slider mark, then compare with Xbox. Keep the same commissioning limit for both.
 
-Use the longest stop you measured when planning how close the robot can get to things.
+Use the longest measured stop when planning clearance.
 
 ## 6. Moving sensors and the defense robot
 
@@ -120,6 +120,6 @@ Follow [Move cameras and Quest between robots](COMMISSIONING.md#move-cameras-and
 
 1. On COMPETITION, repeat tests 1 to 4 with the newly measured mounts. Check both alliances.
 2. On TEST, check `cameras=` is empty, `quest=off` and `testAuto=false`.
-3. On TEST, try 00 Hold, a disabled tap of button 8, a manual preset, and normal full-speed defense driving after low-speed checks.
+3. On TEST, try 00 Hold, a disabled press of Xbox A or stick 2, a manual preset, and normal full-speed defense driving after low-speed checks.
 
 **Good result:** TEST shows no missing-sensor warnings. A manual position lasts through the next enable, and the auto-start backup still works afterward. Both robots' logs replay and match.

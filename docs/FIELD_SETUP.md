@@ -65,10 +65,12 @@ Looking down at the robot from above:
 
 ## 5. Buttons that help (robot disabled)
 
-| Do this on the joystick | What happens | When to use it |
+Check the selected controller and wait centered for 0.1 second. Xbox takes priority. The two-second hold works only with a selected flight stick. With Xbox selected, use the dashboard to set the start.
+
+| Do this on the active controller | What happens | When to use it |
 |---|---|---|
 | **Hold the button printed 8 for 2 full seconds** | The robot sets its position to the selected auto's start spot. POSE changes to MANUAL. The Driver Station shows "Pose set to …". | Only when the cameras can't see tags and you have lined the robot up carefully by hand. |
-| Tap the button printed 8 (let go before 2 seconds) | Resets which way the robot thinks it is facing. If that turns its heading by more than 10°, it also forgets the position from the cameras or from a hold. | Normally you don't need this. After an accidental tap, wait for POSE to say VISION again, or redo the 2-second hold. |
+| Xbox A, TEST stick 2 or a short COMPETITION stick 8 tap | Resets which way the robot thinks it is facing. If that turns its heading by more than 10°, it also forgets the position from the cameras or from a hold. | Normally you don't need this. After an accidental tap, wait for POSE to say VISION again, or redo the 2-second hold. |
 
 If the cameras later see tags, they replace a manual position. That's fine.
 
@@ -78,7 +80,7 @@ If the cameras later see tags, they replace a manual position. That's fine.
 * ALLIANCE is right.
 * DRIVE says OK.
 * READY is green, or it is yellow and you have checked the placement by eye.
-* No one touches the robot or the joystick after this.
+* No one touches the robot or the controller after this.
 
 If you're unsure, pick **00 Hold**. The robot then stays still in autonomous and the driver can still drive in teleop.
 

@@ -26,24 +26,16 @@ class ControllerTest {
     var in = new HidInputsAutoLogged();
     in.connected = true;
     in.type = "XBOX_ONE";
-    assertTrue(in.driverProblem(false).contains("Xbox"));
-    assertFalse(in.joystick(false));
-    for (boolean utility : new boolean[] {false, true})
-      for (boolean teleop : new boolean[] {false, true})
-        for (boolean opt : new boolean[] {false, true})
-          for (boolean fms : new boolean[] {false, true})
-            assertEquals(
-                !fms && (utility || teleop && opt),
-                TestControls.permitted(in, utility, teleop, opt, fms));
+    assertTrue(in.xbox());
+    assertTrue(TestControls.permitted(in, true, false));
+    assertFalse(TestControls.permitted(in, false, false));
+    assertFalse(TestControls.permitted(in, true, true));
     in.connected = false;
-    assertFalse(TestControls.permitted(in, true, false, false, false));
-    assertTrue(in.driverProblem(false).contains("Missing"));
+    assertFalse(TestControls.permitted(in, true, false));
     in.connected = true;
     in.type = "UNKNOWN";
-    in.availableAxes = 7;
-    assertTrue(in.joystick(false));
+    assertFalse(in.stick(false));
     assertFalse(TestControls.problem(in).isBlank());
-    assertFalse(RobotTest.sim().testController());
     assertEquals(.25, RobotTest.sim().testSpeedFraction());
     assertThrows(
         IllegalArgumentException.class,
@@ -74,7 +66,7 @@ class ControllerTest {
   }
 
   @Test
-  void interruptsDriveAndStopsOnReleaseFmsAndExit() throws Exception {
+  void utilityStopsOnReleaseFmsAndExit() throws Exception {
     DriverStationSim.setDsAttached(true);
     DriverStationSim.setEnabled(true);
     DriverStationSim.notifyNewData();
@@ -96,45 +88,45 @@ class ControllerTest {
     try (var d = new Drive(c, wheels);
         var v = new Vision(c, true);
         var p = new PosePanel(true)) {
-      var pad = new TestControls(d, v, p, s);
+      var pad = new TestControls(d, v, p, s, new HidInputsAutoLogged());
       pad.in.connected = true;
       pad.in.type = "XBOX_360";
       pad.in.axes = new double[] {0, -1, 0, 0, 0};
       var drive = d.idle();
       s.schedule(drive);
-      pad.update(false, true, false);
+      pad.update(true, false);
       pad.in.axes[4] = 1;
-      assertTrue(pad.update(false, true, false));
+      assertTrue(pad.update(true, false));
       s.run();
       d.commit(true, .02);
       assertFalse(s.isScheduledOrRunning(drive));
       assertEquals(c.speed() * .1, wheels.output[0].velocity, 1e-8);
       pad.in.axes[4] = 0;
-      pad.update(false, true, false);
+      pad.update(true, false);
       s.run();
       d.commit(true, .02);
       assertNull(wheels.output);
       pad.in.buttons = 1L << Button.B.value;
-      pad.update(true, false, false);
+      pad.update(true, false);
       s.run();
       d.commit(true, .02);
       for (var module : wheels.output) {
         assertEquals(0, module.velocity);
         assertEquals(90, module.angle.getDegrees(), 1e-8);
       }
-      pad.update(true, false, true);
+      pad.update(true, true);
       s.run();
       d.commit(true, .02);
       assertNull(wheels.output);
-      pad.update(true, false, false);
+      pad.update(true, false);
       assertFalse(d.testing); // held through lockout
       pad.in.buttons = 0;
-      pad.update(true, false, false);
+      pad.update(true, false);
       pad.in.buttons = 1L << Button.RIGHT_BUMPER.value;
-      pad.update(true, false, false);
+      pad.update(true, false);
       s.run();
       assertTrue(v.testCalibration);
-      pad.update(false, false, false);
+      pad.update(false, false);
       assertFalse(v.testCalibration);
       assertFalse(d.testing);
       pad.remember(
@@ -144,22 +136,22 @@ class ControllerTest {
           true);
       pad.remember(TestControls.MODE, null, true, true);
       pad.in.buttons = 0;
-      pad.update(true, false, false);
+      pad.update(true, false);
       pad.in.buttons = 1L << Button.LEFT_BUMPER.value;
-      pad.update(true, false, false);
+      pad.update(true, false);
       s.run();
       assertEquals(14.54, d.pose().getX(), 1e-8);
       assertEquals(180, Math.abs(d.heading().getDegrees()), 1e-8);
       pad.in.buttons = 0;
-      pad.update(true, false, false);
+      pad.update(true, false);
       pad.in.buttons = (1L << Button.VIEW.value) | (1L << Button.MENU.value);
-      pad.update(true, false, false);
+      pad.update(true, false);
       s.run();
       assertEquals(0, d.heading().getDegrees(), 1e-8);
       pad.in.buttons = 0;
-      pad.update(true, false, false);
+      pad.update(true, false);
       pad.in.buttons = 1L << Button.Y.value;
-      pad.update(true, false, false);
+      pad.update(true, false);
       for (int i = 1; i < 25; i++) {
         d.read(i * .02);
         s.run();
@@ -176,61 +168,109 @@ class ControllerTest {
     }
   }
 
+  static void stick(Controls.HidInputs h) {
+    h.connected = true;
+    h.name = "Thrustmaster t.16000m";
+    h.availableAxes = 15;
+    h.axes = new double[] {0, 0, 0, -1};
+    h.availableButtons = 0xffff;
+  }
+
+  static void pad(Controls.HidInputs h) {
+    stick(h);
+    h.type = "XBOX_ONE";
+    h.name = "pad";
+    h.availableAxes = 7;
+  }
+
+  static void arm(DriverControls driver, Drive drive, boolean teleop) {
+    stick(driver.in);
+    for (int i = 0; i <= 6; i++) {
+      drive.now += .02;
+      driver.update(!teleop, teleop, false, "Drive", null);
+    }
+    assertTrue(driver.ready);
+  }
+
   @Test
-  void driveAndAlertsFollowPortPolicy() throws Exception {
-    assertFalse(RobotTest.sim().strictStick());
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> RobotConfig.parse(RobotConfig.SIM + "\ndriverStick=other", null));
-    for (String policy : new String[] {"any", "strict"}) {
-      var config = RobotConfig.parse(RobotConfig.SIM + "\ndriverStick=" + policy, null);
-      boolean strict = policy.equals("strict");
-      assertEquals(strict, config.strictStick());
-      var io = new MigrationTest.Fake();
-      try (var d = new Drive(config, io);
-          var panel = new PosePanel(true)) {
-        var stick = new DriverControls(d, panel);
-        var in = stick.in;
-        in.connected = true;
-        in.availableAxes = 7;
-        in.axes = new double[] {0, -1, 0};
-        in.gamepad = true;
-        in.type = "STANDARD";
-        in.recorded = true;
-        in.printedLabels = true;
-        stick.read(true, new DriverInputsAutoLogged());
-        assertTrue(Notices.warnings().contains("type=STANDARD, gamepad=true"));
-        assertTrue(Notices.warnings().contains(strict ? "blocked" : "allowed"));
-        assertDrive(stick, d, io, !strict);
-        in.type = "UNKNOWN";
-        assertDrive(stick, d, io, !strict);
-        in.gamepad = false;
-        assertDrive(stick, d, io, true);
-        for (String type : new String[] {"XBOX_ONE", "XBOX_360"}) {
-          in.type = type;
-          assertDrive(stick, d, io, false);
-        }
-        in.type = "UNKNOWN";
-        in.availableAxes = 11;
-        assertTrue(in.driverProblem(strict).contains("axes 0, 1 and 2"));
-        assertDrive(stick, d, io, false);
-        in.availableAxes = 7;
-        in.connected = false;
-        assertTrue(in.driverProblem(strict).contains("Missing"));
-        assertDrive(stick, d, io, false);
-      } finally {
-        Notices.warning("Joystick", "", false);
+  void xboxIsOnlyADriverEvenWithLegacyOptIn() throws Exception {
+    var c = RobotConfig.parse(RobotConfig.SIM + "\ntestController=true", null);
+    var io = new MigrationTest.Fake();
+    try (var d = new Drive(c, io);
+        var panel = new PosePanel(true);
+        var v = new Vision(c, true)) {
+      var s = Scheduler.createIndependentScheduler();
+      var driver = new DriverControls(d, panel);
+      var h = driver.ports[1];
+      pad(h);
+      var tests = new TestControls(d, v, panel, s, h);
+      arm(driver, d, true);
+      assertFalse(tests.update(false, false));
+      h.axes = new double[] {0, -1, 0, 1, 1, 1};
+      h.availableAxes = 63;
+      d.resetHeading(Rotation2d.PI);
+      for (var binding : TestControls.BINDINGS) {
+        h.buttons =
+            switch (binding.button()) {
+              case "A" -> 1;
+              case "B" -> 2;
+              case "X" -> 4;
+              case "Y" -> 8;
+              case "LB" -> 1L << Button.LEFT_BUMPER.value;
+              case "RB" -> 1L << Button.RIGHT_BUMPER.value;
+              case "Back + Start" -> (1L << Button.VIEW.value) | (1L << Button.MENU.value);
+              default -> 0;
+            };
+        h.axes[4] = binding.button().startsWith("LT") ? 1 : 0;
+        assertFalse(tests.update(false, false));
+        driver.update(false, true, false, "Drive", null);
+        driver.driveStick();
+        d.commit(true, .02);
+        assertFalse(d.testing || v.testCalibration);
+        assertTrue(s.getRunningCommandsFor(d).isEmpty());
+        assertEquals(0, d.heading().getDegrees(), 1e-8);
+        assertTrue(io.output[0].velocity > 0);
       }
     }
   }
 
-  private static void assertDrive(
-      DriverControls stick, Drive d, MigrationTest.Fake io, boolean allowed) {
-    io.output = null;
-    stick.update(false, true, false, "Drive", null);
-    stick.driveStick();
-    d.commit(true, .02);
-    if (allowed) assertTrue(io.output[0].velocity > 0);
-    else assertNull(io.output);
+  @Test
+  void selectionAndValidity() throws Exception {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> RobotConfig.parse(RobotConfig.SIM + "\ndriverStick=other", null));
+    try (var d = new Drive(RobotTest.sim(), new MigrationTest.Fake());
+        var panel = new PosePanel(true)) {
+      var driver = new DriverControls(d, panel);
+      var h = driver.ports;
+      stick(h[0]);
+      h[0].name = "other";
+      h[0].gamepad = true;
+      assertEquals(-1, driver.select().port());
+      stick(h[4]);
+      stick(h[3]);
+      h[3].name = "usb T16000M";
+      assertEquals(3, driver.select().port());
+      h[3].gamepad = true;
+      assertFalse(h[3].stick(true));
+      pad(h[2]);
+      pad(h[0]);
+      h[0].type = "XBOX_360";
+      assertEquals(0, driver.select().port());
+      pad(h[1]);
+      h[1].axes[3] = Double.NaN;
+      assertEquals(1, driver.select().port());
+      assertEquals(1, driver.select().scale());
+      h[1].availableButtons = 2;
+      assertFalse(driver.select().valid());
+      h[1].availableButtons = 1;
+      h[1].availableAxes = 11;
+      assertFalse(driver.select().valid());
+      h[1].availableAxes = 7;
+      h[1].axes[2] = Double.NaN;
+      assertFalse(driver.select().valid());
+      h[1].axes = new double[2];
+      assertFalse(driver.select().valid());
+    }
   }
 }

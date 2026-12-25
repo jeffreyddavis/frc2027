@@ -28,6 +28,7 @@ final class DriveIOCTRE implements DriveIO {
 
   private final CANBus bus;
   private final Pigeon2 gyro;
+  private final PigeonHealth health;
   private final StatusSignal<Angle> yaw;
   private final Wheel[] wheels = new Wheel[4];
   private final List<BaseStatusSignal> fast = new ArrayList<>(), slow = new ArrayList<>();
@@ -68,6 +69,7 @@ final class DriveIOCTRE implements DriveIO {
         });
     gyro = new Pigeon2(TunerConstants.kPigeonId, bus);
     check("Pigeon", () -> gyro.getConfigurator().apply(new Pigeon2Configuration()));
+    health = new PigeonHealth(gyro, retry);
     yaw = gyro.getYaw();
     fast.add(yaw);
     faults.put("Pigeon", gyro.getFaultField());
@@ -196,6 +198,8 @@ final class DriveIOCTRE implements DriveIO {
   }
 
   private void sample() {
+    double previous = Double.NEGATIVE_INFINITY;
+    boolean discontinuity = false;
     try {
       while (running) {
         try {
@@ -208,20 +212,26 @@ final class DriveIOCTRE implements DriveIO {
             sampleError = status.toString();
             if (fd) BaseStatusSignal.refreshAll(false, fast);
           }
-          int mask = valid(yaw) ? 16 : 0;
+          int mask = !discontinuity && PigeonHealth.fresh(yaw) ? 16 : 0;
           double time =
               sampleTime(
                   Timer.getMonotonicTimestamp(),
                   fast.stream()
-                      .filter(DriveIOCTRE::valid)
-                      .mapToDouble(x -> x.getTimestamp().getLatency())
+                      .filter(PigeonHealth::fresh)
+                      .mapToDouble(x -> Math.max(0, x.getTimestamp().getLatency()))
                       .average()
                       .orElse(0));
+          if (!Double.isFinite(time) || time <= previous) {
+            dropped++;
+            discontinuity = true;
+            continue;
+          }
+          previous = time;
           var p = new SwerveModulePosition[4];
           for (int i = 0; i < 4; i++) {
             var w = wheels[i];
             p[i] = new SwerveModulePosition();
-            if (valid(w.distance) && valid(w.angle)) {
+            if (PigeonHealth.fresh(w.distance) && PigeonHealth.fresh(w.angle)) {
               mask |= 1 << i;
               p[i] =
                   new SwerveModulePosition(
@@ -237,10 +247,12 @@ final class DriveIOCTRE implements DriveIO {
                       : Rotation2d.ZERO,
                   p,
                   mask);
-          if (mask == 0 || !queue.offer(sample)) dropped++;
+          discontinuity = !queue.offer(sample);
+          if (discontinuity) dropped++;
           if (status.isOK()) sampleError = "";
           else if (fd) Thread.sleep(1);
         } catch (RuntimeException e) {
+          discontinuity = true;
           sampleError = e.toString();
           dropped++;
           Thread.sleep(10);
@@ -257,6 +269,7 @@ final class DriveIOCTRE implements DriveIO {
     var batch = new ArrayList<Sample>();
     queue.drainTo(batch);
     in.samples(batch);
+    health.read(in);
     in.dropped = dropped;
     var status = BaseStatusSignal.refreshAll(slow);
     for (int i = 0; i < 4; i++) {

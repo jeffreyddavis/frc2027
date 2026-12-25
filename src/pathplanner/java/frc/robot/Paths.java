@@ -61,7 +61,9 @@ final class Paths implements AutoSource {
       // Planning assumptions only. These do not configure motor controllers.
       mass = 74.088;
       moi = 6.883;
-      module = new ModuleConfig(.3191858136 / (2 * Math.PI), 4.4196, 1.2, motor(c), 6.75, 40, 1);
+      module =
+          new ModuleConfig(
+              .3191858136 / (2 * Math.PI), RobotConfig.REV_MPS, 1.2, motor(c), 6.75, 40, 1);
     }
     return new com.pathplanner.lib.config.RobotConfig(
         mass, moi, module, c.kinematics().getModules());

@@ -6,6 +6,8 @@ import org.wpilib.driverstation.internal.DriverStationBackend;
 
 final class Controls {
   // Only driver bindings use the one-based numbers printed on the stick.
+  static final int PORTS = DriverStationBackend.JOYSTICK_PORTS;
+
   static int labelToBit(int label) {
     if (label < 1 || label > Long.SIZE)
       throw new IllegalArgumentException("Joystick label " + label);
@@ -14,7 +16,7 @@ final class Controls {
 
   @AutoLog
   public static class HidInputs {
-    public boolean recorded, connected, gamepad, printedLabels;
+    public boolean multiPort, recorded, connected, gamepad, printedLabels;
     public String type = "UNKNOWN", name = "";
     public long buttons, availableButtons;
     public int availableAxes;
@@ -33,30 +35,22 @@ final class Controls {
           || type.equals(GenericHID.HIDType.XBOX_ONE.name());
     }
 
-    boolean expectedStick() {
-      return !gamepad && type.equals(GenericHID.HIDType.UNKNOWN.name());
+    boolean stick(boolean strict) {
+      String model = name.toUpperCase(java.util.Locale.ROOT);
+      return !xbox()
+          && (model.contains("T.16000M") || model.contains("T16000M"))
+          && (!strict || !gamepad && type.equals("UNKNOWN"));
     }
 
-    boolean joystick(boolean strict) {
-      return connected && (availableAxes & 7) == 7 && !xbox() && (!strict || expectedStick());
-    }
-
-    String driverProblem(boolean strict) {
-      if (!connected) return "Missing driver joystick on port 0";
-      if (xbox()) return "Xbox on port 0. Move Xbox to 1 and joystick to 0";
-      if ((availableAxes & 7) != 7) return "Port 0 needs a joystick with axes 0, 1 and 2";
-      if (expectedStick()) return "";
-      return "Unexpected port 0 type="
-          + type
-          + ", gamepad="
-          + gamepad
-          + (strict ? ". Drive blocked by driverStick=strict" : ". Drive allowed");
+    boolean hasAxis(int i) {
+      return (availableAxes & (1 << i)) != 0 && i < axes.length && Double.isFinite(axes[i]);
     }
   }
 
   static void read(int port, String key, HidInputsAutoLogged in, boolean replay) {
     if (!replay) {
       var hid = DriverStation.getGenericHID(port);
+      in.multiPort = true;
       in.recorded = true;
       in.printedLabels = port == 0;
       in.connected = hid.isConnected();

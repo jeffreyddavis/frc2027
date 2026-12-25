@@ -12,6 +12,7 @@ public final class CheckLog {
     Map<Integer, String> names = new HashMap<>();
     String root = prefix.substring(0, prefix.length() - "Drive/".length());
     boolean sawPath = false, sawTarget = false, selectedDisabled = false, enabled = false;
+    boolean selectedPad = false;
     boolean aligned = false, preset = false, manual = false;
     var fms = new TreeMap<Long, Boolean>();
     var active = new TreeMap<Long, Boolean>();
@@ -30,6 +31,8 @@ public final class CheckLog {
         continue;
       }
       String name = names.get(record.getEntry());
+      if ((root + "Driver/Selected").equals(name) && record.getString().equals("Xbox USB 1"))
+        selectedPad = true;
       if ("/Setup/Symmetry".equals(name)) symmetry = record.getString();
       if ("/DriverStation/FMSAttached".equals(name))
         fms.put(record.getTimestamp(), record.getBoolean());
@@ -144,7 +147,9 @@ public final class CheckLog {
         throw new AssertionError("No lateral convergence");
     }
     if (Boolean.parseBoolean(System.getenv("FRC_NO_PLANNER"))) {
-      if (!sawPath
+      if (!selectedPad
+          || active.containsValue(true)
+          || !sawPath
           || !sawTarget
           || enables != (repeat ? 4 : 3)
           || Math.abs(firstEnd) > .001

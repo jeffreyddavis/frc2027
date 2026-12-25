@@ -55,8 +55,11 @@ class MigrationTest {
       io.mask = 31;
       d.read(1.04);
       assertEquals(.2, d.heading().getRadians(), 1e-8);
-      io.yaw += .1;
       d.read(1.06);
+      d.read(1.08);
+      d.read(1.10);
+      io.yaw += .1;
+      d.read(1.12);
       assertEquals(.3, d.heading().getRadians(), 1e-8);
     }
   }
@@ -600,9 +603,9 @@ class MigrationTest {
   }
 
   @Test
-  void driverSlewIsOptionalFieldRelativeAndPathsBypassIt() throws Exception {
+  void driverSlewIsConfigurableFieldRelativeAndPathsBypassIt() throws Exception {
     var goal = new ChassisVelocities(2, 0, 0);
-    assertEquals(2, Drive.limit(RobotTest.sim(), new ChassisVelocities(), goal, .02).vx);
+    assertEquals(.14, Drive.limit(RobotTest.sim(), new ChassisVelocities(), goal, .02).vx, 1e-9);
     var c = RobotConfig.parse(RobotConfig.SIM + "\nacceleration=1", null);
     var io = new Fake();
     try (var d = new Drive(c, io)) {

@@ -17,7 +17,6 @@ record RobotConfig(
     boolean testAuto,
     Optional<Symmetry> fieldSymmetry,
     boolean strictStick,
-    boolean testController,
     double testSpeedFraction,
     boolean hasStart,
     Map<String, Pose2d> presets,
@@ -38,7 +37,12 @@ record RobotConfig(
     Transform3d questMount) {
   record Placement(boolean hold, double metres, double degrees, double speed, double omega) {}
 
-  record Limits(double fraction, double acceleration, double braking, double angularAcceleration) {}
+  record Limits(
+      double fraction,
+      double acceleration,
+      double braking,
+      double angularAcceleration,
+      boolean fastTurn) {}
 
   enum Id {
     TEST,
@@ -98,6 +102,9 @@ record RobotConfig(
     String device = take(p, "motor");
     Integer motor = device.equals("OFF") ? null : Integer.valueOf(device);
     require(
+        id != Id.COMPETITION || motor == null || motor != 50,
+        "Competition spindexer ID 50 is disabled");
+    require(
         motor == null || (motor >= 0 && motor <= 62 && (port != null || id == Id.SIM)),
         "Motor needs a valid ID and bus");
     String auto = take(p, "testAuto");
@@ -139,12 +146,14 @@ record RobotConfig(
         require(!name.isBlank(), "Empty preset");
         presets.put(name, pose(take(p, key)));
       }
+    boolean ctre = id == Id.COMPETITION;
     Limits limits =
         new Limits(
             positive(p, "speedFraction", 1),
-            positive(p, "acceleration", Double.POSITIVE_INFINITY),
-            positive(p, "braking", Double.POSITIVE_INFINITY),
-            positive(p, "angularAcceleration", Double.POSITIVE_INFINITY));
+            positive(p, "acceleration", ctre ? Double.POSITIVE_INFINITY : 7),
+            positive(p, "braking", ctre ? Double.POSITIVE_INFINITY : 15),
+            positive(p, "angularAcceleration", ctre ? Double.POSITIVE_INFINITY : 12),
+            !ctre && flag(p, "fastTurn"));
     require(limits.fraction() <= 1, "speedFraction exceeds hardware ceiling");
     boolean simulated = flag(p, "simVision");
     require(!simulated || id == Id.SIM, "simVision requires SIM");
@@ -193,7 +202,8 @@ record RobotConfig(
     }
     String stick = p.containsKey("driverStick") ? take(p, "driverStick") : "any";
     require(Set.of("any", "strict").contains(stick), "driverStick must be any or strict");
-    boolean testController = flag(p, "testController");
+    flag(
+        p, "testController"); // Legacy profiles are accepted. Utility exclusively owns pit actions.
     double testSpeed = positive(p, "testSpeedFraction", .25);
     require(testSpeed <= 1, "testSpeedFraction exceeds 1");
     var ready = ReadyConfig.parse(p);
@@ -211,7 +221,6 @@ record RobotConfig(
         Boolean.parseBoolean(auto),
         symmetry,
         stick.equals("strict"),
-        testController,
         testSpeed,
         hasStart,
         Map.copyOf(presets),
@@ -296,14 +305,16 @@ record RobotConfig(
     return competition() ? TunerConstants.HALF_INCHES * 0.0254 : 0.432;
   }
 
+  static final double REV_MPS = 5;
+
   double speed() {
-    return limits.fraction() * (competition() ? TunerConstants.MAX_MPS : 4.4196);
+    return limits.fraction() * (competition() ? TunerConstants.MAX_MPS : REV_MPS);
   }
 
   double turn() {
     return competition()
         ? speed() / Math.hypot(halfWidth(), halfWidth())
-        : limits.fraction() * Math.PI;
+        : limits.fraction() * Math.PI * (limits.fastTurn() ? 4 : 1);
   }
 
   SwerveDriveKinematics kinematics() {

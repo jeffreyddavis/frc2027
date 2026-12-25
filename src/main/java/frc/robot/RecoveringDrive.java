@@ -20,6 +20,7 @@ final class RecoveringDrive implements DriveIO {
 
   public void read(DriveInputs in, double now) {
     in.absoluteValid = 0;
+    in.uptimeValid = in.powerDataValid = in.phoenixReset = in.uptimeDropped = false;
     var io = hardware;
     if (io == null) {
       in.incomplete = retry.remaining();

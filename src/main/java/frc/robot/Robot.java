@@ -120,7 +120,7 @@ public final class Robot extends LoggedOpModeRobot {
     vision = new Vision(config, replay);
     panel = new PosePanel(replay);
     joystick = new DriverControls(drive, panel);
-    tests = new TestControls(drive, vision, panel, scheduler);
+    tests = new TestControls(drive, vision, panel, scheduler, joystick.ports[1]);
     addOpMode(
         RobotMode.UTILITY, TestControls.MODE, () -> mode(TestControls.MODE, drive::idle, false));
     addOpMode(RobotMode.TELEOPERATED, "Drive", () -> mode("Drive", this::manual, true));
@@ -185,7 +185,6 @@ public final class Robot extends LoggedOpModeRobot {
       driver.red = MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
     }
     joystick.read(replay, driver);
-    Controls.read(1, "Xbox", tests.in, replay);
   }
 
   // A mode can end during partial startup, before both outputs exist.
@@ -217,10 +216,15 @@ public final class Robot extends LoggedOpModeRobot {
       String name = dashboard.in.selectedAuto;
       boolean teleop = enabled && RobotState.isTeleopEnabled() && name.equals("Drive");
       boolean utility = enabled && RobotState.isUtilityEnabled() && name.equals(TestControls.MODE);
-      joystick.update(RobotState.isDisabled(), teleop, driver.red, name, start);
       tests.remember(name, dashboard.autos.get(name), driver.red, driver.known);
       boolean fms = RobotState.isFMSAttached();
-      boolean testing = tests.update(utility, teleop, fms);
+      boolean testing = tests.update(utility, fms);
+      joystick.update(
+          RobotState.isDSAttached() && RobotState.isDisabled(),
+          teleop && !testing,
+          driver.red,
+          name,
+          start);
       if (!testing
           && (teleop || utility)
           && normal != null

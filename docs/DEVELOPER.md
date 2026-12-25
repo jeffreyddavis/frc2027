@@ -12,7 +12,7 @@ Other guides:
 
 * **Open** means open the file in VS Code (the WPILib VS Code is fine).
 * **Find** means use Ctrl+F in that file to find the exact text shown.
-* Links to code look like [DriverControls.BINDINGS, line 23](../src/main/java/frc/robot/DriverControls.java#L23). The line number is kept up to date by a check, so you can trust it.
+* Links to code look like [DriverControls.BINDINGS, line 47](../src/main/java/frc/robot/DriverControls.java#L47). The line number is kept up to date by a check, so you can trust it.
 * Gray boxes show exactly what to type. Copy them exactly.
 * **✅ Check** lines tell you what you should see. If you don't see it, **stop** and fix that before going on.
 * PowerShell commands are run from the project folder (the folder with `gradlew.bat` in it).
@@ -108,25 +108,26 @@ If `robot.local` doesn't connect, use the robot's IP address in its place. Check
 
 ## Part 3: Check the controllers
 
-Do this once on every Driver Station laptop, and again if you change joysticks.
+Check each laptop with the robot disabled and the wheels clear. Use AdvantageScope for these signals. Outputs below are under `RealOutputs`. Raw USB inputs use `Joystick` for slot 0, `Xbox` for 1 and `Hid2` through `Hid5` for the rest, regardless of what is plugged in.
 
-1. Plug the **joystick** into the laptop. In the Driver Station USB tab, drag it to **slot 0**.
-2. Plug the **Xbox controller** in. Drag it to **slot 1**.
-3. ✅ Check: slot 0 shows the joystick with at least 3 axes. Slot 1 shows an Xbox 360 or Xbox One controller.
-4. Deploy the code and leave the robot **disabled**. Connect AdvantageScope live.
-5. Press and hold only the button **printed 8** on the joystick. ✅ Check: the value `Joystick/Buttons` reads **128** while you hold it and **0** after you let go. (`Joystick` is the raw controller input, so it isn't under `RealOutputs`.)
-6. If it reads **256** instead, the libraries count buttons differently than expected. Stop and tell Jeff. The fix is a one-line change in [Controls.labelToBit, line 9](../src/main/java/frc/robot/Controls.java#L9), plus its test, and it must be made before anyone drives.
-7. Tap the button printed 8 once. ✅ Check: when you let go, the heading in `RealOutputs/Drive/Pose` jumps to 0° on blue or 180° on red.
-8. Write down the joystick model and the values of `Joystick/Type` and `Joystick/Gamepad`. Keep them with your commissioning notes.
-9. Put a sticker on each joystick button the robot uses.
+1. Plug in a T.16000M alone. Check `Driver/Selected`. The first name containing `T.16000M` or `T16000M` wins regardless of case. It needs axes 0 through 3 and the heading button. The optional `driverStick=strict` also requires UNKNOWN type and a false gamepad flag.
+2. Check raw masks on the active port. Printed 2 is 2 and printed 8 is 128. Xbox A is 1. If printed 8 reads 256, stop and verify the Driver Station mapping. Use the printed labels only for flight sticks.
+3. Center translation and turn within 0.06, release reset and 8, and check `Driver/CenteredAndReady` after 100 ms. Repeat at every Drive enable and after a swap or invalid input. Move the slider through back, center and forward. Expect `Driver/SpeedLimitPercent` to read 0, 50 and 100. That value alone does not indicate readiness.
+4. Add an Xbox on any port. USB 1 wins, then the lowest Xbox slot, then the first matching stick. Alpha 8 reports Xbox 360 or Xbox One types. A generic gamepad flag alone is insufficient. An invalid preferred device blocks motion. Check full Xbox range with both triggers and with the flight slider back.
+5. In a clear area at reduced `speedFraction`, check forward, left, turn and braking. The Xbox uses negative left Y, left X and right X. The stick uses negative axes 1, 0 and 2. Test a swap with the incoming device tilted or A held. Expect zero motion until centered and released. Verify Xbox B, X, Y, bumpers and triggers cannot start tests in Drive. Xbox A only aligns heading. Repeat on red and blue.
 
-### Joystick type warnings
+### How the controls reach the wheels
 
-The Driver Station reports what kind of device each controller is. The robot expects the joystick to show `Joystick/Type` = UNKNOWN and `Joystick/Gamepad` = false.
+[DriverControls](../src/main/java/frc/robot/DriverControls.java) reads the six logged port snapshots once each cycle. [TestControls](../src/main/java/frc/robot/TestControls.java) shares slot 1 and only schedules actions in off-field Utility. [Drive](../src/main/java/frc/robot/Drive.java) shapes manual input and flips translation once on red. The slider fraction is `clamp(0.5 − axis3 / 1.96, 0, 1)`. It scales shaped speed and turn, then caps combined wheel speeds. Path following and checkout bypass it.
 
-* By default (`driverStick=any`), a different type only shows a warning like `Unexpected port 0 type=...` and **driving still works**. This is the safe choice until you know how your joystick reports itself.
-* Once you have checked the values above, you may add `driverStick=strict` to the profile. Then driving only works with a joystick that reports exactly UNKNOWN and gamepad false.
-* With either setting, an Xbox controller in slot 0 is always refused, so it can't be used to drive by mistake.
+* TEST uses 5 m/s and π rad/s. Input slew is 3/s on each translation axis and 5/s on turn. Deadbands are 0.025 radial and 0.02 turn, followed by `0.35u + 0.65u³`. Each translation axis accelerates at 7 m/s² and brakes or reverses at 15 m/s². Turn acceleration is 12 rad/s². `fastTurn=true` selects 4π rad/s.
+* COMPETITION uses 5.76 m/s and divides by module radius from the chassis center for the turn limit. It scales turn by 0.7 before the 0.1 deadband and signed square. Translation squares the magnitude after its radial deadband. Check the [commissioning sheet](../COMMISSIONING.md) before changing gains or running paths.
+
+### Checking heading after a power interruption
+
+[ContinuousHeading](../src/main/java/frc/robot/ContinuousHeading.java) integrates plausible wheel motion when yaw drops, restarts or jumps. Gaps over 50 ms discard that step. After 80 ms of fresh samples it resumes wrapped yaw changes. The estimator retains the field offset for alignment, vision and auto placement. A program restart loses the running reference.
+
+Compare `Heading/PigeonDeg`, `Heading/ContinuousDeg` and `Heading/EstimatedDeg`. Check `Heading/UsingWheelYaw`, `Heading/RejectedSteps`, `Heading/RecoveryStepDeg` and `Heading/PoseResets`. Compare `Heading/SignalDrops` and `Heading/PigeonResetEvents` with uptime and power logs. A Phoenix reset and a later uptime drop may describe the same reboot. Simulate faults on the laptop. Stop the robot if heading is unreliable.
 
 ## Part 4: Commission the TEST robot (REV)
 
@@ -186,12 +187,12 @@ The TEST robot keeps its wheel zero angles **on the CANcoders**, not in Java. Th
 
 ### 4.5 First enable on blocks
 
-1. Center the joystick in slot 0. Your spotter is ready to disable.
+1. Center the selected controller. Set the flight stick slider low but above zero. Your spotter is ready to disable.
 2. In the Driver Station choose the teleop OpMode **Drive** and enable.
 3. Push the stick a tiny bit forward. ✅ Check: all four wheels point the same way and spin forward.
 4. Disable. Enable. Push a tiny bit left. ✅ Check: all wheels turn sideways and spin the same way.
 5. Disable. Enable. Twist a tiny bit counterclockwise. ✅ Check: the wheels form a circle and all spin to turn the robot counterclockwise.
-6. Unplug the joystick while pushing gently. ✅ Check: the wheels stop. Disable, plug it back in, center it.
+6. Unplug the active controller while pushing gently. ✅ Check: the wheels stop. Disable, plug it back in, center it.
 7. If any wheel spins the wrong way, shakes, or doesn't move: **disable** and check that corner's wiring and saved SPARK settings against the [wiring table](../COMMISSIONING.md). Don't change Java code to fix a wiring problem.
 
 ### 4.6 Drive on the floor
@@ -296,7 +297,7 @@ Open the robot's private profile (`config/TEST.local.properties` or `config/COMP
 cameras=limelight-left
 ```
 
-2. Find the commented line `# camera.limelight-left=300,F,L,U,R,P,Y` ([TEST.properties → camera.limelight-left, line 23](../config/TEST.properties#L23) or [COMPETITION.properties → camera.limelight-left, line 10](../config/COMPETITION.properties#L10)). Remove the `# ` and replace the letters with your six measurements, in order forward, left, up, roll, pitch, yaw. The first number, 300, is how much the code trusts this camera (bigger means less trust). Keep 300 to start. For example:
+2. Find the commented line `# camera.limelight-left=300,F,L,U,R,P,Y` ([TEST.properties → camera.limelight-left, line 24](../config/TEST.properties#L24) or [COMPETITION.properties → camera.limelight-left, line 10](../config/COMPETITION.properties#L10)). Remove the `# ` and replace the letters with your six measurements, in order forward, left, up, roll, pitch, yaw. The first number, 300, is how much the code trusts this camera (bigger means less trust). Keep 300 to start. For example:
 
 ```properties
 camera.limelight-left=300,0.24,0.16,0.48,0,15,20
@@ -325,7 +326,7 @@ Only change these once the basics work. Each one is per camera, so replace `lime
 | `enabledPipeline.limelight-left=0` | Pipeline used while enabled | Set to the AprilTag pipeline number |
 | `calibrationPipeline.limelight-left=0` | Pipeline used while calibrating | Set to the camera's calibration pipeline |
 
-To calibrate a camera with switching on: with the robot disabled, set `/Tunables/Vision/CalibrateLimelights` to true in AdvantageScope or Elastic. Set it back to false when done. The Xbox RB button does the same (see Part 10).
+To calibrate a camera with switching on: with the robot disabled, set `/Tunables/Vision/CalibrateLimelights` to true in AdvantageScope or Elastic. Set it back to false when done. In Utility the Xbox RB button does the same (see Part 10).
 
 [PRACTICE.md](../PRACTICE.md) explains how to test cameras while driving, and the table in [Read one camera in AdvantageScope](DEVELOPER.md#read-one-camera-in-advantagescope) below explains every logged camera value.
 
@@ -335,7 +336,7 @@ To calibrate a camera with switching on: with the robot disabled, set `/Tunables
 2. Measure the headset position the same way as a camera (Part 6.2): forward, left, up, roll, pitch, yaw.
 3. In the private profile:
    1. Find `quest=off` and change it to `quest=on`.
-   2. Find `# questMount=0.254,0.0254,0.1651,0,0,180` ([TEST.properties → questMount, line 19](../config/TEST.properties#L19) or [COMPETITION.properties → questMount, line 36](../config/COMPETITION.properties#L36)). Remove the `# ` and replace the six numbers with your measurements.
+   2. Find `# questMount=0.254,0.0254,0.1651,0,0,180` ([TEST.properties → questMount, line 20](../config/TEST.properties#L20) or [COMPETITION.properties → questMount, line 36](../config/COMPETITION.properties#L36)). Remove the `# ` and replace the six numbers with your measurements.
 4. Send the profile and deploy.
 5. ✅ Check, with the robot disabled: the POSE line shows `Quest yes`. `RealOutputs/Quest/Push` updates about four times a second.
 6. QuestNav can't find the robot on the field on its own. It follows the position the cameras or the crew gave it. So first get a good VISION or MANUAL pose, then drive and check the position stays right after a measured 1 m drive and a full turn.
@@ -423,7 +424,7 @@ Here is a full example of the edits. A line starting with `-` is removed and a l
 +calibrationPipeline.limelight-right=2
 ```
 
-A robot with no cameras still works. In autonomous it assumes it starts exactly on the auto's start spot. For teleop only, the driver uses button 8 to set "forward".
+A robot with no cameras still works. In autonomous it assumes it starts exactly on the auto's start spot. For teleop only, align forward with Xbox A, TEST stick 2 or COMPETITION stick 8.
 
 ## Part 9: Add an autonomous routine (PathPlanner)
 
@@ -442,7 +443,7 @@ The robot finds its starting position from the cameras before the match. The aut
 
 A named command lets an auto do something at a point on the path. This example just writes a time to the log, so it is safe to try.
 
-1. Open [Paths.registerNamedCommands, line 70](../src/pathplanner/java/frc/robot/Paths.java#L70). Inside the curly braces of that method, after the existing comment lines, add:
+1. Open [Paths.registerNamedCommands, line 72](../src/pathplanner/java/frc/robot/Paths.java#L72). Inside the curly braces of that method, after the existing comment lines, add:
 
 ```java
 NamedCommands.registerCommand("Mark",
@@ -476,11 +477,11 @@ $env:AKIT_LOG_PATH = $null
 
 ## Part 10: The Xbox test controller
 
-The **joystick is only for driving**. The **Xbox controller is only for testing in the pit**. The robot ignores the Xbox controller whenever it's connected to a field (FMS), so it can't do anything in a match.
+An Xbox can drive during practice and matches. The actions below belong exclusively to the **Test controls** OpMode on USB 1. FMS attachment cancels them. Entering Drive requires a fresh centered handoff.
 
 ### 10.1 Use the test controls
 
-1. Joystick in slot 0, Xbox controller in slot 1.
+1. Plug the Xbox into USB 1. The flight stick is optional.
 2. Robot on blocks, or on a clear floor for the driving tests. Spotter ready.
 3. In the Driver Station choose the **Utility** mode and the OpMode **Test controls**. Enable.
 4. Let go of every Xbox button. The controls only work after all buttons have been released once.
@@ -489,14 +490,14 @@ The **joystick is only for driving**. The **Xbox controller is only for testing 
 <!-- xbox -->
 | Control | Name | Action | When |
 |---|---|---|---|
-| A | Straight | Hold to point modules to 0 degrees with zero wheel speed. | Test controls or opted-in Drive, never FMS |
-| B | Sideways | Hold to point modules to 90 degrees with zero wheel speed. | Test controls or opted-in Drive, never FMS |
-| X | Checkout | Hold for a relative half-metre drive. | Test controls or opted-in Drive, never FMS |
-| Y | Align | Hold for checkout and a 90 degree alignment. | Test controls or opted-in Drive, never FMS |
-| LB | Set start | Use the last selected file start for the current alliance. | Test controls or opted-in Drive, never FMS |
-| RB | Calibration | Press to toggle calibration on cameras with switching enabled. | Test controls or opted-in Drive, never FMS |
-| Back + Start | Zero heading | Press View and Menu together for blue zero. | Test controls or opted-in Drive, never FMS |
-| LT + left stick | Slow drive | Hold the left trigger above halfway. Push forward or left in robot coordinates. | Test controls or opted-in Drive, never FMS |
+| A | Straight | Hold to point modules to 0 degrees with zero wheel speed. | Test controls only, never FMS |
+| B | Sideways | Hold to point modules to 90 degrees with zero wheel speed. | Test controls only, never FMS |
+| X | Checkout | Hold for a relative half-metre drive. | Test controls only, never FMS |
+| Y | Align | Hold for checkout and a 90 degree alignment. | Test controls only, never FMS |
+| LB | Set start | Use the last selected file start for the current alliance. | Test controls only, never FMS |
+| RB | Calibration | Press to toggle calibration on cameras with switching enabled. | Test controls only, never FMS |
+| Back + Start | Zero heading | Press View and Menu together for blue zero. | Test controls only, never FMS |
+| LT + left stick | Slow drive | Hold the left trigger above halfway. Push forward or left in robot coordinates. | Test controls only, never FMS |
 <!-- /xbox -->
 
 Notes on each control:
@@ -505,20 +506,18 @@ Notes on each control:
 * **X** drives forward half a metre the way the robot is facing. **Y** does the same and then turns 90°. Both need a clear floor.
 * **LB** sets the robot's position to the start of the auto you picked most recently. Pick an auto in the Driver Station first, then switch to Test controls.
 * **RB** switches cameras that have `switchModes` turned on to their calibration pipeline. Press again to switch back.
-* **Back + Start** makes the robot treat its current direction as 0°, which means facing away from the **blue** wall, on either alliance. It's for calibrating cameras and QuestNav: point the robot straight away from the blue wall at a marked spot, press it, then compare what the cameras and QuestNav report. For driving, the joystick's button 8 is the one to use, because it sets "away from your own wall".
+* **Back + Start** makes the robot treat its current direction as 0°, which means facing away from the **blue** wall, on either alliance. It's for calibrating cameras and QuestNav: point the robot straight away from the blue wall at a marked spot, press it, then compare what the cameras and QuestNav report. For driving, use Xbox A, TEST stick 2 or COMPETITION stick 8 to align away from your own wall.
 * **LT + left stick** drives slowly relative to the robot's front, at 25% of full speed by default. The speed is the `testSpeedFraction` setting.
 
 ✅ Check: `RealOutputs/Test/Active` is true while a control runs.
 
-**Using the Xbox controller during Drive (teleop):** add `testController=true` to the profile, send, deploy. Remove it afterward. Without it the Xbox controller only works in Test controls.
-
-Unplug the Xbox controller before going to a match.
+Old profiles containing `testController=true` still load. This key no longer enables any test action in Drive.
 
 ### 10.2 Add an Xbox test function
 
 This example adds the right stick click (RS) to write a time to the log. Use it as a pattern.
 
-1. Open [Drive](../src/main/java/frc/robot/Drive.java). Find the method [Drive.stop, line 398](../src/main/java/frc/robot/Drive.java#L398). On the line **above** `void stop() {`, add this new method:
+1. Open [Drive](../src/main/java/frc/robot/Drive.java). Find the method [Drive.stop, line 461](../src/main/java/frc/robot/Drive.java#L461). On the line **above** `void stop() {`, add this new method:
 
 ```java
 void markPractice() {
@@ -534,7 +533,7 @@ key(Button.RIGHT_STICK, "RS", "Mark", "Mark practice time.", TestControls::mark)
 
 The parts are: the Xbox button, the label shown in the table, a short name, a description, and the method to run.
 
-3. In the same file find [TestControls.place, line 138](../src/main/java/frc/robot/TestControls.java#L138). On the line above `private Command place() {`, add:
+3. In the same file find [TestControls.place, line 136](../src/main/java/frc/robot/TestControls.java#L136). On the line above `private Command place() {`, add:
 
 ```java
 private Command mark() {
@@ -542,7 +541,7 @@ private Command mark() {
 }
 ```
 
-[TestControls.once, line 127](../src/main/java/frc/robot/TestControls.java#L127) runs the action one time while the test owns the drivetrain. For something that keeps running while held, copy the pattern of `point` or `slow` in the same file instead. Don't change [TestControls.permitted, line 110](../src/main/java/frc/robot/TestControls.java#L110). It is what keeps the Xbox controller locked out on the field.
+[TestControls.once, line 125](../src/main/java/frc/robot/TestControls.java#L125) runs the action one time while the test owns the drivetrain. For something that keeps running while held, copy the pattern of `point` or `slow` in the same file instead. Don't change [TestControls.permitted, line 111](../src/main/java/frc/robot/TestControls.java#L111). It restricts pit commands to off-field Utility. Xbox driving remains available during matches.
 
 4. Run the commands in Part 12 below. Then test it: Test controls, release everything, click the right stick. ✅ Check: `RealOutputs/Drive/PracticeSeconds` updates once per click.
 
@@ -551,40 +550,34 @@ private Command mark() {
 This example makes the button printed **3** on the joystick write a time to the log while driving. It's safe to try, and it shows the pattern for any new button.
 
 1. If you haven't already, add the `markPractice` method to [Drive](../src/main/java/frc/robot/Drive.java) (Part 10.2 step 1).
-2. Open [DriverControls](../src/main/java/frc/robot/DriverControls.java). Find [DriverControls.BINDINGS, line 23](../src/main/java/frc/robot/DriverControls.java#L23). The next line ends with an opening parenthesis `(`. Add this new line right after it, as the first item in the list. Keep the comma at the end:
+2. Open [DriverControls](../src/main/java/frc/robot/DriverControls.java). Find [DriverControls.BINDINGS, line 47](../src/main/java/frc/robot/DriverControls.java#L47). Add this row inside the list.
 
 ```java
-new Binding(3, "Mark", "Mark practice time.", "Drive teleop", DriverControls::mark),
+stick(3, "Mark", "Mark practice time.", "Drive teleop", DriverControls::mark),
 ```
 
-The parts are: the number **printed on the joystick button**, a short name, a description, when it works, and the method to run. The code turns the printed number into the Driver Station's own numbering for you. Check the new button on the Driver Station as in Part 3 (button printed 3 shows `Joystick/Buttons` = 4). Don't reuse a number that's already in the table.
-
-3. In the same file find [DriverControls.heading, line 102](../src/main/java/frc/robot/DriverControls.java#L102). On the line above `private void heading(Button button) {`, add:
+3. In the same class add this method above [DriverControls.heading, line 272](../src/main/java/frc/robot/DriverControls.java#L272). The binding sees only the selected stick. Check the mode in code because the table’s text only describes the action.
 
 ```java
-private void mark(Button b) {
-  if (teleop && b.pressed()) drive.markPractice();
+private void mark(Button button) {
+  if (teleop && button.pressed()) drive.markPractice();
 }
 ```
 
-The method is called every loop (50 times a second) with the button's state:
-
-| Use | True when |
-|---|---|
-| `b.pressed()` | The button was just pressed (only once per press) |
-| `b.down()` | The button is being held |
-| `b.released()` | The button was just let go (only once) |
-
-`teleop` is true only during Drive teleop. `disabled` is true while the robot is disabled. Always check one of them, so a button can't do something in the wrong mode. The "when" text in the binding is only for the table. The `if` is what actually enforces it.
-
-4. Run the commands in Part 12 below. Then test it in teleop. ✅ Check: `RealOutputs/Drive/PracticeSeconds` updates once per press, and not in autonomous or while disabled.
+4. Run the commands in Part 12. Confirm `RealOutputs/Drive/PracticeSeconds` updates once per press, stays unchanged with Xbox selected and stays unchanged during autonomous and disabled.
 
 ### Joystick table
 
 <!-- joystick -->
 | Control | Name | Action | When |
 |---|---|---|---|
-| 8 | Heading or start | Tap for alliance heading. Hold two seconds while disabled to set the selected start. | Disabled or teleop |
+| Xbox A | Heading | Face the alliance direction and press to align. | Disabled or Drive |
+| Stick 2 | Heading | TEST and SIM only. Align to the alliance direction. | Disabled or Drive |
+| Stick 8 | Heading or start | Tap for heading on COMPETITION. On either robot hold two seconds while disabled to set the selected start. | Disabled or Drive |
+| Stick 1 | Feed | Request logged only. Hardware off. | COMPETITION Drive |
+| Stick 2 | Deploy | Request logged only. Hardware off. | COMPETITION Drive |
+| Stick 4 | Retract | Request logged only. Hardware off. | COMPETITION Drive |
+| Stick 14 | Agitate | Request logged only. Hardware off. | COMPETITION Drive |
 <!-- /joystick -->
 
 ## Part 12: After any button change
@@ -667,9 +660,9 @@ Read the first specific message. Keep the robot disabled while fixing wiring or 
 | Text or identifying phrase | Meaning and next action |
 |---|---|
 | Startup inhibited | The code refused to start. Read the rest of the message. Usual causes: wrong controller ID, a duplicate or misspelled setting, a bad port name. Fix the profile, send it, restart. |
-| Missing driver joystick on port 0 / Xbox on port 0 / Port 0 needs a joystick with axes 0, 1 and 2 | Put the joystick in USB slot 0. |
-| Unexpected port 0 type=… | The joystick reports an unusual type. With `driverStick=any` driving still works. With `driverStick=strict` driving is blocked. See Part 3. |
-| Port 1 needs an Xbox gamepad / Test controller ignored (match/FMS) | Put the Xbox controller in slot 1. "Ignored" is normal outside Test controls. |
+| Connect an Xbox or T.16000M | Check the USB tab and the selected device in Part 3. |
+| Invalid driver axes or reset on USB | Inspect the port’s masks and finite axis values, then recenter. |
+| Test controls require an Xbox on USB 1 | Move the Xbox to USB 1 for Utility. |
 | Drive configuration incomplete / Drive communications / Drive read or output errors | Check the named device ID, bus, power, termination, firmware and license. The code keeps retrying. Wait for it to clear before driving. |
 | REV module stopped, check CANcoder | TEST only. That corner's angle sensor failed, so the corner stopped itself. Check the CANcoder and its cable. |
 | module signal unavailable, estimating travel / Stale odometry | Wheel data is missing or late. Check CAN traffic. |
@@ -679,7 +672,7 @@ Read the first specific message. Keep the robot disabled while fixing wiring or 
 | Invalid navgrid field_size / Field size mismatch | The field files disagree. See Part 13. |
 | Pose … / cameras … / Teleop started without a field pose | Information about where the pose came from. |
 | Pose set to / Pose unchanged. No pose for / Expected x,y,yawDegrees | A manual placement worked, or had no start spot, or had bad numbers. |
-| Heading reset by button 8, waiting for vision | Someone tapped button 8 while disabled. Wait for the cameras or place the robot by hand. |
+| Driver heading reset, waiting for vision | Someone reset heading while disabled. Wait for the cameras or place the robot by hand. |
 | Vision frames arriving but no seed yet | The cameras see something but don't agree yet. Hold still. If it stays, check the mounts. |
 | Check selected auto placement and heading / Placement error, holding / Placement error, limiting correction | The robot is far from the selected auto's start. Fix the placement. |
 | uses device mount. Verify after moving. / Check calibration and mounts | A camera mount may be wrong. Measure it again (Part 6.2). |
@@ -699,7 +692,7 @@ Each link opens the source. [AGENTS.md](../AGENTS.md) explains which class owns 
 | [Robot](../src/main/java/frc/robot/Robot.java) | Registers the OpModes, runs the main loop and turns outputs on and off. |
 | [RobotConfig](../src/main/java/frc/robot/RobotConfig.java) | Reads and checks the profile. |
 | [Controls](../src/main/java/frc/robot/Controls.java) | Reads both controllers and logs them. |
-| [DriverControls](../src/main/java/frc/robot/DriverControls.java) | Joystick driving and joystick buttons. |
+| [DriverControls](../src/main/java/frc/robot/DriverControls.java) | Driver selection, neutral handoff, heading and flight stick requests. |
 | [TestControls](../src/main/java/frc/robot/TestControls.java) | Xbox test buttons and their safety locks. |
 | [Dashboard](../src/main/java/frc/robot/Dashboard.java) | The Driver Station lines and Elastic values. |
 | [Readiness](../src/main/java/frc/robot/Readiness.java) | Decides READY, CHECK or NOT_READY and the MOVE numbers. |
