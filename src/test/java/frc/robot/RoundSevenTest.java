@@ -57,4 +57,17 @@ class RoundSevenTest {
       }
     }
   }
+
+  @Test
+  void revEncoderFreshness() {
+    var in = new DriveIO.DriveInputs();
+    assertTrue(DriveIORev.encoderFresh(in, 2, true, .060));
+    assertTrue(DriveIORev.encoderFresh(in, 2, true, .100));
+    assertFalse(PigeonHealth.fresh(.060));
+    assertFalse(DriveIORev.encoderFresh(in, 2, true, .120));
+    assertFalse(DriveIORev.encoderFresh(in, 2, false, .010));
+    assertFalse(DriveIORev.encoderFresh(in, 1, true, Double.NaN));
+    assertTrue(DriveIORev.encoderFresh(in, 2, true, .01));
+    assertArrayEquals(new long[] {0, 1, 2, 0}, in.staleEncoderReads);
+  }
 }

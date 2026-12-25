@@ -25,6 +25,7 @@ interface DriveIO extends AutoCloseable {
         rioBrownout;
     public double pigeonUptimeSec, pigeonVolts, rioVolts;
     public int absoluteValid;
+    public long[] staleEncoderReads = new long[4];
     public String fault = "", can = "", incomplete = "";
     public String[] faults = {};
     public int[] phoenixFaultWords = new int[13];

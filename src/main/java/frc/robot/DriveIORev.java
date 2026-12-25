@@ -21,6 +21,12 @@ final class DriveIORev implements DriveIO {
     return new Sample(now, yaw, p, mask);
   }
 
+  static boolean encoderFresh(DriveInputs in, int module, boolean timestampValid, double age) {
+    if (timestampValid && age >= -.002 && age <= .100) return true;
+    in.staleEncoderReads[module]++;
+    return false;
+  }
+
   static double steer(boolean valid, java.util.function.DoubleSupplier pid) {
     return valid ? pid.getAsDouble() : 0;
   }
@@ -97,7 +103,10 @@ final class DriveIORev implements DriveIO {
       encoderFaults.read(faults, "CANcoder " + ids.absolute(), fault.getValue());
       Sparks.faults(drive, ids.drive(), faults);
       Sparks.faults(turn, ids.turn(), faults);
-      if (!PigeonHealth.fresh(a)) {
+      var stamp = a.getTimestamp();
+      if (!encoderFresh(in, i, stamp.isValid(), stamp.getLatency())
+          || !a.getStatus().isOK()
+          || !Double.isFinite(a.getValueAsDouble())) {
         in.measured[i] = new SwerveModuleVelocity(0, in.measured[i].angle);
         return false;
       }

@@ -78,6 +78,7 @@ Guide: developer guide Part 4.5.
 - [ ] A tiny counterclockwise twist: the wheels make a circle and the robot would turn counterclockwise.
 - [ ] Disabling stops everything at once.
 - [ ] Unplugging the joystick stops the wheels.
+- [ ] On TEST, check `Drive/StaleEncoderReads` in front left, front right, back left, back right order. Each count should stay flat. A steering reading over 100 ms old stops steering at that corner for the loop. Yaw still has a 30 ms limit.
 - [ ] Unplugging the Pigeon shows the "Disconnected gyro" warning, and the robot keeps a heading from the wheels. Plugging it back in clears the warning.
 - [ ] With one device unplugged before power-up, `Drive/Incomplete` names it. Plugging it back in clears it without restarting the program.
 - [ ] TEST only: unplugging one CANcoder turns that wheel's steering off at once and stops that corner after half a second ("REV module stopped"). The other corners keep working. It recovers half a second after plugging back in.
