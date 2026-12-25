@@ -305,7 +305,9 @@ record RobotConfig(
     return competition() ? TunerConstants.HALF_INCHES * 0.0254 : 0.432;
   }
 
-  static final double REV_MPS = 5;
+  static final double REV_MPS = 5.0; // Nominal driver scale.
+  // Planning and physical plausibility bound. Replace with measured REV free speed.
+  static final double REV_PHYSICAL_MPS = 4.4196;
 
   double speed() {
     return limits.fraction() * (competition() ? TunerConstants.MAX_MPS : REV_MPS);

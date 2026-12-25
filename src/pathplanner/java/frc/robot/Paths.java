@@ -63,7 +63,13 @@ final class Paths implements AutoSource {
       moi = 6.883;
       module =
           new ModuleConfig(
-              .3191858136 / (2 * Math.PI), RobotConfig.REV_MPS, 1.2, motor(c), 6.75, 40, 1);
+              .3191858136 / (2 * Math.PI),
+              RobotConfig.REV_PHYSICAL_MPS,
+              1.2,
+              motor(c),
+              6.75,
+              40,
+              1);
     }
     return new com.pathplanner.lib.config.RobotConfig(
         mass, moi, module, c.kinematics().getModules());

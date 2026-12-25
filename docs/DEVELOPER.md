@@ -443,7 +443,7 @@ The robot finds its starting position from the cameras before the match. The aut
 
 A named command lets an auto do something at a point on the path. This example just writes a time to the log, so it is safe to try.
 
-1. Open [Paths.registerNamedCommands, line 72](../src/pathplanner/java/frc/robot/Paths.java#L72). Inside the curly braces of that method, after the existing comment lines, add:
+1. Open [Paths.registerNamedCommands, line 78](../src/pathplanner/java/frc/robot/Paths.java#L78). Inside the curly braces of that method, after the existing comment lines, add:
 
 ```java
 NamedCommands.registerCommand("Mark",

@@ -202,4 +202,16 @@ class PlannerTest {
       com.pathplanner.lib.util.FlippingUtil.symmetryType = previous;
     }
   }
+
+  @Test
+  void revPlanningSpeedIsIndependentOfStickScale() throws Exception {
+    var rev = RoundSevenTest.profile("TEST");
+    assertEquals(5, rev.speed());
+    assertEquals(4.4196, Paths.model(rev).moduleConfig.maxDriveVelocityMPS, 1e-9);
+    assertEquals(4.4196, Paths.model(RobotTest.sim()).moduleConfig.maxDriveVelocityMPS, 1e-9);
+    assertEquals(
+        5.76,
+        Paths.model(RoundSevenTest.profile("COMPETITION")).moduleConfig.maxDriveVelocityMPS,
+        1e-9);
+  }
 }

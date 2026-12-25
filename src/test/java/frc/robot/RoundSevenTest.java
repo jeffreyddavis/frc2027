@@ -70,4 +70,16 @@ class RoundSevenTest {
     assertTrue(DriveIORev.encoderFresh(in, 2, true, .01));
     assertArrayEquals(new long[] {0, 1, 2, 0}, in.staleEncoderReads);
   }
+
+  @Test
+  void revHeadingUsesPhysicalBound() throws Exception {
+    var io = new PracticeTest.Wheels();
+    try (var d = new Drive(profile("TEST"), io)) {
+      for (int i = 0; i <= 5; i++) d.read(i * .02);
+      io.yaw = 20; // Above 18.58 degrees for 4.4196 m/s but below 20.76 for 5 m/s.
+      d.read(.12);
+      assertEquals(1, d.continuous.rejectedSteps());
+      assertEquals(0, d.heading().getDegrees(), 1e-9);
+    }
+  }
 }

@@ -70,7 +70,7 @@ final class Drive implements Mechanism, AutoCloseable {
     // The physical bound is independent of the driver's current speed limits.
     continuous =
         new ContinuousHeading(
-            (c.competition() ? TunerConstants.MAX_MPS : RobotConfig.REV_MPS)
+            (c.competition() ? TunerConstants.MAX_MPS : RobotConfig.REV_PHYSICAL_MPS)
                 / locations[0].getNorm());
     estimator = new SwerveDrivePoseEstimator(k, integrated, positions, c.startPose());
   }

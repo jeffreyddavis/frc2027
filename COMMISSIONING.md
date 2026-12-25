@@ -198,7 +198,7 @@ These notes record what the 2026 programs did, so you can compare if something l
 * Module centers are ±0.432 m from the robot center. Drive reduction 6.75. Wheel circumference 0.3191858136 m.
 * Steering offsets and steering controller settings were saved on the devices, not in Java.
 * Drive used brake mode and voltage control of `12 × wheel speed ÷ 5.2`. Steering PID 1/0/0, run in the robot loop.
-* Nominal 5 m/s and π rad/s, optional 4π turn. Rolling forward must give positive distance **and** speed on all four corners. The old code had a sign mistake on the right side, which is fixed here.
+* The driver scale is 5 m/s and π rad/s, with optional 4π turn. Planning and heading checks use 4.4196 m/s. Measure the top speed on TEST to replace that estimate. Rolling forward must give positive distance **and** speed on all four corners. The old code had a sign mistake on the right side, which is fixed here.
 
 **COMPETITION (CTRE)**, from our 2026 competition code at commit `1ab551d`:
 
