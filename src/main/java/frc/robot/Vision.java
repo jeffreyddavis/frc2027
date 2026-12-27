@@ -175,6 +175,7 @@ final class Vision implements AutoCloseable {
       if (config.mount().length != 0)
         own(table.getDoubleArrayTopic("camerapose_robotspace_set").publish()).set(config.mount());
       heartbeat = own(table.getDoubleTopic("hb").subscribe(0));
+      // Both wpiblue arrays and the MegaTag2 heading use the same blue-wall frame.
       poses = subscribe(table, "botpose_wpiblue");
       if (config.mt2()) {
         orb = subscribe(table, "botpose_orb_wpiblue");

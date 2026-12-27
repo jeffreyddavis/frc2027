@@ -14,6 +14,7 @@ public final class CheckLog {
     boolean sawPath = false, sawTarget = false, selectedDisabled = false, enabled = false;
     boolean selectedPad = false;
     boolean aligned = false, preset = false, manual = false;
+    var fieldRobot = new TreeMap<Long, double[]>();
     var fms = new TreeMap<Long, Boolean>();
     var active = new TreeMap<Long, Boolean>();
     var held = new TreeMap<Long, Boolean>();
@@ -65,20 +66,27 @@ public final class CheckLog {
       }
       if ((root + "Auto/Trajectory").equals(name) && record.getSize() > 0) sawPath = true;
       if ((root + "Auto/TargetPose").equals(name)) sawTarget = true;
-      if (!(prefix + "Pose").equals(name) && !(prefix + "Limited").equals(name)) continue;
+      boolean dashboard = (root + "Dashboard/Field/Robot").equals(name);
+      if (!dashboard && !(prefix + "Pose").equals(name) && !(prefix + "Limited").equals(name))
+        continue;
       // Pose2d and ChassisVelocities each serialize three little-endian SI doubles.
       ByteBuffer b = ByteBuffer.wrap(record.getRaw()).order(ByteOrder.LITTLE_ENDIAN);
       double[] xyz = {b.getDouble(), b.getDouble(), b.getDouble()};
+      if (b.hasRemaining() || !Arrays.stream(xyz).allMatch(Double::isFinite))
+        throw new AssertionError("Invalid " + name);
+      if (dashboard) {
+        fieldRobot.put(record.getTimestamp(), xyz);
+        continue;
+      }
       if (name.endsWith("Pose")) {
         preset |= Math.abs(xyz[1] - 4) < 1e-6;
         manual |= Math.abs(xyz[1] - 3) < 1e-6;
       }
       if (repeat && enables == 2 && enabled && name.endsWith("Pose") && Double.isNaN(repeatStart))
         repeatStart = xyz[0];
-      if (b.hasRemaining() || !Arrays.stream(xyz).allMatch(Double::isFinite))
-        throw new AssertionError("Invalid " + name);
       (name.endsWith("Pose") ? result.pose : result.velocity).put(record.getTimestamp(), xyz);
     }
+    compare("blue-wall dashboard", result.pose, fieldRobot);
     double[] pose = result.pose.lastEntry().getValue(), v = result.velocity.lastEntry().getValue();
     double peak = result.velocity.values().stream().mapToDouble(a -> a[0]).max().orElseThrow();
     System.out.println(
@@ -214,20 +222,20 @@ public final class CheckLog {
     return result;
   }
 
-  static long lastCycle(String path) throws Exception {
+  static List<Long> cycles(String path) throws Exception {
     int stamp = -1;
-    long last = -1;
+    var times = new ArrayList<Long>();
     for (var r : new DataLogReader(path)) {
       if (r.isStart() && r.getStartData().name.equals("/Timestamp")) stamp = r.getStartData().entry;
-      else if (r.getEntry() == stamp) last = r.getInteger();
+      else if (r.getEntry() == stamp) times.add(r.getInteger());
     }
-    if (last < 0) throw new AssertionError("Missing cycle timestamps");
-    return last;
+    if (times.isEmpty() || times.getLast() < 0) throw new AssertionError("Missing cycle timestamps");
+    return times;
   }
 
   public static void main(String[] args) throws Exception {
-    if (lastCycle(args[0]) != lastCycle(args[1]))
-      throw new AssertionError("Replay lost the final cycle");
+    if (!cycles(args[0]).equals(cycles(args[1])))
+      throw new AssertionError("Replay cycle timestamps differ (including final cycle)");
     if (Boolean.parseBoolean(System.getenv("FRC_INVALID_CONFIG"))) {
       for (int i = 0; i < 2; i++) {
         String root = i == 0 ? "/RealOutputs/" : "/ReplayOutputs/";

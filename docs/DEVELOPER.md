@@ -40,11 +40,11 @@ Other guides:
 
 1. Install **Git for Windows**.
 2. Install **OpenSSH Client** (Windows Settings, then Optional features, then Add a feature, then OpenSSH Client).
-3. Install [WPILib alpha 8](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.0.0-alpha-8) and its matching 2027 Driver Station.
+3. Install [WPILib beta 1](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.1-1.0-beta) and FIRST Driver Station 2027.1.0-beta. The installer asks for 64-bit Windows 11. The install folder uses `2027`. The new projectVersion and vendor wpilibVersion are both `2027.1-1`.
 4. Install a 64-bit **JDK 25**. Put its `bin` folder first on your PATH. Close and reopen PowerShell afterward.
 5. Install the [PathPlanner GUI for Commands v3 (dev 12)](https://github.com/JosephTLockwood/pathplanner/releases/tag/v2027.0.0-alpha-7-dev-12). Use exactly this version. Other versions save files the robot can't read.
-6. Install [AdvantageScope](https://docs.advantagescope.org/overview/installation/). You use it to look at what the robot logged.
-7. Install **Phoenix Tuner X** (it is needed for both robots, because both use CTRE sensors).
+6. Install [AdvantageScope v27.0.0-beta-2](https://docs.advantagescope.org/overview/installation/). You use it to look at what the robot logged.
+7. Install **Phoenix Tuner X** for both robots. Match Systemcore image 2027.1.x, its CANivore packages, Phoenix firmware 27.0.x and SPARK firmware 27.0.1 before testing.
 8. Install **Elastic** from the WPILib tools if the drive team wants the dashboard.
 9. Open PowerShell in the folder where you keep projects and run:
 
@@ -103,8 +103,8 @@ If `robot.local` doesn't connect, use the robot's IP address in its place. Check
 ### Look at logs in AdvantageScope
 
 * **Live:** open AdvantageScope, then File, then Connect to Robot.
-* **Saved:** logs are written to the USB stick in the robot. Copy the `.wpilog` file to your laptop and open it with File, then Open Log.
-* Values the code calculates are under `RealOutputs`. For example the robot position is `RealOutputs/Drive/Pose`. Drag it onto a 2D Field tab to see it on the field.
+* **Saved:** logs are written to the USB stick in the robot. Copy the uncompressed `.wpilog` file to your laptop and open it with File, then Open Log.
+* Values the code calculates are under `RealOutputs`. For example the robot position is `RealOutputs/Drive/Pose`. Drag it onto a 2D Field tab. Choose the **blue wall** coordinate system (`wall-blue`) in Preferences for both alliances. The automatic setting depends on the field asset. Our Elastic layout uses `wall_blue`. These topics are ordinary poses. A WPILib Field2d would need center coordinates.
 
 ## Part 3: Check the controllers
 
@@ -430,6 +430,8 @@ A robot with no cameras still works. In autonomous it assumes it starts exactly 
 
 The robot finds its starting position from the cameras before the match. The auto's start position is only a backup. That is why **Reset Odometry must stay off** in every auto.
 
+Use the pinned fork only for the 2027 graph format. Leave the GUI motor model on the checked-in Kraken settings. TEST gets its own NEO model in Java. Older path files and the GUI NEO loader call APIs removed in beta 1. See the [fork notes](../third_party/pathplanner/README.md).
+
 ### 9.1 Draw the path
 
 1. Open the PathPlanner GUI (the dev 12 version from Part 1). Open the **frc2027 project folder** (the folder with `build.gradle`).
@@ -448,7 +450,7 @@ A named command lets an auto do something at a point on the path. This example j
 ```java
 NamedCommands.registerCommand("Mark",
     org.wpilib.command3.Command.noRequirements(co -> {
-      Logger.recordOutput("Auto/MarkSeconds", Robot.seconds(Logger.getTimestamp()));
+      Logger.recordOutput("Auto/MarkSeconds", Robot.seconds(Logger.getTimestampNanos()));
     }).named("Mark"));
 ```
 
@@ -600,10 +602,10 @@ If you added something that moves the robot, add a test for it in [ControllerTes
 Team 6328 (Mechanical Advantage) plans to publish a 2027 FieldConstants file during build season. Until then, the code uses a practice field size. These steps plug their file in. Ask Jeff before starting, because the upstream file format isn't known yet.
 
 1. Copy their FieldConstants.java into the [field package](../src/main/java/frc/robot/field). Keep their license header. Change only the first line to `package frc.robot.field;`.
-2. Put their matching AprilTag JSON files under [deploy](../src/main/deploy) in a new `apriltags` folder. Keep their folder structure.
+2. Put their matching AprilTag JSON files under [deploy](../src/main/deploy) in a new `apriltags` folder. Keep their folder structure. Use a beta WPILib layout with its origin at field center and +X toward blue. Leave the raw tags in that frame. The provider sets the blue corner as the reference for tag lookups. Use `getTagPose` for robot math because `getTags` still returns raw center coordinates. Check any separate field element coordinates too.
 3. Fix imports: change `edu.wpi.first` to `org.wpilib`. If the file uses Lombok `@Getter` or `@RequiredArgsConstructor`, replace them with normal getter methods and a normal constructor.
 4. In the copied class add a `public static` method named `selectedLayout` that takes a `Path` (the deploy folder) and returns the WPILib `Field` layout the rest of their file uses. Let it throw `IOException`.
-5. Create FieldConstantsProvider.java in the same folder, with exactly this content. It implements [FieldProvider.load, line 8](../src/main/java/frc/robot/field/FieldProvider.java#L8). [FieldGeometry.load, line 57](../src/main/java/frc/robot/field/FieldGeometry.java#L57) finds it automatically.
+5. Create FieldConstantsProvider.java in the same folder, with exactly this content. It implements [FieldProvider.load, line 8](../src/main/java/frc/robot/field/FieldProvider.java#L8). [FieldGeometry.load, line 58](../src/main/java/frc/robot/field/FieldGeometry.java#L58) finds it automatically.
 
 ```java
 package frc.robot.field;

@@ -39,10 +39,10 @@ public class TunerConstants {
 
   // The type of motor used for the drive motor
   private static final DriveMotorArrangement kDriveMotorType =
-      DriveMotorArrangement.TalonFX_Integrated;
+      DriveMotorArrangement.TalonFX_Integrated_KrakenX60;
   // The type of motor used for the steer motor
   private static final SteerMotorArrangement kSteerMotorType =
-      SteerMotorArrangement.TalonFX_Integrated;
+      SteerMotorArrangement.TalonFX_Integrated_KrakenX60;
 
   // The remote sensor feedback type to use for the steer motors;
   // When not Pro-licensed, Fused*/Sync* automatically fall back to Remote*

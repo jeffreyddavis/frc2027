@@ -6,7 +6,7 @@ import java.util.*;
 import org.littletonrobotics.junction.Logger;
 
 /**
- * Phoenix 26.70 device-specific fault words. Preserve raw words and unknown bits for comparison
+ * Phoenix 27.0 device-specific fault words. Preserve raw words and unknown bits for comparison
  * with Tuner when firmware changes. SPN numbers are not bit indices.
  */
 final class FaultNames {
@@ -69,6 +69,9 @@ final class FaultNames {
               Map.entry("FusedSensorOutOfSync", d -> d.getFault_FusedSensorOutOfSync(false)),
               Map.entry("StatorCurrLimit", d -> d.getFault_StatorCurrLimit(false)),
               Map.entry("SupplyCurrLimit", d -> d.getFault_SupplyCurrLimit(false)),
+              Map.entry("UsingFusedCANcoderWhileUnlicensed",
+                  d -> d.getFault_UsingFusedCANcoderWhileUnlicensed(false)),
+              Map.entry("FollowerMissingLeader", d -> d.getFault_FollowerMissingLeader(false)),
               Map.entry("StaticBrakeDisabled", d -> d.getFault_StaticBrakeDisabled(false)),
               Map.entry("RotorFault1", d -> d.getFault_RotorFault1(false)),
               Map.entry("RotorFault2", d -> d.getFault_RotorFault2(false)));
@@ -148,6 +151,7 @@ final class FaultNames {
           "BootDuringEnable",
           "UnlicensedFeatureInUse",
           "UsingFusedCANcoderWhileUnlicensed",
+          "FollowerMissingLeader",
           "RemoteSensorReset",
           "MissingDifferentialFX",
           "RemoteSensorPosOverflow",

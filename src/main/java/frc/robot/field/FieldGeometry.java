@@ -35,6 +35,7 @@ public record FieldGeometry(
   }
 
   public String layoutJson() {
+    // WPILib serializes raw center-frame tags. The origin only affects getTagPose().
     return layout
         .map(l -> l.getJson() != null ? l.getJson() : Jsonb.instance().type(Field.class).toJson(l))
         .orElse("");
@@ -73,6 +74,9 @@ public record FieldGeometry(
   public FieldGeometry {
     if (!(length > 0 && width > 0 && Double.isFinite(length + width)))
       throw new IllegalArgumentException("Invalid field dimensions");
+    // Apply the same reference frame to live and replayed layouts. This sets an absolute
+    // origin, so copying a geometry or overriding symmetry never compounds a transform.
+    layout.ifPresent(field -> field.setOrigin(Field.OriginPosition.BLUE_ALLIANCE_WALL_RIGHT_SIDE));
   }
 
   public enum Symmetry {

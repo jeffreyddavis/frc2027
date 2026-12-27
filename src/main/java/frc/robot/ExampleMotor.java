@@ -114,7 +114,7 @@ final class ExampleMotor implements Mechanism, AutoCloseable {
       in.volts = 0;
     }
     Logger.processInputs("ExampleMotor", in);
-    faults.update("ExampleMotor", in.faults, Logger.getTimestamp() * 1e-9);
+    faults.update("ExampleMotor", in.faults, Robot.seconds(Logger.getTimestampNanos()));
     Notices.warning("ExampleMotor", "Example SPARK unavailable", installed && !in.connected);
   }
 

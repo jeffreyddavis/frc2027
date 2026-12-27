@@ -3,7 +3,7 @@
 [Developer guide](docs/DEVELOPER.md) · [Printable field setup](docs/FIELD_SETUP.md) · [Driver guide](docs/DRIVER.md) · [Season field package](src/main/java/frc/robot/field/README.md)
 
 Read README.md, COMMISSIONING.md and VALIDATION.md before changing robot behavior.
-Use the pinned WPILib alpha, Commands v3, AdvantageKit and vendor sources.
+Use the pinned WPILib beta, Commands v3, AdvantageKit and vendor sources.
 Check APIs against those versions. Preserve hardware constants unless explicitly asked.
 
 ## Identity and ownership

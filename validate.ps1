@@ -33,8 +33,14 @@ try {
     if ($ready.Count -ne 1) { throw 'Missing Elastic readiness indicator' }
     $planner='false'
     Gradle clean build verifySystemcore '-Pquestnav=off'
-    $planner='true'
-    Gradle clean build verifySystemcore '-Pquestnav=off'
+    $scenarios = 'invalid','align','blue','vision','offset','red','mirrored','standalone'
+    if (Test-Path -LiteralPath 'third_party/pathplanner/PathplannerLib-java-2027.0.0-alpha-7-commandsv3-2.jar' -PathType Leaf) {
+        $planner='true'
+        Gradle clean build verifySystemcore '-Pquestnav=off'
+    } else {
+        Write-Warning 'Pinned PathPlanner jar absent. Skipping planner builds and graph scenarios. Running both standalone builds, startup and checkout replay.'
+        $scenarios = 'invalid','standalone'
+    }
     Gradle clean build verifySystemcore listDeployFiles
     Gradle deploy --dry-run
     $simConfig = (Resolve-Path config/SIM.properties).Path
@@ -43,13 +49,13 @@ try {
     [IO.File]::WriteAllText($mirrorConfig, $mirrorText + "`nfieldSymmetry=mirrored`n")
     $invalidConfig = [IO.Path]::GetTempFileName()
     [IO.File]::WriteAllText($invalidConfig, $mirrorText + "`ndriverStickTypo=true`n")
-    foreach ($scenario in 'invalid','align','blue','vision','offset','red','mirrored','standalone') {
+    foreach ($scenario in $scenarios) {
         $env:FRC_INVALID_CONFIG = ($scenario -eq 'invalid').ToString().ToLowerInvariant()
         $env:FRC_SIM_CONFIG = if ($scenario -eq 'invalid') { $invalidConfig } elseif ($scenario -eq 'mirrored') { $mirrorConfig } else { $simConfig }
         $env:FRC_ALIGN_DEMO = ($scenario -eq 'align').ToString().ToLowerInvariant()
         $env:FRC_REPEAT_AUTO = ($scenario -eq 'blue').ToString().ToLowerInvariant()
         $env:FRC_NO_PLANNER = ($scenario -eq 'standalone').ToString().ToLowerInvariant()
-        if ($scenario -eq 'standalone') {
+        if ($scenario -eq 'standalone' -and $planner -eq 'true') {
             $planner="false"
             Gradle build verifySystemcore listDeployFiles
             Gradle deploy --dry-run

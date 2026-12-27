@@ -10,7 +10,7 @@ This is the 2027 robot program for FRC Team 7768. One Java program runs **two di
 | COMPETITION | Our match robot | CTRE Kraken (Talon FX) motors on a CANivore named "Steve", CTRE CANcoders and Pigeon 2 |
 | SIM | A simulated robot on your laptop | None. It copies the TEST robot's size |
 
-It uses the new **Systemcore** controller and the 2027 WPILib **alpha** (early test) releases. Other teams are welcome to read it and borrow ideas.
+It uses the new **Systemcore** controller and the 2027 WPILib **beta 1** release. Other teams are welcome to read it and borrow ideas.
 
 > **Status:** the code builds, and all of its desktop tests and simulations pass ([results](VALIDATION.md)). It has **not** been run on either real robot yet. Before driving, follow [commissioning](COMMISSIONING.md). For the first enable, put the robot on blocks with the wheels off the ground and pick the **00 Hold** auto.
 
@@ -28,7 +28,7 @@ It uses the new **Systemcore** controller and the 2027 WPILib **alpha** (early t
 
 ## Quick start
 
-You need Windows, **JDK 25**, the [WPILib 2027 alpha 8 tools](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.0.0-alpha-8) and an internet connection the first time (to download libraries). The [developer guide](docs/DEVELOPER.md) has the full install list.
+The installer asks for 64-bit Windows 11. You need **JDK 25**, the [WPILib 2027 beta 1 tools](https://github.com/wpilibsuite/allwpilib/releases/tag/v2027.1-1.0-beta) and an internet connection the first time (to download libraries). The [developer guide](docs/DEVELOPER.md) has the full install list.
 
 Open PowerShell in this folder and run:
 
@@ -53,18 +53,20 @@ FRC software for 2027 is still in early testing, and versions must match each ot
 
 | Software | Version | Notes |
 |---|---|---|
-| WPILib, GradleRIO, Commands v3 | 2027.0.0-alpha-8 | [WPILib changes](https://docs.wpilib.org/en/latest/docs/yearly-overview/yearly-changelog.html) |
-| Phoenix 6 (CTRE) | 26.70.0-alpha-2 | [CTRE Systemcore notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md) |
-| REVLib | 2027.0.0-alpha-9 | [REV notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/REV.md) |
-| AdvantageKit | 27.0.0-alpha-7 | [Release](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v27.0.0-alpha-7) |
+| WPILib, GradleRIO, Commands v3 | 2027.1-1.0-beta | [WPILib changes](https://docs.wpilib.org/en/latest/docs/yearly-overview/yearly-changelog.html) |
+| Phoenix 6 (CTRE) | 27.0.0-beta-1 | [CTRE Systemcore notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md) |
+| REVLib | 2027.0.0-beta-1 | [REV notes](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/REV.md) |
+| AdvantageKit | 27.0.0-beta-1 | [Release](https://github.com/Mechanical-Advantage/AdvantageKit/releases/tag/v27.0.0-beta-1) |
+| AdvantageScope | v27.0.0-beta-2 | Select the blue wall origin for our logs |
 | PathPlannerLib | 2027.0.0-alpha-7-commandsv3-2 | A community build for Commands v3. See [the PathPlanner notes](third_party/pathplanner/README.md) |
 | QuestNav | Source pinned to commit 172dc43 | No 2027 library was published yet. See [the QuestNav notes](third_party/questnav/README.md) |
 
 Things to know about these versions:
 
-* Alpha 8 uses the same vendor library folder as alpha 7 (`2027_alpha7`). That is expected. The [Systemcore compatibility table](https://github.com/wpilibsuite/SystemcoreTesting) groups them together.
+* Use Systemcore image **2027.1.x**, FIRST Driver Station **2027.1.0-beta**, Phoenix firmware **27.0.x**, SPARK firmware **27.0.1** and CANivore packages matched to the image. See the [Systemcore compatibility table](https://github.com/wpilibsuite/SystemcoreTesting).
+* WPILib installs in the `2027` folder. The project and vendor files use `2027.1-1`. Keep all four beta vendordeps together.
 * Before upgrading anything, check that table, the controller image, motor firmware, Driver Station and CANivore package together. Then run `.\validate.ps1` again.
-* The official PathPlanner library for 2027 still used the older Commands v2 when this was written, so we use a community build. The program also works **without PathPlanner**. Add `-Ppathplanner=false` to any build, run or deploy command to leave it out. You still get driving, 00 Hold, vision, logging and the built-in test drive.
+* There is no official beta PathPlanner release yet. Our pinned fork passed the graph auto tests with our controller. Keep the checked-in Kraken GUI settings and use only the matching graph editor. See the [known limits](third_party/pathplanner/README.md). The program also works **without PathPlanner**. Add `-Ppathplanner=false` to any build, run or deploy command to leave it out. You still get driving, 00 Hold, vision, logging and the built-in test drive.
 * QuestNav can be left out the same way with `-Pquestnav=off`.
 * Neither of our 2026 robot programs is needed to build this one.
 
@@ -92,7 +94,7 @@ scp .\config\TEST.local.properties systemcore@robot.local:/home/systemcore/7768.
 * Pick **Drive** for teleop and **00 Hold** for an auto that stays still.
 * Drive is field-relative. The left Xbox stick or flight stick moves the robot, and right X or twist turns it. Translation flips once for red. Unknown alliance defaults to blue.
 * TEST uses flight stick deadbands of 0.025 radial and 0.02 turn or 0.08 for both on Xbox, cubic blending and two layers of rate limiting. COMPETITION uses a 0.1 deadband, squared response and 0.7 turn input. The [developer guide](docs/DEVELOPER.md) explains the rates.
-* Field coordinates always start at the **blue** alliance wall: +X points away from blue, +Y points left when standing at blue, and positive angles are counterclockwise. Wheel modules are always listed front left, front right, back left, back right.
+* Inside our program and in our logs, field coordinates always start at the **blue** alliance wall: +X points away from blue, +Y points left when standing at blue, and positive angles are counterclockwise. Wheel modules are always listed front left, front right, back left, back right.
 * The robot stops driving if it is disabled, loses the Driver Station, loses the selected driver in teleop, or gets a bad command. Center the stick before plugging it back in.
 * **A fault does not shut down the whole drivetrain.** If one device fails, the others keep working, and the code keeps trying to set up the missing one. Watch the Driver Station warnings and disable yourself if the robot isn't safe.
 * On the TEST robot only, if a wheel's angle sensor stops working for half a second, that wheel stops itself. It starts again after half a second of good data.
@@ -162,7 +164,7 @@ Both robots start with **no cameras and QuestNav off**. Either robot must work w
 * `quest=on` turns on QuestNav, with `questMount=` for where the headset sits. QuestNav follows the robot's motion but can't find the robot on the field by itself.
 * The robot warns when a camera stops talking for 2 seconds, or sees no usable tags for 10 seconds while disabled.
 
-**Logs.** The robot logs everything with AdvantageKit to a USB stick (default `/U/logs`). Open logs in AdvantageScope. Simulation logs go to the `logs` folder. **Replay** reruns the code against a saved log, which lets you test a fix without the robot:
+**Logs.** The robot logs everything with AdvantageKit to a USB stick (default `/U/logs`). We keep uncompressed `.wpilog` files. In AdvantageScope v27.0.0-beta-2 choose the **blue wall** coordinate system for both alliances. Simulation logs use unique `akit_sim_*.wpilog` names in the `logs` folder so Windows never needs to rename an open file. **Replay** reruns the code against a saved log, which lets you test a fix without the robot:
 
 ```powershell
 $env:AKIT_LOG_PATH = (Resolve-Path '.\my-match.wpilog').Path
@@ -170,7 +172,7 @@ $env:AKIT_LOG_PATH = (Resolve-Path '.\my-match.wpilog').Path
 Remove-Item Env:AKIT_LOG_PATH
 ```
 
-Replay writes a new file ending in `_replay.wpilog`. Use the same code version and auto files as the original match. Logs from our 2026 robots can't be replayed with this program.
+Replay writes a new file ending in `_replay.wpilog`. Use the same code version and auto files as the original match. Use beta logs for this build. Replay of alpha or 2026 logs is unsupported.
 
 ## Adding a mechanism
 

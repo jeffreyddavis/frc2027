@@ -48,10 +48,11 @@ class ControllerTest {
     DriverStationSim.setJoystickGamepadType(1, 3);
     DriverStationSim.setJoystickIsGamepad(1, true);
     DriverStationSim.setJoystickAxesAvailable(1, 31);
-    DriverStationSim.setJoystickButtonsAvailable(1, (1L << 10) | 1);
+    DriverStationSim.setJoystickButtonsAvailable(1, Long.MIN_VALUE | (1L << 10) | 1);
     DriverStationSim.setJoystickAxis(1, 4, .75);
     DriverStationSim.setJoystickButton(1, 0, true);
     DriverStationSim.setJoystickButton(1, 10, true);
+    DriverStationSim.setJoystickButton(1, 63, true);
     DriverStationSim.notifyNewData();
     var input = new HidInputsAutoLogged();
     Controls.read(1, "TestXbox", input, false);
@@ -60,6 +61,13 @@ class ControllerTest {
     var replay = new HidInputsAutoLogged();
     replay.fromLog(table);
     assertTrue(replay.xbox());
+    assertTrue(replay.gamepad);
+    assertEquals("XBOX_ONE", replay.type);
+    assertEquals(31, replay.availableAxes);
+    assertEquals(Long.MIN_VALUE | (1L << 10) | 1, replay.availableButtons);
+    assertEquals(replay.availableButtons, replay.buttons);
+    assertTrue(replay.button(Controls.labelToBit(64)));
+    assertEquals(7, Controls.labelToBit(8));
     assertTrue(replay.button(Button.A.value));
     assertTrue(replay.button(Button.RIGHT_BUMPER.value));
     assertEquals(.75, replay.axis(Axis.LEFT_TRIGGER.value));

@@ -63,7 +63,9 @@ class FieldConstantsValidationTest {
     assertEquals(ref.getTags().size(), actual.getTags().size());
     for (var tag : ref.getTags()) {
       var p = actual.getTagPose(tag.getID());
-      var q = tag.getPose();
+      // The reference file stores center-origin poses. Compare in our blue-wall frame.
+      var q = tag.getPose().relativeTo(new Pose3d(
+          ref.getFieldLength() / 2, ref.getFieldWidth() / 2, 0, new Rotation3d(0, 0, Math.PI)));
       if (p.isEmpty()
           || p.get().getTranslation().getDistance(q.getTranslation()) > .01
           || p.get().getRotation().rotateBy(q.getRotation().inverse()).getAngle()
@@ -73,6 +75,36 @@ class FieldConstantsValidationTest {
         "Manually check drawing revision, origin, alliance symmetry, each used element, camera maps"
             + " and Elastic background.");
     assertTrue(errors.isEmpty(), errors.toString());
+  }
+
+  @Test
+  void centeredTagsStayBlueAcrossProviderAllianceAndReplay() throws Exception {
+    var old = FieldGeometry.current();
+    var raw = new Pose3d(6, 1, 1.5, new Rotation3d(.12, -.25, Math.toRadians(-150)));
+    var field = new Field("Example", "2027", "Practice", null, 16, 8, "FRC",
+        List.of(new org.wpilib.fields.FieldTag(42, raw)));
+    var expected = new Pose3d(2, 3, 1.5, new Rotation3d(.12, -.25, Math.toRadians(30)));
+    try {
+      var live = FieldGeometry.season(field);
+      var json = live.layoutJson();
+      FieldGeometry.install(16, 8, live.source(), json, "", "ROTATIONAL");
+      for (var g : List.of(live, FieldGeometry.current())) {
+        var layout = g.layout().orElseThrow();
+        assertEquals(raw, layout.getTags().getFirst().getPose());
+        var pose = layout.getTagPose(42).orElseThrow();
+        assertEquals(expected, pose);
+        assertEquals(expected.toPose2d(), g.alliance(pose.toPose2d(), false));
+        assertEquals(new Pose2d(14, 5, Rotation2d.fromDegrees(-150)),
+            g.alliance(pose.toPose2d(), true));
+        assertEquals(new Pose2d(14, 3, Rotation2d.fromDegrees(150)),
+            g.withSymmetry(Optional.of(FieldGeometry.Symmetry.MIRRORED))
+                .alliance(pose.toPose2d(), true));
+        assertEquals(expected, layout.getTagPose(42).orElseThrow());
+      }
+    } finally {
+      FieldGeometry.install(old.length(), old.width(), old.source(), old.layoutJson(),
+          old.warning(), old.symmetry().name());
+    }
   }
 
   @Test

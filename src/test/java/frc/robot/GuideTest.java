@@ -140,7 +140,7 @@ class GuideTest {
               "NamedCommands.registerCommand",
               "Command.noRequirements",
               "Logger.recordOutput",
-              "Logger.getTimestamp",
+              "Logger.getTimestampNanos",
               "FieldConstants.selectedLayout")
           .contains(name)) continue;
       assertTrue(symbols.contains(name), "Link " + name + " to its declaration in a guide");

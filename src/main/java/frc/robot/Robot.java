@@ -61,11 +61,18 @@ public final class Robot extends LoggedOpModeRobot {
       setUseTiming(false);
       String path = System.getenv("AKIT_LOG_PATH");
       Logger.setReplaySource(new CompleteReplay(path));
-      Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(path, "_replay")));
+      Logger.addDataReceiver(
+          new WPILOGWriter(LogFileUtil.addPathSuffix(path, "_replay")).withNoCompression());
     } else {
       Logger.addDataReceiver(new NT4Publisher());
-      if (isSimulation()) new java.io.File("logs").mkdirs();
-      Logger.addDataReceiver(isReal() ? new WPILOGWriter() : new WPILOGWriter("logs"));
+      if (isSimulation()) {
+        // Windows cannot rename the open beta log. Give it a unique final name up front.
+        new java.io.File("logs").mkdirs();
+        String path = "logs/akit_sim_" + java.util.UUID.randomUUID() + ".wpilog";
+        Logger.addDataReceiver(new WPILOGWriter(path).withNoCompression());
+      } else {
+        Logger.addDataReceiver(new WPILOGWriter().withNoCompression());
+      }
     }
     Logger.start();
     final RobotConfig config;
@@ -204,7 +211,7 @@ public final class Robot extends LoggedOpModeRobot {
       Dashboard.failure(failure, replay);
       return;
     }
-    now = seconds(Logger.getTimestamp());
+    now = seconds(Logger.getTimestampNanos());
     boolean enabled = RobotState.isEnabled() && RobotState.isDSAttached();
     try {
       drive.read(now);
@@ -248,7 +255,7 @@ public final class Robot extends LoggedOpModeRobot {
   }
 
   @Override
-  public void disabledInit() {
+  public void disabledStart() {
     if (drive != null) drive.seed.clearFreshVision();
     if (tests != null) tests.end();
     scheduler.cancelAll();

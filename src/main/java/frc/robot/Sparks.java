@@ -8,7 +8,7 @@ final class Sparks {
     return new SparkMax(port, id, SparkLowLevel.MotorType.kBrushless);
   }
 
-  // REVLib alpha 9 still exposes this signal as getOutputCurrent.
+  // REVLib beta 1 still exposes this signal as getOutputCurrent.
   static com.revrobotics.util.Signal<Double> getMotorCurrent(SparkMax motor) {
     return motor.getOutputCurrent();
   }

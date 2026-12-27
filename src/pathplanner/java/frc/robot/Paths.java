@@ -37,7 +37,7 @@ final class Paths implements AutoSource {
   }
 
   static DCMotor motor(RobotConfig c) {
-    return c.competition() ? DCMotor.getKrakenX60Foc(1) : DCMotor.getNEO(1);
+    return c.competition() ? DCMotor.getKrakenX60Foc(1) : DCMotor.getNeo(1);
   }
 
   static com.pathplanner.lib.config.RobotConfig model(RobotConfig c) {

@@ -41,6 +41,7 @@ final class QuestSource {
     io = replay || c.id() == RobotConfig.Id.SIM ? new QuestIODisconnected() : QuestIO.open();
   }
 
+  // The headset tracks relative to our last blue-origin reset. Only the mount changes.
   static Pose3d toQuest(Pose2d robot, Transform3d mount) {
     return new Pose3d(robot).transformBy(mount);
   }

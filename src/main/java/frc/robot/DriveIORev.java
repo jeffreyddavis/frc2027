@@ -118,6 +118,7 @@ final class DriveIORev implements DriveIO {
         in.measured[i] = new SwerveModuleVelocity(0, heading);
         return false;
       }
+      // REVLib beta returns native motor rotations and RPM. Apply gearing and sign once.
       double scale = ids.sign() * METRES_PER_REV;
       pos[i] = new SwerveModulePosition(rotations.get() * scale, heading);
       in.measured[i] =

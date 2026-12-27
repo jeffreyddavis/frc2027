@@ -56,7 +56,7 @@ final class Controls {
       in.connected = hid.isConnected();
       in.name = in.connected ? hid.getName() : "";
       in.type = in.connected ? hid.getGamepadType().name() : "UNKNOWN";
-      // Alpha-8 exposes the generic gamepad flag and complete 64-bit mask on the backend.
+      // Beta 1 exposes the generic gamepad flag and complete 64-bit mask on the backend.
       in.gamepad = in.connected && DriverStationBackend.getJoystickIsGamepad(port);
       in.availableButtons = in.connected ? hid.getButtonsAvailable() : 0;
       in.buttons =

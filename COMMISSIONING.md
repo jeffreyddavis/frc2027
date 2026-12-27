@@ -43,7 +43,7 @@ Guide: [developer guide Part 1](docs/DEVELOPER.md) (laptop setup).
 - [ ] Our 2026 robot programs are kept, so we can go back if needed.
 - [ ] Leave `motor=OFF` for COMPETITION. ID 50 gives a warning and stays off. Remove old `testController=true` lines. Xbox tests only work in Utility off the field.
 - [ ] If startup fails, compare `Setup/Properties` and `Configuration/Error` in the private log. Keep the file and logs off GitHub.
-- [ ] The controller image, WPILib, Driver Station, Phoenix firmware (26.70.x) and SPARK firmware match the [Systemcore compatibility table](https://github.com/wpilibsuite/SystemcoreTesting). Also read the [CTRE](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md), [REV](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/REV.md) and [AdvantageKit](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/AdvantageKit.md) notes there. The Driver Station is set to team 7768.
+- [ ] Systemcore image 2027.1.x, WPILib 2027.1-1.0-beta, FIRST Driver Station 2027.1.0-beta, Phoenix firmware 27.0.x, matching CANivore packages and SPARK firmware 27.0.1 match the [Systemcore compatibility table](https://github.com/wpilibsuite/SystemcoreTesting). Also read the [CTRE](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md), [REV](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/REV.md) and [AdvantageKit](https://github.com/wpilibsuite/SystemcoreTesting/blob/main/AdvantageKit.md) notes there. The Driver Station is set to team 7768.
 - [ ] The drive CAN bus has power, termination at both ends, good cables, and no duplicate IDs.
 - [ ] You know which Systemcore CAN port (CAN_S0 to CAN_S4) the drive bus plugs into. Check the board. Don't guess.
 
@@ -56,13 +56,14 @@ Guide: developer guide Part 4.2 (TEST) or Part 5.1 (COMPETITION).
 - [ ] COMPETITION only: the CANivore package matching the image is installed, and Tuner X shows the bus named exactly **Steve**.
 - [ ] `speedFraction=0.2`, `cameras=` empty, `quest=off`, `motor=OFF`, `testAuto=false`.
 - [ ] After deploying, the Driver Station console shows `Team 7768` and the right robot and bus, with no `Startup inhibited` message.
-- [ ] A log file appears on the robot's USB stick.
+- [ ] An uncompressed `.wpilog` file appears on the robot's USB stick. Open it in AdvantageScope v27.0.0-beta-2 with the blue wall origin.
 - [ ] `Drive/Incomplete` in AdvantageScope is empty, and there are no drive warnings.
 
 ## 3. Sensors and wheels (on blocks, disabled)
 
 Guide: developer guide Parts 4.3 and 4.4 (TEST) or Part 5.2 (COMPETITION).
 
+- [ ] TEST uses motor rotations and RPM. Confirm one wheel revolution reads about 0.319 m, with positive speed going forward. Check the stored steering settings. Confirm the integrated Kraken motor models on COMPETITION against Tuner X.
 - [ ] Rolling each wheel forward by hand makes its distance go **up**, on all four corners.
 - [ ] Turning the robot counterclockwise (seen from above) makes the heading go **up**.
 - [ ] With all wheels pointed straight ahead, each module angle reads about 0°.
@@ -109,6 +110,7 @@ Guide: [developer guide Part 6](docs/DEVELOPER.md).
 - [ ] The AprilTag pipeline number is written down.
 - [ ] The mount numbers are measured, entered, and the camera shows in the right place in the Limelight web page's 3D view.
 - [ ] Disabled on a known spot: POSE says VISION, `MountSource` says `config`, and `Drive/Pose` is within a few centimetres of the real spot.
+- [ ] On both alliances compare `botpose_wpiblue` and, if enabled, `botpose_orb_wpiblue` against a tape mark measured from the blue corner. Check the heading sent to MegaTag2, capture latency and map version on the installed firmware. WPILib now uses field center for its own layouts.
 - [ ] After a quarter turn in place, the position still matches.
 - [ ] After 60 seconds sitting still, `Pose/RefineResets` is 0 or 1.
 - [ ] Covering the camera for 10 seconds while disabled shows "connected but no valid disabled pose". Unplugging it shows "missing heartbeat" after 2 seconds.

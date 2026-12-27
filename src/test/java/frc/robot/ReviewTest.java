@@ -30,6 +30,8 @@ class ReviewTest {
     assertTrue(FaultNames.ENCODER_SIGNALS.containsKey("BadMagnet"));
     assertFalse(FaultNames.ENCODER_SIGNALS.containsKey("ProcTemp"));
     assertTrue(FaultNames.TALON_SIGNALS.containsKey("RemoteSensorReset"));
+    assertTrue(FaultNames.TALON_SIGNALS.containsKey("UsingFusedCANcoderWhileUnlicensed"));
+    assertTrue(FaultNames.TALON_SIGNALS.containsKey("FollowerMissingLeader"));
     assertTrue(FaultNames.PIGEON_SIGNALS.containsKey("BootIntoMotion"));
     assertFalse(FaultNames.PIGEON_SIGNALS.containsKey("BadMagnet"));
   }

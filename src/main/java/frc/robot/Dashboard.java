@@ -92,7 +92,7 @@ final class Dashboard {
     Logger.recordOutput("Dashboard/RobotPose", d.pose());
     Pose2d[] starts = start == null ? new Pose2d[0] : new Pose2d[] {start};
     Logger.recordOutput("Dashboard/AutoStartPose", starts);
-    // Elastic discovers Robot and other Pose2d objects under a common parent.
+    // These are blue-wall Pose2d topics for Elastic (wall_blue), not a WPILib Field2d.
     Logger.recordOutput("Dashboard/Field/Robot", d.pose());
     Logger.recordOutput("Dashboard/Field/Start", starts);
     String alliance = !known ? "UNKNOWN" : red ? "RED" : "BLUE";
